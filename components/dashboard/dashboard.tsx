@@ -1,0 +1,219 @@
+import type { ReactNode } from "react";
+import type {
+  CardSubtotal,
+  MonthlyReport,
+  ReportContribution,
+} from "@/lib/reports/types";
+
+const monthFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+const dayFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+const amountFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+});
+
+function formatMonth(month: string) {
+  return monthFormatter.format(new Date(`${month}-01T00:00:00Z`));
+}
+
+function formatDay(day: string) {
+  return dayFormatter.format(new Date(`${day}T00:00:00Z`));
+}
+
+function formatAmount(amountMinor: number) {
+  return amountFormatter.format(amountMinor / 100);
+}
+
+function MonthSelector({ month, availableMonths }: Pick<MonthlyReport, "month" | "availableMonths">) {
+  const options = [...new Set([month, ...availableMonths])].sort().reverse();
+
+  return (
+    <form className="month-form" method="get" action="/">
+      <label htmlFor="report-month">Report month</label>
+      <div className="month-form__controls">
+        <select id="report-month" name="month" defaultValue={month}>
+          {options.map((option) => (
+            <option key={option} value={option}>{formatMonth(option)}</option>
+          ))}
+        </select>
+        <button type="submit">View month</button>
+      </div>
+    </form>
+  );
+}
+
+function MetricCard({ title, amountMinor, explanation, emphasis = false }: {
+  title: string;
+  amountMinor: number;
+  explanation: string;
+  emphasis?: boolean;
+}) {
+  return (
+    <article className={emphasis ? "metric-card metric-card--emphasis" : "metric-card"}>
+      <h2>{title}</h2>
+      <p className="metric-card__amount">{formatAmount(amountMinor)}</p>
+      <p className="metric-card__description">{explanation}</p>
+    </article>
+  );
+}
+
+function CardSubtotals({ cards, grossMinor }: { cards: CardSubtotal[]; grossMinor: number }) {
+  return (
+    <section className="report-panel" aria-labelledby="card-subtotals-heading">
+      <h2 id="card-subtotals-heading">Card subtotals</h2>
+      <p className="report-panel__description">Gross charges by card</p>
+      {cards.length === 0 ? (
+        <p className="panel-empty">No card charges for this month.</p>
+      ) : (
+        <dl className="card-subtotals">
+          {cards.map((card) => (
+            <div className="card-subtotals__item" key={card.key}>
+              <dt>{card.label}</dt>
+              <dd>{formatAmount(card.amountMinor)}</dd>
+              {grossMinor > 0 && card.amountMinor >= 0 && (
+                <dd className="card-subtotals__meter-cell" aria-hidden="true">
+                  <meter
+                    className="card-subtotals__meter"
+                    min={0}
+                    max={grossMinor}
+                    value={Math.min(card.amountMinor, grossMinor)}
+                  />
+                </dd>
+              )}
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
+function ContributionList({ title, rows, amountMinor, initialOpen = false }: {
+  title: string;
+  rows: ReportContribution[];
+  amountMinor: number;
+  initialOpen?: boolean;
+}) {
+  return (
+    <details className="contributions" open={initialOpen}>
+      <summary className="contributions__summary">
+        <span className="contributions__name">{title}</span>
+        <span className="contributions__total">{formatAmount(amountMinor)}</span>
+        <span className="contributions__chevron" aria-hidden="true" />
+      </summary>
+      {rows.length === 0 ? (
+        <p className="panel-empty">No contributing transactions for this month.</p>
+      ) : (
+        <table className="contributions__table">
+          <caption className="sr-only">Transactions contributing to {title.toLowerCase()}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Transaction</th>
+              <th scope="col">Date</th>
+              <th scope="col">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.key}>
+                <th scope="row">
+                  {row.label}
+                  {row.category && <span className="contributions__category">{row.category}</span>}
+                </th>
+                <td><time dateTime={row.date}>{formatDay(row.date)}</time></td>
+                <td>{formatAmount(row.amountMinor)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </details>
+  );
+}
+
+export function Dashboard({ report, sessionControl }: { report: MonthlyReport; sessionControl?: ReactNode }) {
+  return (
+    <>
+      <a href="#spending-report" className="dashboard-skip">Skip to spending report</a>
+      <header className="dashboard-header">
+        <div className="dashboard-frame dashboard-header__inner">
+          <div className="dashboard-brand">
+            <span className="dashboard-brand__mark" aria-hidden="true" />
+            Beans Counter
+          </div>
+          {sessionControl}
+        </div>
+      </header>
+      <main className="dashboard-frame dashboard" id="spending-report" tabIndex={-1}>
+        <div className="dashboard__intro">
+          <div>
+            <h1>Spending overview</h1>
+            <p className="dashboard__period">
+              {formatMonth(report.month)}
+              {report.status !== "unavailable" && report.asOfDate && (
+                <span>Latest activity <time dateTime={report.asOfDate}>{formatDay(report.asOfDate)}</time></span>
+              )}
+              {report.source === "fixture" && <span>Sample data</span>}
+            </p>
+          </div>
+          <MonthSelector month={report.month} availableMonths={report.availableMonths} />
+        </div>
+        {report.status === "unavailable" ? (
+          <section className="report-panel report-notice" aria-labelledby="unavailable-heading">
+            <h2 id="unavailable-heading">Report unavailable</h2>
+            <p>We couldn’t load this month’s report. Choose View month to try again.</p>
+          </section>
+        ) : report.status === "empty" ? (
+          <section className="report-panel report-notice" aria-labelledby="empty-heading">
+            <h2 id="empty-heading">No records for this month</h2>
+            <p>Select another month to see your spending.</p>
+          </section>
+        ) : (
+          <>
+            <div className="dashboard__metrics">
+              <MetricCard
+                emphasis
+                title="Gross card charges"
+                amountMinor={report.grossCardChargesMinor}
+                explanation="Card purchases before refunds, including unverified charge alerts."
+              />
+              <MetricCard
+                title="Net budget spending"
+                amountMinor={report.netBudgetSpendingMinor}
+                explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
+              />
+            </div>
+            <div className="dashboard__details">
+              <CardSubtotals cards={report.grossByCard} grossMinor={report.grossCardChargesMinor} />
+              <section className="report-panel" aria-labelledby="contributions-heading">
+                <h2 id="contributions-heading">Transaction breakdown</h2>
+                <p className="report-panel__description">See which amounts contribute to each total.</p>
+                <ContributionList
+                  title="Gross card charges"
+                  rows={report.contributions.gross}
+                  amountMinor={report.grossCardChargesMinor}
+                  initialOpen
+                />
+                <ContributionList
+                  title="Net budget spending"
+                  rows={report.contributions.net}
+                  amountMinor={report.netBudgetSpendingMinor}
+                />
+              </section>
+            </div>
+          </>
+        )}
+      </main>
+    </>
+  );
+}

@@ -1,0 +1,40 @@
+export type ReportContribution = {
+  key: string;
+  date: string;
+  label: string;
+  category?: string;
+  amountMinor: number;
+};
+
+export type CardSubtotal = {
+  key: string;
+  label: string;
+  amountMinor: number;
+};
+
+type ReportPeriod = {
+  month: string;
+  availableMonths: string[];
+  currency: "USD";
+  source: "fixture" | "sheets";
+};
+
+export type MonthlyReport = ReportPeriod &
+  (
+    | {
+        status: "ready" | "empty";
+        asOfDate: string | null;
+        grossCardChargesMinor: number;
+        netBudgetSpendingMinor: number;
+        grossByCard: CardSubtotal[];
+        contributions: {
+          gross: ReportContribution[];
+          net: ReportContribution[];
+        };
+      }
+    | { status: "unavailable" }
+  );
+
+export function isReportMonth(value: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && !value.startsWith("0000");
+}

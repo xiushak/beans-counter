@@ -1,0 +1,67 @@
+import "server-only";
+import NextAuth, { AuthError } from "next-auth";
+import Google from "next-auth/providers/google";
+
+export function getOwnerAuthConfig() {
+  const subject = process.env.OWNER_GOOGLE_SUB?.trim();
+  const clientId = process.env.AUTH_GOOGLE_ID?.trim();
+  const clientSecret = process.env.AUTH_GOOGLE_SECRET?.trim();
+  const secret = process.env.AUTH_SECRET;
+  const origin = process.env.AUTH_URL;
+
+  if (!subject || !clientId || !clientSecret || !secret || secret.length < 32 || !origin) {
+    return null;
+  }
+
+  try {
+    const url = new URL(origin);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+
+    if (
+      (url.protocol !== "https:" && !(local && url.protocol === "http:")) ||
+      url.username || url.password || url.pathname !== "/" || url.search || url.hash
+    ) {
+      return null;
+    }
+
+    return { subject, clientId, clientSecret, secret, secure: url.protocol === "https:" };
+  } catch {
+    return null;
+  }
+}
+
+export const { auth, handlers, signIn, signOut } = NextAuth(() => {
+  const config = getOwnerAuthConfig();
+
+  return {
+    providers: config ? [Google({
+      clientId: config.clientId,
+      clientSecret: config.clientSecret,
+      checks: ["pkce", "state", "nonce"],
+      authorization: { params: { scope: "openid", prompt: "select_account" } },
+    })] : [],
+    secret: config?.secret,
+    useSecureCookies: config?.secure,
+    session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
+    logger: {
+      error(error) {
+        // The default logger can include decoded session claims.
+        console.error("[auth]", error instanceof AuthError ? error.type : "Unexpected authentication error");
+      },
+    },
+    pages: { signIn: "/sign-in", error: "/sign-in" },
+    callbacks: {
+      signIn({ account, profile }) {
+        return Boolean(config && account?.provider === "google" && profile?.sub === config.subject);
+      },
+      jwt({ token, account, profile }) {
+        // Keep only the authenticated identity in the session token.
+        const subject = account ? profile?.sub : token.sub;
+        return config && subject === config.subject ? { sub: subject } : null;
+      },
+      session({ session, token }) {
+        return { user: { id: token.sub }, expires: session.expires };
+      },
+    },
+  };
+});

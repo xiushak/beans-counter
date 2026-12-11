@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { monthlyReportFixture } from "./fixtures";
+import { buildMonthlyReport } from "./monthly";
+
+function copyFixture(): [unknown[][], unknown[][]] {
+  return [
+    monthlyReportFixture[0].map((row) => [...row]),
+    monthlyReportFixture[1].map((row) => [...row]),
+  ];
+}
+
+test("uses separate gross charges and signed budget allocations", () => {
+  const report = buildMonthlyReport(monthlyReportFixture, "2026-11");
+  assert(report.status === "ready");
+  assert.equal(report.source, "fixture");
+  assert.equal(report.grossCardChargesMinor, 20_000);
+  assert.equal(report.netBudgetSpendingMinor, 19_500);
+  assert.deepEqual(report.grossByCard.map((card) => card.amountMinor), [15_000, 5_000]);
+  assert.deepEqual(report.contributions.gross.map((row) => row.amountMinor), [2_500, 2_500, 5_000, 10_000]);
+  assert.deepEqual(report.contributions.net.map((row) => row.amountMinor), [2_500, 2_500, -2_000, 5_000, 1_500, 6_000, 4_000]);
+  assert.equal(new Set(report.contributions.net.map((row) => row.key)).size, 7);
+  assert.equal(report.asOfDate, "2026-11-26");
+});
+
+test("distinguishes an empty selected period from unsupported workbook columns", () => {
+  const report = buildMonthlyReport(monthlyReportFixture, "2026-10");
+  assert(report.status === "empty");
+  assert.deepEqual(report.availableMonths, ["2026-11"]);
+  assert.equal(report.asOfDate, null);
+  assert.equal(report.netBudgetSpendingMinor, 0);
+
+  const fixture = copyFixture();
+  fixture[1][0][12] = "Different metric";
+  assert.throws(() => buildMonthlyReport(fixture, "2026-11"), /report columns/);
+});
+
+test("fails on unavailable workbook values instead of treating them as zero", () => {
+  const fixture = copyFixture();
+  fixture[1][1][12] = "#REF!";
+  assert.throws(() => buildMonthlyReport(fixture, "2026-11"), /workbook amount/);
+
+  fixture[1][1][0] = "#N/A";
+  assert.throws(() => buildMonthlyReport(fixture, "2026-11"), /workbook date/);
+});
+
+test("prefers the latest completed month in the workbook timezone", () => {
+  const fixture = copyFixture();
+  const october31 = Number(fixture[0].at(-1)?.[0]) - 6;
+  fixture[0].push([october31, "", "Sample Everyday Card", 1122, "October sample", "Charge", 10]);
+
+  const beforeMonthBoundary = buildMonthlyReport(fixture, undefined, new Date("2026-12-01T00:15:00Z"));
+  assert(beforeMonthBoundary.status === "ready");
+  assert.equal(beforeMonthBoundary.month, "2026-10");
+  assert.equal(beforeMonthBoundary.asOfDate, "2026-10-31");
+
+  const afterMonthBoundary = buildMonthlyReport(fixture, undefined, new Date("2026-12-01T08:01:00Z"));
+  assert(afterMonthBoundary.status === "ready");
+  assert.equal(afterMonthBoundary.month, "2026-11");
+  assert.equal(afterMonthBoundary.grossCardChargesMinor, 20_000);
+});
