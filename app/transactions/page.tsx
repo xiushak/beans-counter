@@ -1,0 +1,113 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { WorkspaceNav } from "@/components/workspace-nav";
+import { getTransactionsForOwner } from "@/lib/transactions/service";
+import type { TransactionFilters } from "@/lib/transactions/types";
+import { displayAmount, displayDay } from "./format";
+import styles from "./transactions.module.css";
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+function listHref(filters: TransactionFilters, page: number) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (key !== "page" && value) params.set(key, String(value));
+  }
+  if (page > 1) params.set("page", String(page));
+  return params.size ? `/transactions?${params}` : "/transactions";
+}
+
+function options(values: string[], selected: string) {
+  return selected && !values.includes(selected) ? [...values, selected] : values;
+}
+
+export default function TransactionsPage({ searchParams }: { searchParams: SearchParams }) {
+  return (
+    <Suspense fallback={<main className={styles.page}><p role="status">Loading transactions…</p></main>}>
+      <OwnerTransactions searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function OwnerTransactions({ searchParams }: { searchParams: SearchParams }) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) {
+    if (Array.isArray(value)) value.forEach((entry) => params.append(key, entry));
+    else if (value !== undefined) params.append(key, value);
+  }
+  const result = await getTransactionsForOwner(params);
+  if (result.kind === "signed-out") redirect("/sign-in");
+
+  return (
+    <>
+      <WorkspaceNav />
+      <main className={styles.page}>
+        <h1>Transactions</h1>
+        {result.kind === "invalid" && <div className={styles.panel} role="alert">
+          <p>The filters are invalid. Check the dates or start a new search.</p>
+          <Link className={styles.textLink} href="/transactions">Clear filters</Link>
+        </div>}
+        {result.kind === "unavailable" && <div className={styles.panel} role="alert">
+          <p>Transactions are unavailable. Try again shortly.</p>
+        </div>}
+        {result.kind === "list" && <>
+          {result.list.source === "fixture" && <p className={styles.notice}>Sample transactions</p>}
+          <form className={`${styles.panel} ${styles.filters}`} action="/transactions" method="get" aria-label="Filter transactions">
+            <label className={styles.searchField}>Search
+              <input type="search" name="q" maxLength={150} defaultValue={result.filters.q} placeholder="Merchant, memo, or tag" />
+            </label>
+            {result.filters.month && <input type="hidden" name="month" value={result.filters.month} />}
+            <label>From <input type="date" name="from" defaultValue={result.filters.from} /></label>
+            <label>To <input type="date" name="to" defaultValue={result.filters.to} /></label>
+            <label>Card
+              <select name="card" defaultValue={result.filters.card}>
+                <option value="">All cards</option>
+                {options(result.list.cards, result.filters.card).map((card) => <option key={card}>{card}</option>)}
+              </select>
+            </label>
+            <label>Category
+              <select name="category" defaultValue={result.filters.category}>
+                <option value="">All categories</option>
+                {options(result.list.categories, result.filters.category).map((category) => <option key={category}>{category}</option>)}
+              </select>
+            </label>
+            <div className={styles.actions}>
+              <button className={styles.primary} type="submit">Apply filters</button>
+              <Link className={styles.textLink} href="/transactions">Clear filters</Link>
+            </div>
+          </form>
+          <section aria-label="Transaction results" className={styles.panel}>
+            <div className={styles.resultHeader}>
+              <h2>{result.list.total} {result.list.total === 1 ? "result" : "results"}</h2>
+              {result.filters.month && <p className={styles.muted}>Month: {result.filters.month}</p>}
+            </div>
+            {result.list.items.length ? <ul className={styles.results}>
+              {result.list.items.map((transaction) => <li key={transaction.key}>
+                <Link className={styles.resultLink} href={`/transactions/${transaction.key}`} prefetch={false}>
+                  <div className={styles.resultMain}>
+                    <strong>{transaction.merchant}</strong>
+                    <span>{transaction.card}{transaction.cardEnding && ` ending in ${transaction.cardEnding}`}</span>
+                  </div>
+                  <div className={styles.resultSecondary}>
+                    <span>{transaction.category ?? "Uncategorized"}</span>
+                    <time dateTime={transaction.date}>{displayDay(transaction.date)}</time>
+                  </div>
+                  <div className={styles.resultAmount}>
+                    <strong>{displayAmount(transaction.amountMinor)}</strong>
+                    <span>{transaction.status ?? transaction.type}</span>
+                  </div>
+                </Link>
+              </li>)}
+            </ul> : <p className={styles.muted}>No transactions match these filters.</p>}
+            {result.list.pageCount > 1 && <nav aria-label="Transaction pages" className={styles.pagination}>
+              {result.list.page > 1 && <Link className={styles.textLink} href={listHref(result.filters, result.list.page - 1)} prefetch={false}>Previous</Link>}
+              <span>Page {result.list.page} of {result.list.pageCount}</span>
+              {result.list.page < result.list.pageCount && <Link className={styles.textLink} href={listHref(result.filters, result.list.page + 1)} prefetch={false}>Next</Link>}
+            </nav>}
+          </section>
+        </>}
+      </main>
+    </>
+  );
+}

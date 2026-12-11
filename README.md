@@ -1,6 +1,6 @@
 # Beans Counter
 
-A private, read-only budgeting dashboard backed by Google Sheets. It shows gross card charges and net budget spending separately, with card subtotals and the rows that contribute to each total.
+A private budgeting workspace backed by Google Sheets. It shows gross card charges and net budget spending separately and provides transaction search, sync and review controls, and configurable spending charts.
 
 ## Local setup
 
@@ -23,6 +23,14 @@ Keep preview environments on fixtures and exclude production workbook credential
 
 Sign out to clear the current browser's session. Rotate `AUTH_SECRET` in the deployment to invalidate all existing app sessions.
 
+## Commands and saved settings
+
+The optional command path keeps the service account a Viewer on the ledger. Grant it Editor only on a separate private command inbox. The app signs typed requests to that inbox and an owner-authorized Apps Script worker validates and applies them. See [worker setup and cutover](apps-script/README.md) before setting `BUDGET_INBOX_SPREADSHEET_ID`, `BUDGET_COMMAND_SECRET`, `BUDGET_RECORD_ID_COLUMN`, or the comma-separated `BUDGET_COMMAND_ENABLED_TYPES` in production. All four can stay blank for read-only operation. Previews and fixture mode disable live commands. The allowlist declares which worker functions the app may request. Verify the matching worker configuration before enabling each capability.
+
+Start with a copy of the ledger and its own inbox. Validate that a transaction can be resolved by its immutable record ID, an old edit conflicts, a duplicate submission returns the original result, and the audit records the change. Search works on existing records. Corrections require explicitly provisioned IDs and support category, subcategory, tags, and memo.
+
+Sync buttons require owner-installed adapters for the existing workflows. The review queue reads existing workbook items and decisions record dispositions and notes. Approval alone does not change a financial field. For AI integration, agree on the fields and retention policy before installing a proposal-only adapter. Chart settings can be explored without an inbox. Saved charts use the same worker and are persisted in the workbook.
+
 ## Checks
 
 ```sh
@@ -31,13 +39,14 @@ npx tsc --noEmit
 npm run build
 ```
 
-Run the reporting regression tests on synthetic data in a POSIX shell:
+Run the application and Apps Script regression tests on synthetic data in a POSIX shell:
 
 ```sh
-report_test_dir=$(mktemp -d)
+test_dir=$(mktemp -d)
 ./node_modules/.bin/tsc --module commonjs --moduleResolution node --target es2022 \
-  --esModuleInterop --skipLibCheck --strict --outDir "$report_test_dir" lib/reports/monthly.test.ts
-node --test "$report_test_dir/reports/monthly.test.js"
+  --esModuleInterop --skipLibCheck --strict --outDir "$test_dir" \
+  lib/*/*.test.ts
+node --test "$test_dir"/*/*.test.js apps-script/tests/*.test.mjs
 ```
 
 The dashboard and `GET /api/v1/reports/monthly?month=YYYY-MM` share the same reporting service. Verify the live dashboard from a trusted browser using your owner account, a signed-out session, and a second Google account. Check that a closed month matches the workbook's two report definitions before reconciling posted activity against an independent control total. Card alert totals can include charges whose posting is unverified.

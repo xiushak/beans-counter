@@ -1,0 +1,233 @@
+import { createHash } from "node:crypto";
+import { isIsoDay, isMonth, isUuid } from "../commands/schema";
+import type { TransactionEditFields, TransactionFilters, TransactionSummary } from "./types";
+
+export const TRANSACTION_RANGE = "'Budget Data'!AH5:AW4000";
+export const MONTH_REGISTRY_RANGE = "'Category Settings'!A24:B60";
+export const TRANSACTION_HEADER = [
+  "Date", "Time (ET)", "Card", "Card ending", "Merchant", "Type", "Amount (USD)", "Status",
+  "Category", "Subcategory", "Tags", "Transaction ID", "Monthly tab", "Email", "Additional email", "Memo",
+] as const;
+
+const CANONICAL_HEADER = [
+  "Transaction date", "Transaction time (ET)", "Card", "Card ending", "Merchant", "Type", "Amount (USD)",
+  "Status", "Gmail source", "Additional Gmail source", "Spending Category", "Subcategory", "Tags", "Memo",
+];
+
+const MILLISECONDS_PER_DAY = 86_400_000;
+const SHEETS_UNIX_EPOCH = 25_569;
+const SHEET_ERRORS = new Set(["#REF!", "#N/A", "#DIV/0!", "#VALUE!", "#NAME?", "#NUM!", "#NULL!", "#ERROR!"]);
+const PAGE_SIZE = 30;
+const FILTER_KEYS = ["q", "month", "from", "to", "card", "category", "page"] as const;
+
+type RangeRows = readonly (readonly unknown[])[];
+
+export type ParsedTransaction = {
+  summary: TransactionSummary;
+  cells: readonly unknown[];
+  memo?: string;
+  timeEt?: string;
+};
+
+export function isTransactionKey(key: string): boolean {
+  return /^[A-Za-z0-9_-]{43}$/.test(key);
+}
+
+export function parseTransactionFilters(params: URLSearchParams): TransactionFilters | null {
+  if (FILTER_KEYS.some((key) => params.getAll(key).length > 1)) return null;
+  const q = (params.get("q") ?? "").trim();
+  const card = (params.get("card") ?? "").trim();
+  const category = (params.get("category") ?? "").trim();
+  const month = params.get("month") ?? "";
+  const from = params.get("from") ?? "";
+  const to = params.get("to") ?? "";
+  const page = params.get("page") ?? "1";
+  if (q.length > 150 || card.length > 150 || category.length > 150 ||
+    (month && !isMonth(month)) || (from && !isIsoDay(from)) || (to && !isIsoDay(to)) ||
+    (from && to && from > to) || !/^[1-9]\d{0,3}$/.test(page)) return null;
+
+  return { q, month, from, to, card, category, page: Number(page) };
+}
+
+function assertHeader(rows: RangeRows, expected: readonly string[]) {
+  if (!expected.every((header, index) => rows[0]?.[index] === header)) {
+    throw new Error("Unexpected transaction columns");
+  }
+}
+
+function textCell(value: unknown): string | undefined {
+  if (value == null || value === "") return undefined;
+  if (typeof value !== "string" || SHEET_ERRORS.has(value.trim())) throw new Error("Invalid transaction text");
+  return value;
+}
+
+function transactionDate(value: unknown): string {
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0 || value > 2_958_465) {
+    throw new Error("Invalid transaction date");
+  }
+  return new Date((value - SHEETS_UNIX_EPOCH) * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
+}
+
+function transactionTime(value: unknown): string | undefined {
+  if (typeof value !== "number") return textCell(value);
+  if (!Number.isFinite(value) || value < 0 || value >= 1) throw new Error("Invalid transaction time");
+
+  const seconds = Math.min(86_399, Math.round(value * 86_400));
+  const hour = String(Math.floor(seconds / 3_600)).padStart(2, "0");
+  const minute = String(Math.floor(seconds / 60) % 60).padStart(2, "0");
+  const second = String(seconds % 60).padStart(2, "0");
+  return `${hour}:${minute}:${second}`;
+}
+
+function transactionAmount(value: unknown): number {
+  if (typeof value !== "number") throw new Error("Invalid transaction amount");
+  const scaled = value * 100;
+  const cents = Math.round(scaled);
+  if (!Number.isSafeInteger(cents) || Math.abs(scaled - cents) > Math.max(1e-8, Math.abs(scaled) * Number.EPSILON)) {
+    throw new Error("Invalid transaction amount precision");
+  }
+
+  return cents === 0 ? 0 : cents;
+}
+
+function cardEnding(value: unknown): string | undefined {
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 9_999) {
+    return String(value).padStart(4, "0");
+  }
+  return textCell(value)?.match(/\d{4}$/)?.[0];
+}
+
+export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
+  assertHeader(rows, TRANSACTION_HEADER);
+  const keys = new Set<string>();
+
+  return rows.slice(1).flatMap((cells, index) => {
+    if (cells.every((value) => value == null || value === "")) return [];
+    // The digest is a lookup for the current read snapshot and never authorizes a write.
+    const fingerprint = JSON.stringify(cells.slice(0, 16));
+    const digest = createHash("sha256").update(fingerprint).digest("base64url");
+    const key = keys.has(digest) ? createHash("sha256").update(fingerprint).update(`:${index}`).digest("base64url") : digest;
+    keys.add(digest);
+
+    return [{
+      summary: {
+        key,
+        date: transactionDate(cells[0]),
+        card: textCell(cells[2]) || "Unknown card",
+        cardEnding: cardEnding(cells[3]),
+        merchant: textCell(cells[4]) || "Unknown merchant",
+        type: textCell(cells[5]) || "Unclassified",
+        amountMinor: transactionAmount(cells[6]),
+        status: textCell(cells[7]),
+        category: textCell(cells[8]),
+        subcategory: textCell(cells[9]),
+        tags: textCell(cells[10]),
+      },
+      cells,
+      memo: textCell(cells[15]),
+      timeEt: transactionTime(cells[1]),
+    }];
+  });
+}
+
+export function filterTransactions(transactions: readonly ParsedTransaction[], filters: TransactionFilters) {
+  const q = filters.q.toLowerCase();
+  const matches = transactions.filter(({ summary, memo }) => {
+    if (filters.month && !summary.date.startsWith(filters.month)) return false;
+    if ((filters.from && summary.date < filters.from) || (filters.to && summary.date > filters.to)) return false;
+    if ((filters.card && summary.card !== filters.card) || (filters.category && summary.category !== filters.category)) {
+      return false;
+    }
+    return !q || [summary.merchant, summary.card, summary.cardEnding, summary.type, summary.status,
+      summary.category, summary.subcategory, summary.tags, memo].some((value) => value?.toLowerCase().includes(q));
+  }).sort((a, b) => b.summary.date.localeCompare(a.summary.date));
+  const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+  const page = Math.min(filters.page, pageCount);
+  const start = (page - 1) * PAGE_SIZE;
+  const facets = (values: (string | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))].sort();
+
+  return {
+    items: matches.slice(start, start + PAGE_SIZE).map(({ summary }) => summary),
+    total: matches.length,
+    page,
+    pageCount,
+    cards: facets(transactions.map(({ summary }) => summary.card)),
+    categories: facets(transactions.map(({ summary }) => summary.category)),
+  };
+}
+
+export function parseWorkbookLocator(value: unknown, workbookId: string) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(workbookId)) return null;
+
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (url.origin !== "https://docs.google.com" || url.username || url.password || url.search ||
+    url.pathname !== `/spreadsheets/d/${workbookId}/edit`) return null;
+
+  const match = /^#gid=(\d{1,10})&range=B([1-9]\d{0,4})$/.exec(url.hash);
+  if (!match) return null;
+  const row = Number(match[2]);
+  if (row < 6 || row > 4_000) return null;
+  return { sheetId: Number(match[1]), row, href: url.href };
+}
+
+export function safeGmailLink(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+
+  let url: URL;
+  try { url = new URL(value); } catch { return undefined; }
+  if (url.origin !== "https://mail.google.com" || url.username || url.password ||
+    !/^\/mail(?:\/u(?:\/\d+)?)?\/$/.test(url.pathname) ||
+    !/^#(?:all|inbox)\/[A-Za-z0-9_-]{1,150}$/.test(url.hash)) return undefined;
+
+  const account = url.searchParams.get("authuser");
+  url.search = "";
+  if (account && (/^\d{1,3}$/.test(account) || /^[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}$/.test(account))) {
+    url.searchParams.set("authuser", account);
+  }
+  return url.href;
+}
+
+export function resolveRegisteredMonth(registry: RangeRows, sheetId: number): string | undefined {
+  assertHeader(registry, ["Transaction tabs", "Sheet ID"]);
+  const registrations = registry.slice(1);
+  const sheetMatches = registrations.filter((row) => row[1] === sheetId);
+  const month = sheetMatches[0]?.[0];
+  if (sheetMatches.length !== 1 || typeof month !== "string" || !isMonth(month)) return undefined;
+  return registrations.filter((row) => row[0] === month).length === 1 ? month : undefined;
+}
+
+export function recordIdColumn(value: string | undefined): string | undefined {
+  const column = value?.trim().toUpperCase();
+  return column && /^(?:A[B-Z]|[B-Z][A-Z]|[A-Z]{3})$/.test(column) ? column : undefined;
+}
+
+const SOURCE_FIELDS = [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7],
+  [10, 12], [13, 8], [14, 9], [15, 13]] as const;
+
+export function hasAmbiguousSource(transaction: ParsedTransaction, transactions: readonly ParsedTransaction[]): boolean {
+  return transactions.some((other) => other !== transaction && SOURCE_FIELDS.every(([index]) =>
+    (transaction.cells[index] ?? "") === (other.cells[index] ?? "")));
+}
+
+export function validateEditSnapshot(normalized: readonly unknown[], headers: RangeRows, source: RangeRows,
+  idHeader: RangeRows, idValue: RangeRows): { recordId: string; fields: TransactionEditFields } | undefined {
+  assertHeader(headers, CANONICAL_HEADER);
+  const recordId = idValue[0]?.[0];
+  const row = source[0];
+  if (idHeader[0]?.[0] !== "Beans Record ID" || !isUuid(recordId) || !row ||
+    !SOURCE_FIELDS.every(([normalizedIndex, canonicalIndex]) =>
+      (normalized[normalizedIndex] ?? "") === (row[canonicalIndex] ?? ""))) return undefined;
+
+  // The normalized category can reflect a merchant rule. Conflicts compare the actual canonical cells.
+  const fields = {
+    category: textCell(row[10]) ?? "",
+    subcategory: textCell(row[11]) ?? "",
+    tags: textCell(row[12]) ?? "",
+    memo: textCell(row[13]) ?? "",
+  };
+  if (Object.entries(fields).some(([field, value]) => value.includes("\u0000") || value.length > (field === "memo" ? 1000 : 250))) {
+    return undefined;
+  }
+  return { recordId, fields };
+}

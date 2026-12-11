@@ -24,7 +24,7 @@ export function getOwnerAuthConfig() {
       return null;
     }
 
-    return { subject, clientId, clientSecret, secret, secure: url.protocol === "https:" };
+    return { subject, clientId, clientSecret, secret, origin: url.origin, secure: url.protocol === "https:" };
   } catch {
     return null;
   }
