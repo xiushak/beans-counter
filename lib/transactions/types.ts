@@ -14,10 +14,22 @@ export type TransactionSummary = {
   tags?: string;
 };
 
+export type TransactionEditFields = {
+  memo: string;
+  category: string;
+  subcategory: string;
+  tags: string;
+};
+
 export type TransactionDetail = TransactionSummary & {
   timeEt?: string;
   memo?: string;
   sources: { label: string; href: string }[];
+  editor?: {
+    sheet: string;
+    recordId: string;
+    fields: TransactionEditFields;
+  };
 };
 
 export type TransactionFilters = {

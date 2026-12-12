@@ -6,6 +6,8 @@ const pages = [
   { href: "/transactions", label: "Transactions" },
   { href: "/review", label: "Review" },
   { href: "/charts", label: "Charts" },
+  { href: "/sync", label: "Sync" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function WorkspaceNav({ showSignOut = true }: { showSignOut?: boolean }) {

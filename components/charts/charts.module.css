@@ -47,6 +47,15 @@
   background: #edf3e7;
 }
 
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
 
 .button:disabled {
   cursor: default;

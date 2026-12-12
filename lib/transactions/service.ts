@@ -1,10 +1,12 @@
 import "server-only";
 
+import { ownerCommandCapabilities } from "@/lib/commands/server";
 import { getOwnerWorkbookSource, type OwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
 import {
-  filterTransactions, isTransactionKey, parseTransactionFilters, parseTransactions,
-  parseWorkbookLocator, safeGmailLink, TRANSACTION_RANGE,
+  filterTransactions, hasAmbiguousSource, isTransactionKey, MONTH_REGISTRY_RANGE,
+  parseTransactionFilters, parseTransactions, parseWorkbookLocator, recordIdColumn,
+  resolveRegisteredMonth, safeGmailLink, TRANSACTION_RANGE, validateEditSnapshot, type ParsedTransaction,
 } from "./data";
 import { transactionFixture } from "./fixtures";
 import type { TransactionDetail, TransactionList, TransactionSource } from "./types";
@@ -36,6 +38,36 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
   }
 }
 
+async function readEditor(
+  source: Extract<ReadableWorkbook, { kind: "sheets" }>,
+  transaction: ParsedTransaction,
+  locator: NonNullable<ReturnType<typeof parseWorkbookLocator>>,
+  transactions: readonly ParsedTransaction[],
+): Promise<TransactionDetail["editor"]> {
+  const column = recordIdColumn(process.env.BUDGET_RECORD_ID_COLUMN);
+  if (!column || hasAmbiguousSource(transaction, transactions)) return;
+
+  try {
+    if (!(await ownerCommandCapabilities(source.owner)).includes("transaction.correct")) return;
+    const registry = await readReportRanges([MONTH_REGISTRY_RANGE], source.accessToken);
+    if (!registry.ok) return;
+    const sheet = resolveRegisteredMonth(registry.ranges[0], locator.sheetId);
+    if (!sheet) return;
+
+    const { row } = locator;
+    const snapshot = await readReportRanges([
+      `'${sheet}'!B5:O5`, `'${sheet}'!B${row}:O${row}`, `'${sheet}'!${column}5`, `'${sheet}'!${column}${row}`,
+    ], source.accessToken);
+    if (!snapshot.ok) return;
+
+    const [headers, canonical, idHeader, idValue] = snapshot.ranges;
+    const edit = validateEditSnapshot(transaction.cells, headers, canonical, idHeader, idValue);
+    if (edit) return { sheet, ...edit };
+  } catch {
+    // A readable transaction can still have an unavailable correction snapshot.
+  }
+}
+
 export async function getTransactionForOwner(key: string): Promise<
   TransactionFailure | { kind: "missing" } | { kind: "detail"; source: TransactionSource; transaction: TransactionDetail }
 > {
@@ -56,10 +88,11 @@ export async function getTransactionForOwner(key: string): Promise<
     if (primary) sources.push({ label: "Open primary email", href: primary });
     const additional = safeGmailLink(selected.cells[14]);
     if (additional && additional !== primary) sources.push({ label: "Open additional email", href: additional });
+    const editor = source.kind === "sheets" && locator ? await readEditor(source, selected, locator, transactions) : undefined;
     return {
       kind: "detail",
       source: source.kind,
-      transaction: { ...selected.summary, memo: selected.memo, timeEt: selected.timeEt, sources },
+      transaction: { ...selected.summary, memo: selected.memo, timeEt: selected.timeEt, sources, editor },
     };
   } catch {
     return { kind: "unavailable" };

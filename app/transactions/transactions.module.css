@@ -29,14 +29,14 @@
   font-weight: 730;
 }
 
-.filters {
+.filters, .editor fieldset {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr));
   align-items: end;
   gap: 0.8rem;
 }
 
-.filters label {
+.filters label, .editor label {
   display: grid;
   gap: 0.3rem;
   min-width: 0;
@@ -45,7 +45,7 @@
   font-weight: 650;
 }
 
-.filters input, .filters select {
+.filters input, .filters select, .editor input, .editor textarea {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -90,6 +90,11 @@
   background: var(--accent-hover);
 }
 
+.primary:disabled {
+  opacity: 0.64;
+  cursor: default;
+}
+
 .textLink {
   width: fit-content;
   color: var(--accent);
@@ -99,7 +104,7 @@
   text-underline-offset: 0.2em;
 }
 
-.muted, .notice {
+.muted, .notice, .status {
   color: var(--muted);
   font-size: 0.9rem;
   line-height: 1.5;
@@ -192,6 +197,10 @@
 
 .memo {
   white-space: pre-wrap;
+}
+
+.editor, .status {
+  margin-block-start: 0.8rem;
 }
 
 @media (max-width: 40rem) {

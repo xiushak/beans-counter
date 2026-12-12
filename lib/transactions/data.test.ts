@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  filterTransactions, parseTransactionFilters, parseTransactions, parseWorkbookLocator,
-  safeGmailLink,
+  filterTransactions, hasAmbiguousSource, parseTransactionFilters, parseTransactions, parseWorkbookLocator,
+  recordIdColumn, resolveRegisteredMonth, safeGmailLink, validateEditSnapshot,
 } from "./data";
 import { transactionFixture } from "./fixtures";
 
@@ -20,12 +20,33 @@ test("lists private transaction summaries and filters by date, category, and mem
   assert.equal(parseTransactionFilters(new URLSearchParams({ from: "2026-02-30" })), null);
 });
 
-test("identical source snapshots have distinct read keys", () => {
+test("identical source snapshots are distinct when read and ambiguous when edited", () => {
   const [header, row] = transactionFixture;
   const duplicateAtDifferentLocation: unknown[] = [...row];
   duplicateAtDifferentLocation[12] = "https://docs.google.com/spreadsheets/d/sample-id/edit#gid=10&range=B7";
   const items = parseTransactions([header, row, duplicateAtDifferentLocation]);
   assert.notEqual(items[0].summary.key, items[1].summary.key);
+  assert.equal(hasAmbiguousSource(items[0], items), true);
+});
+
+test("canonical editing requires the configured workbook, registered month, UUID, and matching source", () => {
+  const canonicalHeader = ["Transaction date", "Transaction time (ET)", "Card", "Card ending", "Merchant", "Type", "Amount (USD)",
+    "Status", "Gmail source", "Additional Gmail source", "Spending Category", "Subcategory", "Tags", "Memo"];
+  const [, row] = transactionFixture;
+  const snapshot = [...row.slice(0, 8), "", "", "Raw category", "", row[10], row[15]];
+  const uuid = "2c3de8ef-d978-4701-92cf-be960979690c";
+  const locator = parseWorkbookLocator("https://docs.google.com/spreadsheets/d/sample-id/edit#gid=10&range=B6", "sample-id");
+  assert(locator);
+  assert.equal(locator.row, 6);
+  assert.equal(resolveRegisteredMonth([["Transaction tabs", "Sheet ID"], ["2026-11", 10]], locator.sheetId), "2026-11");
+  assert.equal(resolveRegisteredMonth([["Transaction tabs", "Sheet ID"], ["2026-11", 10], ["2026-12", 10]], 10), undefined);
+  assert.equal(recordIdColumn("AA"), undefined);
+  assert.equal(recordIdColumn("AB"), "AB");
+  assert.equal(validateEditSnapshot(row, [canonicalHeader], [snapshot], [["Beans Record ID"]], [[uuid]])?.fields.category, "Raw category");
+  assert.equal(validateEditSnapshot(row, [canonicalHeader], [snapshot], [["Different column"]], [[uuid]]), undefined);
+  assert.equal(validateEditSnapshot(row, [canonicalHeader], [snapshot], [["Beans Record ID"]], [["row6"]]), undefined);
+  snapshot[6] = 30;
+  assert.equal(validateEditSnapshot(row, [canonicalHeader], [snapshot], [["Beans Record ID"]], [[uuid]]), undefined);
 });
 
 test("exposes only validated source links", () => {

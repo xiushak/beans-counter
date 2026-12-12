@@ -2,17 +2,26 @@ export const reviewHeader = ["Date", "Merchant", "Amount (USD)", "Alert status",
 const emptyQueue = "No transactions need review";
 const stableId = /^[A-Za-z0-9_-]{8,128}$/;
 
-export type ReviewItem = {
-  date: string;
+export type ReviewSnapshot = {
+  dateSerial: number;
   merchant: string;
   amountMinor: number;
   alertStatus: string;
   reason: string;
+};
+export const reviewDecisionHeader = ["Operation ID", "Transaction ID", "Decision", "Note", "Decided At", "Actor", "Reviewed Snapshot"];
+type DecisionKind = "approve" | "edit" | "dismiss" | "defer";
+export type RecordedDecision = { decision: DecisionKind; note: string; decidedAt: string };
+export type ReviewItem = ReviewSnapshot & {
+  recordedDecision?: RecordedDecision;
+  transactionId: string;
+  date: string;
+  canPropose: boolean;
   sourceUrl?: string;
   emailUrl?: string;
 };
 export type QueueSource = "fixture" | "sheets";
-export type ReviewQueue = { source: QueueSource; status: "ready" | "unavailable"; items: ReviewItem[] };
+export type ReviewQueue = { source: QueueSource; status: "ready" | "unavailable"; decisionHistory: "available" | "unavailable"; items: ReviewItem[] };
 
 type Matrix = readonly (readonly unknown[])[];
 function textCell(value: unknown, max: number): string {
@@ -41,6 +50,7 @@ function sourceLinks(workbookId: string | undefined, evidence: readonly unknown[
 export function buildReviewQueue(rows: Matrix, evidence: Matrix, source: QueueSource, workbookId?: string): ReviewQueue {
   if (!reviewHeader.every((name, column) => rows[0]?.[column] === name)) throw new Error("Invalid review headers");
   const items: ReviewItem[] = [];
+  const counts = new Map<string, number>();
   let sawEmptyNotice = false;
   rows.slice(1).forEach((row, index) => {
     if (row.slice(0, 6).every((value) => value == null || value === "")) return;
@@ -66,11 +76,44 @@ export function buildReviewQueue(rows: Matrix, evidence: Matrix, source: QueueSo
       (i) => (evidence[index][i] ?? "") === (row[i] ?? ""),
     );
     const links = sameEvidence ? sourceLinks(workbookId, evidence[index], transactionId) : {};
+    counts.set(transactionId, (counts.get(transactionId) ?? 0) + 1);
     items.push({
-      date: new Date((dateSerial - 25569) * 86400000).toISOString().slice(0, 10),
-      merchant, amountMinor, alertStatus, reason, ...links,
+      dateSerial, date: new Date((dateSerial - 25569) * 86400000).toISOString().slice(0, 10),
+      merchant, amountMinor, alertStatus, reason, transactionId,
+      canPropose: Boolean(merchant.trim() && reason.trim() && stableId.test(transactionId)), ...links,
     });
   });
   if (sawEmptyNotice && items.length) throw new Error("Inconsistent review queue");
-  return { source, status: "ready", items };
+  for (const item of items) item.canPropose &&= counts.get(item.transactionId) === 1;
+  return { source, status: "ready", decisionHistory: "unavailable", items };
+}
+
+function isDecision(value: unknown): value is DecisionKind {
+  return value === "approve" || value === "edit" || value === "dismiss" || value === "defer";
+}
+
+/** Only the latest disposition for this owner and the exact visible snapshot may classify an item. */
+export function attachReviewDecisions(queue: ReviewQueue, rows: Matrix, actor: string): ReviewQueue {
+  if (!reviewDecisionHeader.every((name, column) => rows[0]?.[column] === name) || rows.length > 5001) return queue;
+  const byId = new Map(queue.items.filter((item) => item.canPropose).map((item) => [item.transactionId, item]));
+  const latest = new Map<string, { decidedAt: string; matched?: RecordedDecision }>();
+  for (const [operationId, id, decision, note, decidedAt, subject, rawSnapshot] of rows.slice(1)) {
+    const item = typeof id === "string" ? byId.get(id) : undefined;
+    if (subject !== actor || !item) continue;
+    if (typeof operationId !== "string" || !operationId || !isDecision(decision) ||
+      typeof note !== "string" || note.length > 500 || typeof decidedAt !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(decidedAt) ||
+      !Number.isFinite(Date.parse(decidedAt)) || typeof rawSnapshot !== "string" || rawSnapshot.length > 4000) return queue;
+    if ((latest.get(item.transactionId)?.decidedAt ?? "") > decidedAt) continue;
+    let snapshot;
+    try { snapshot = JSON.parse(rawSnapshot); } catch { return queue; }
+    if (!snapshot || typeof snapshot !== "object") return queue;
+    const matches = snapshot.dateSerial === item.dateSerial && snapshot.merchant === item.merchant &&
+      snapshot.amountMinor === item.amountMinor && snapshot.alertStatus === item.alertStatus && snapshot.reason === item.reason;
+    latest.set(item.transactionId, { decidedAt, matched: matches ? { decision, decidedAt, note } : undefined });
+  }
+  return { ...queue, decisionHistory: "available", items: queue.items.map((item) => {
+    const recordedDecision = latest.get(item.transactionId)?.matched;
+    return recordedDecision ? { ...item, recordedDecision } : item;
+  }) };
 }

@@ -1,12 +1,19 @@
 import { createHash } from "node:crypto";
+import { isUuid } from "../commands/schema";
 import { isIsoDay, isMonth } from "../reports/date-filters";
-import type { TransactionFilters, TransactionSummary } from "./types";
+import type { TransactionEditFields, TransactionFilters, TransactionSummary } from "./types";
 
 export const TRANSACTION_RANGE = "'Budget Data'!AH5:AW4000";
+export const MONTH_REGISTRY_RANGE = "'Category Settings'!A24:B60";
 export const TRANSACTION_HEADER = [
   "Date", "Time (ET)", "Card", "Card ending", "Merchant", "Type", "Amount (USD)", "Status",
   "Category", "Subcategory", "Tags", "Transaction ID", "Monthly tab", "Email", "Additional email", "Memo",
 ] as const;
+
+const CANONICAL_HEADER = [
+  "Transaction date", "Transaction time (ET)", "Card", "Card ending", "Merchant", "Type", "Amount (USD)",
+  "Status", "Gmail source", "Additional Gmail source", "Spending Category", "Subcategory", "Tags", "Memo",
+];
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 const SHEETS_UNIX_EPOCH = 25_569;
@@ -180,4 +187,48 @@ export function safeGmailLink(value: unknown): string | undefined {
     url.searchParams.set("authuser", account);
   }
   return url.href;
+}
+
+export function resolveRegisteredMonth(registry: RangeRows, sheetId: number): string | undefined {
+  assertHeader(registry, ["Transaction tabs", "Sheet ID"]);
+  const registrations = registry.slice(1);
+  const sheetMatches = registrations.filter((row) => row[1] === sheetId);
+  const month = sheetMatches[0]?.[0];
+  if (sheetMatches.length !== 1 || typeof month !== "string" || !isMonth(month)) return undefined;
+  return registrations.filter((row) => row[0] === month).length === 1 ? month : undefined;
+}
+
+export function recordIdColumn(value: string | undefined): string | undefined {
+  const column = value?.trim().toUpperCase();
+  return column && /^(?:A[B-Z]|[B-Z][A-Z]|[A-Z]{3})$/.test(column) ? column : undefined;
+}
+
+const SOURCE_FIELDS = [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7],
+  [10, 12], [13, 8], [14, 9], [15, 13]] as const;
+
+export function hasAmbiguousSource(transaction: ParsedTransaction, transactions: readonly ParsedTransaction[]): boolean {
+  return transactions.some((other) => other !== transaction && SOURCE_FIELDS.every(([index]) =>
+    (transaction.cells[index] ?? "") === (other.cells[index] ?? "")));
+}
+
+export function validateEditSnapshot(normalized: readonly unknown[], headers: RangeRows, source: RangeRows,
+  idHeader: RangeRows, idValue: RangeRows): { recordId: string; fields: TransactionEditFields } | undefined {
+  assertHeader(headers, CANONICAL_HEADER);
+  const recordId = idValue[0]?.[0];
+  const row = source[0];
+  if (idHeader[0]?.[0] !== "Beans Record ID" || !isUuid(recordId) || !row ||
+    !SOURCE_FIELDS.every(([normalizedIndex, canonicalIndex]) =>
+      (normalized[normalizedIndex] ?? "") === (row[canonicalIndex] ?? ""))) return undefined;
+
+  // The normalized category can reflect a merchant rule. Conflicts compare the actual canonical cells.
+  const fields = {
+    category: textCell(row[10]) ?? "",
+    subcategory: textCell(row[11]) ?? "",
+    tags: textCell(row[12]) ?? "",
+    memo: textCell(row[13]) ?? "",
+  };
+  if (Object.entries(fields).some(([field, value]) => value.includes("\u0000") || value.length > (field === "memo" ? 1000 : 250))) {
+    return undefined;
+  }
+  return { recordId, fields };
 }

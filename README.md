@@ -25,6 +25,12 @@ Keep preview environments on fixtures. A preview that needs interactive sign-in 
 
 Sign out to clear the current browser's session. Rotate `AUTH_SECRET` in the deployment to invalidate all existing app sessions.
 
+## Command inbox
+
+For corrections, review decisions, saved charts, and sync, open **Settings** in the live app and select **Connect command access**. The app asks for Google’s per-file `drive.file` scope and uses it to create and append requests to a separate private inbox. The budgeting workbook reads still use the existing Google session. You can list `https://www.googleapis.com/auth/drive.file` under Data Access for the same OAuth client.
+
+Use [the Apps Script setup](apps-script/README.md) to install and test the owner-run worker on a private copy before enabling commands. Configure the inbox ID and signing secret in Production only, and leave the command allowlist empty until the corresponding worker action has passed verification. An expired write grant can be reconnected in **Settings**.
+
 ## Checks
 
 ```sh

@@ -10,7 +10,7 @@ export async function getOwnerWorkbookSource() {
   if (source === "fixture") return { kind: "fixture" } as const;
 
   const accessToken = await getOwnerSheetsAccessToken(owner);
-  return accessToken ? { kind: "sheets", accessToken } as const : { kind: "unavailable" } as const;
+  return accessToken ? { kind: "sheets", accessToken, owner } as const : { kind: "unavailable" } as const;
 }
 
 export type OwnerWorkbookSource = Awaited<ReturnType<typeof getOwnerWorkbookSource>>;

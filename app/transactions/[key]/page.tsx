@@ -5,6 +5,7 @@ import { WorkspaceNav } from "@/components/workspace-nav";
 import { getTransactionForOwner } from "@/lib/transactions/service";
 import { displayAmount, displayDay } from "../format";
 import styles from "../transactions.module.css";
+import { TransactionEditor } from "./transaction-editor";
 
 export default function TransactionPage({ params }: { params: Promise<{ key: string }> }) {
   return (
@@ -51,6 +52,7 @@ async function OwnerTransaction({ params }: { params: Promise<{ key: string }> }
               </li>)}
             </ul>}
           </section>
+          {result.transaction.editor && <TransactionEditor editor={result.transaction.editor} />}
         </>}
       </main>
     </>

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getGoogleSheetsAccessToken, getGoogleSheetsGrant, SHEETS_READ_SCOPE } from "./sheets-grant";
+import {
+  getGoogleInboxAccessToken, getGoogleSheetsAccessToken, getGoogleSheetsGrant,
+  INBOX_FILE_SCOPE, SHEETS_READ_SCOPE,
+} from "./sheets-grant";
 
 const now = 1_795_000_000;
 const account = {
@@ -30,4 +33,22 @@ test("requires a current Sheets grant for the configured owner", () => {
   assert.equal(getGoogleSheetsAccessToken(token, "owner", account.expires_at), undefined);
   assert.equal(getGoogleSheetsAccessToken({ sub: "owner" }, "owner", now), undefined);
   assert.equal(getGoogleSheetsAccessToken(null, "owner", now), undefined);
+});
+
+test("command access requires a current per-file grant for the owner", () => {
+  const subject = "owner";
+  const scope = account.scope + " " + INBOX_FILE_SCOPE;
+  const readOnly = { sub: subject, sheetsGrant: getGoogleSheetsGrant(account, now) };
+  const fileGrant = { sub: subject, sheetsGrant: getGoogleSheetsGrant({ ...account, scope }, now) };
+  const broadGrant = {
+    sub: subject,
+    sheetsGrant: getGoogleSheetsGrant({ ...account, scope: scope + " https://www.googleapis.com/auth/drive" }, now),
+  };
+
+  assert.equal(getGoogleInboxAccessToken(readOnly, subject, now), undefined);
+  assert.equal(getGoogleInboxAccessToken(broadGrant, subject, now), undefined);
+  assert.equal(getGoogleInboxAccessToken(fileGrant, "other-user", now), undefined);
+  assert.equal(getGoogleInboxAccessToken(fileGrant, subject, account.expires_at), undefined);
+  assert.equal(getGoogleInboxAccessToken(fileGrant, subject, now), account.access_token);
+  assert.equal(getGoogleSheetsAccessToken(fileGrant, subject, now), account.access_token);
 });

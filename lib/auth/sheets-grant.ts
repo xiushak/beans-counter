@@ -1,6 +1,7 @@
 export const SHEETS_READ_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
+export const INBOX_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
-type SheetsGrant = { accessToken: string; expiresAt: number };
+type SheetsGrant = { accessToken: string; expiresAt: number; canWriteInbox?: true };
 
 export function usesLiveSheets() {
   return process.env.BUDGET_DATA_SOURCE === "sheets" && process.env.VERCEL_ENV !== "preview";
@@ -22,12 +23,21 @@ export function getGoogleSheetsGrant(account: {
   access_token?: string;
   expires_at?: number;
 }, now = Math.floor(Date.now() / 1000)): SheetsGrant | undefined {
-  if (account.provider !== "google" || !account.scope?.split(/\s+/).includes(SHEETS_READ_SCOPE)) {
+  const scopes = new Set(account.scope?.split(/\s+/));
+  if (account.provider !== "google" || !scopes.has(SHEETS_READ_SCOPE)) {
     return undefined;
   }
 
   const grant = { accessToken: account.access_token, expiresAt: account.expires_at };
-  return isCurrentGrant(grant, now) ? grant : undefined;
+  if (!isCurrentGrant(grant, now)) return undefined;
+
+  // Only grants without account-wide write scopes can submit commands.
+  if (scopes.has(INBOX_FILE_SCOPE) &&
+      !scopes.has("https://www.googleapis.com/auth/spreadsheets") &&
+      !scopes.has("https://www.googleapis.com/auth/drive")) {
+    return { ...grant, canWriteInbox: true };
+  }
+  return grant;
 }
 
 export function getGoogleSheetsAccessToken(
@@ -36,5 +46,16 @@ export function getGoogleSheetsAccessToken(
   now = Math.floor(Date.now() / 1000),
 ): string | undefined {
   if (token?.sub !== subject || !isCurrentGrant(token.sheetsGrant, now)) return undefined;
+  return token.sheetsGrant.accessToken;
+}
+
+export function getGoogleInboxAccessToken(
+  token: { sub?: string; sheetsGrant?: unknown } | null,
+  subject: string,
+  now = Math.floor(Date.now() / 1000),
+): string | undefined {
+  if (token?.sub !== subject || !isCurrentGrant(token.sheetsGrant, now) || token.sheetsGrant.canWriteInbox !== true) {
+    return undefined;
+  }
   return token.sheetsGrant.accessToken;
 }
