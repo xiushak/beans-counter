@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import { Dashboard } from "@/components/dashboard/dashboard";
-import { signOutOwner } from "@/lib/auth/actions";
+import { reconnectGoogleSheets, signOutOwner } from "@/lib/auth/actions";
 import { getMonthlyReportForOwner } from "@/lib/reports/owner-report";
 
 type SearchParams = Promise<{ month?: string | string[] }>;
@@ -21,16 +21,41 @@ async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) 
 
   if (result.kind === "signed-out") redirect("/sign-in");
   if (result.kind === "invalid-month") redirect("/");
+  if (result.kind === "sheets-authorization-required") {
+    return (
+      <main className="grid min-h-dvh place-items-center px-6 py-12">
+        <section className="w-full max-w-sm space-y-5">
+          <h1 className="text-3xl font-semibold tracking-tight">Connect Google Sheets</h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Give Beans Counter read-only access with your Google account to load your budgeting workbook.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <form action={reconnectGoogleSheets}>
+              <button className="account-action" type="submit">Connect Google Sheets</button>
+            </form>
+            <form action={signOutOwner}>
+              <button className="account-action" type="submit">Sign out</button>
+            </form>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <Dashboard
       report={result.report}
       sessionControl={
-        <form action={signOutOwner}>
-          <button className="account-action" type="submit">
-            Sign out
-          </button>
-        </form>
+        <div className="flex flex-wrap gap-2">
+          {result.canReconnectSheets && result.report.status === "unavailable" ? (
+            <form action={reconnectGoogleSheets}>
+              <button className="account-action" type="submit">Reconnect Google Sheets</button>
+            </form>
+          ) : null}
+          <form action={signOutOwner}>
+            <button className="account-action" type="submit">Sign out</button>
+          </form>
+        </div>
       }
     />
   );

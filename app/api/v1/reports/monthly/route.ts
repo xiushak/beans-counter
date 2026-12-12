@@ -13,6 +13,9 @@ export async function GET(request: Request) {
   if (result.kind === "invalid-month") {
     return Response.json({ error: "Use a single month in YYYY-MM format." }, { status: 400, headers });
   }
+  if (result.kind === "sheets-authorization-required") {
+    return Response.json({ error: "Connect Google Sheets to view reports." }, { status: 403, headers });
+  }
   if (result.report.status === "unavailable") {
     return Response.json({ error: "Report unavailable." }, { status: 503, headers });
   }

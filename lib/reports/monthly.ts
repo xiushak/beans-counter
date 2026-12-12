@@ -145,7 +145,7 @@ export function buildMonthlyReport(
   };
 }
 
-export async function loadMonthlyReport(month?: string): Promise<MonthlyReport> {
+export async function loadMonthlyReport(month?: string, accessToken?: string): Promise<MonthlyReport> {
   const now = new Date();
   const source = process.env.BUDGET_DATA_SOURCE
     ?? (process.env.NODE_ENV === "production" ? "" : "fixture");
@@ -160,9 +160,9 @@ export async function loadMonthlyReport(month?: string): Promise<MonthlyReport> 
 
   try {
     if (source === "fixture") return buildMonthlyReport(monthlyReportFixture, month, now);
-    if (source === "sheets") {
+    if (source === "sheets" && accessToken) {
       const { readReportRanges } = await import("../sheets/client");
-      return buildMonthlyReport(await readReportRanges(REPORT_RANGES), month, now, "sheets");
+      return buildMonthlyReport(await readReportRanges(REPORT_RANGES, accessToken), month, now, "sheets");
     }
   } catch {
     // The client receives a safe unavailable status without any upstream details.

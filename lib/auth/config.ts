@@ -1,6 +1,7 @@
 import "server-only";
 import NextAuth, { AuthError } from "next-auth";
 import Google from "next-auth/providers/google";
+import { getGoogleSheetsGrant, SHEETS_READ_SCOPE, usesLiveSheets } from "./sheets-grant";
 
 export function getOwnerAuthConfig() {
   const subject = process.env.OWNER_GOOGLE_SUB?.trim();
@@ -38,7 +39,13 @@ export const { auth, handlers, signIn, signOut } = NextAuth(() => {
       clientId: config.clientId,
       clientSecret: config.clientSecret,
       checks: ["pkce", "state", "nonce"],
-      authorization: { params: { scope: "openid", prompt: "select_account" } },
+      authorization: {
+        params: {
+          scope: usesLiveSheets() ? "openid " + SHEETS_READ_SCOPE : "openid",
+          prompt: "select_account",
+          access_type: "online",
+        },
+      },
     })] : [],
     secret: config?.secret,
     useSecureCookies: config?.secure,
@@ -55,9 +62,13 @@ export const { auth, handlers, signIn, signOut } = NextAuth(() => {
         return Boolean(config && account?.provider === "google" && profile?.sub === config.subject);
       },
       jwt({ token, account, profile }) {
-        // Keep only the authenticated identity in the session token.
         const subject = account ? profile?.sub : token.sub;
-        return config && subject === config.subject ? { sub: subject } : null;
+        if (!config || subject !== config.subject) return null;
+        if (!usesLiveSheets()) return { sub: subject };
+
+        // Auth.js encrypts the grant in the session cookie. The public session exposes only identity.
+        if (account) return { sub: subject, sheetsGrant: getGoogleSheetsGrant(account) };
+        return { sub: subject, sheetsGrant: token.sheetsGrant };
       },
       session({ session, token }) {
         return { user: { id: token.sub }, expires: session.expires };

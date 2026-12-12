@@ -1,22 +1,29 @@
 import "server-only";
 
-import { getOwnerSession } from "@/lib/auth/session";
+import { getOwnerSession, getOwnerSheetsAccessToken } from "@/lib/auth/session";
+import { usesLiveSheets } from "@/lib/auth/sheets-grant";
 import { loadMonthlyReport } from "@/lib/reports/monthly";
 import { isReportMonth, type MonthlyReport } from "@/lib/reports/types";
 
 type OwnerReportResult =
   | { kind: "signed-out" }
   | { kind: "invalid-month" }
-  | { kind: "report"; report: MonthlyReport };
+  | { kind: "sheets-authorization-required" }
+  | { kind: "report"; report: MonthlyReport; canReconnectSheets: boolean };
 
 export async function getMonthlyReportForOwner(
   month: string | string[] | undefined,
 ): Promise<OwnerReportResult> {
-  if (!(await getOwnerSession())) return { kind: "signed-out" };
+  const owner = await getOwnerSession();
+  if (!owner) return { kind: "signed-out" };
   if (month !== undefined && (typeof month !== "string" || !isReportMonth(month))) {
     return { kind: "invalid-month" };
   }
 
-  const report = await loadMonthlyReport(month);
-  return { kind: "report", report };
+  const canReconnectSheets = usesLiveSheets();
+  const accessToken = canReconnectSheets ? await getOwnerSheetsAccessToken(owner) : undefined;
+  if (canReconnectSheets && !accessToken) return { kind: "sheets-authorization-required" };
+
+  const report = await loadMonthlyReport(month, accessToken);
+  return { kind: "report", report, canReconnectSheets };
 }
