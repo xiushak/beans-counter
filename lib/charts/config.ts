@@ -7,4 +7,5 @@ export type ChartConfig = {
   end: string;
   kind?: "bar" | "line";
   category?: string;
+  card?: string;
 };

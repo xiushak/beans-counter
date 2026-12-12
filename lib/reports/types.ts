@@ -3,6 +3,7 @@ export type ReportContribution = {
   date: string;
   label: string;
   category?: string;
+  card?: string;
   amountMinor: number;
 };
 

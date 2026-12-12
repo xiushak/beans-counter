@@ -56,7 +56,7 @@ function ChartCard({ chart, index, total, dataset, onChange, onMove, onRemove }:
           <span>Measure</span>
           <select value={chart.metric} onChange={(event) => {
             const metric = event.target.value as ChartConfig["metric"];
-            onChange({ ...chart, metric, ...(metric === "gross" ? { category: undefined } : {}) });
+            onChange({ ...chart, metric, card: undefined, ...(metric === "gross" ? { category: undefined } : {}) });
           }}>
             <option value="gross">Gross card charges</option>
             <option value="net">Net budget spending</option>
@@ -82,6 +82,15 @@ function ChartCard({ chart, index, total, dataset, onChange, onMove, onRemove }:
         <label>
           <span>Through</span>
           <input type="date" required {...dateLimits} value={chart.end} onChange={(event) => onChange({ ...chart, end: event.target.value })} />
+        </label>
+        <label>
+          <span>{chart.metric === "gross" ? "Card and ending" : "Card name"}</span>
+          <select value={chart.card ?? ""} onChange={(event) => onChange({ ...chart, card: event.target.value || undefined })}>
+            <option value="">All cards</option>
+            {chart.card && !dataset?.cards[chart.metric].some(({ value }) => value === chart.card) &&
+              <option value={chart.card}>Previously selected card (unavailable)</option>}
+            {dataset?.cards[chart.metric].map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
         </label>
         {chart.metric === "net" && (
           <label>

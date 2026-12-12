@@ -111,7 +111,7 @@ export function buildMonthlyReport(
       amountMinor: sumMinor(subtotal?.amountMinor ?? 0, amountMinor),
     });
 
-    return [{ key: `gross-${index}`, date, label: cellText(cells[4]) || card, amountMinor }];
+    return [{ key: `gross-${index}`, date, card: key, label: cellText(cells[4]) || card, amountMinor }];
   });
 
   const net = netRows.filter((row) => row.date.startsWith(month)).flatMap(({ cells, date, index }) => {
@@ -123,6 +123,7 @@ export function buildMonthlyReport(
       key: `net-${index}`,
       date,
       label: cellText(cells[2]) || cellText(cells[1]) || "Unlabeled transaction",
+      card: cellText(cells[1]) || undefined,
       category: cellText(cells[6]) || undefined,
       amountMinor,
     }];
