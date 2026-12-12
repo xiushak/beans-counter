@@ -25,11 +25,21 @@ Keep preview environments on fixtures. A preview that needs interactive sign-in 
 
 Sign out to clear the current browser's session. Rotate `AUTH_SECRET` in the deployment to invalidate all existing app sessions.
 
-## Command inbox
+## Direct workbook edits
 
-For corrections, review decisions, saved charts, and sync, open **Settings** in the live app and select **Connect command access**. The app asks for Google’s per-file `drive.file` scope and uses it to create and append requests to a separate private inbox. The budgeting workbook reads still use the existing Google session. You can list `https://www.googleapis.com/auth/drive.file` under Data Access for the same OAuth client.
+Enable the Google Drive and Google Picker APIs in the sign-in client’s Cloud project. Add the canonical app origin as an authorized JavaScript origin on the OAuth client. Use a Picker API key restricted to the app’s origin and the Google Picker API. In the app environment, set:
 
-Use [the Apps Script setup](apps-script/README.md) to install and test the owner-run worker on a private copy before enabling commands. Configure the inbox ID and signing secret in Production only, and leave the command allowlist empty until the corresponding worker action has passed verification. An expired write grant can be reconnected in **Settings**.
+| Variable | Value |
+| --- | --- |
+| `GOOGLE_CLOUD_PROJECT_NUMBER` | Numeric Cloud project number of the OAuth client and Picker key |
+| `GOOGLE_PICKER_API_KEY` | Browser API key for Google Picker |
+| `BUDGET_RECORD_ID_COLUMN` | Reserved column such as `AB` for transaction correction IDs |
+
+Under **Settings**, select the configured workbook, enable editing with the same Google account, and choose **Prepare edit tabs**. The app uses Google’s per-file permission and checks that the signed-in owner granted it for this workbook. Setup creates `Change History`, `Dashboard Config`, and `Review Decisions` if missing. Chart layout and review decisions can then be saved directly.
+
+For transaction corrections, put `Beans Record ID` in row 5 of the reserved column on each editable month. Assign each editable row a unique, literal lowercase UUID v4 and move it together with the row during sorts. Do this on a copy first. The app verifies the target ID and expected field values before saving. Coordinate direct sorts or edits to the same rows with website edits, because Sheets does not provide an expected-value condition across a read and a subsequent write. The app serializes its own writes and records them in `Change History`.
+
+The existing owner-installed Gmail import and its schedule are managed in their original Apps Script project.
 
 ## Checks
 
@@ -45,8 +55,8 @@ Run the reporting regression tests on synthetic data in a POSIX shell:
 report_test_dir=$(mktemp -d)
 ./node_modules/.bin/tsc --module commonjs --moduleResolution node --target es2022 \
   --esModuleInterop --skipLibCheck --strict --outDir "$report_test_dir" \
-  lib/auth/sheets-grant.test.ts lib/reports/monthly.test.ts
-node --test "$report_test_dir/auth/sheets-grant.test.js" "$report_test_dir/reports/monthly.test.js"
+  lib/*/*.test.ts
+node --test "$report_test_dir"/*/*.test.js
 ```
 
 The dashboard and `GET /api/v1/reports/monthly?month=YYYY-MM` share the same reporting service. Verify the live dashboard from a trusted browser using your owner account, a signed-out session, and a second Google account. Check that a closed month matches the workbook's two report definitions before reconciling posted activity against an independent control total. Card alert totals can include charges whose posting is unverified.

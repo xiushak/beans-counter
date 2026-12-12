@@ -1,7 +1,7 @@
 import "server-only";
 
-import { isUuid, parseChartConfigs } from "@/lib/commands/schema";
-import { ownerCommandCapabilities } from "@/lib/commands/server";
+import { isUuid, parseChartConfigs } from "@/lib/workbook/schema";
+import { getWorkbookWriteAccess } from "@/lib/workbook/access";
 import { monthlyReportFixture } from "@/lib/reports/fixtures";
 import { REPORT_RANGES } from "@/lib/reports/monthly";
 import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
@@ -54,19 +54,18 @@ export async function getChartWorkspaceForOwner(): Promise<ChartWorkspace | null
   }
   if (source.kind === "sheets") {
     // A missing layout tab must not fail the chart data read.
-    const [dataset, layout, canQueueSave] = await Promise.all([
+    const [dataset, layout, canWrite] = await Promise.all([
       readReportRanges(REPORT_RANGES, source.accessToken)
         .then((result) => result.ok ? buildChartDataset(result.ranges, now, "sheets") : null)
         .catch(() => null),
       readLayout(source.accessToken),
-      ownerCommandCapabilities(source.owner)
-        .then((capabilities) => capabilities.includes("dashboard.save"), () => false),
+      getWorkbookWriteAccess(source.owner).then(Boolean),
     ]);
     return {
       source: "sheets",
       dataset,
       layout,
-      canSave: dataset !== null && layout !== null && canQueueSave,
+      canSave: dataset !== null && layout !== null && canWrite,
     };
   }
   return { source: "sheets", dataset: null, layout: null, canSave: false };

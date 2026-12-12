@@ -21,7 +21,7 @@ export type ReviewItem = ReviewSnapshot & {
   emailUrl?: string;
 };
 export type QueueSource = "fixture" | "sheets";
-export type ReviewQueue = { source: QueueSource; status: "ready" | "unavailable"; decisionHistory: "available" | "unavailable"; items: ReviewItem[] };
+export type ReviewQueue = { source: QueueSource; status: "ready" | "unavailable"; decisionHistory: "available" | "unavailable"; items: ReviewItem[]; canRecord?: boolean };
 
 type Matrix = readonly (readonly unknown[])[];
 function textCell(value: unknown, max: number): string {

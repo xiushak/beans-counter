@@ -1,30 +1,15 @@
 import type { ChartConfig } from "../charts/config";
 import { isIsoDay, isMonth } from "../reports/date-filters";
 
-export const commandTypes = [
-  "transaction.correct", "sync.script", "sync.ai", "sync.both", "review.run", "review.decide", "dashboard.save",
-] as const;
-export type CommandType = typeof commandTypes[number];
-export const commandStatuses = ["queued", "running", "completed", "conflict", "failed"] as const;
-export type CommandStatus = typeof commandStatuses[number];
+const editTypes = ["transaction.correct", "review.decide", "dashboard.save"] as const;
+export type WorkbookEditType = typeof editTypes[number];
 
-export type CommandSummary = {
-  id: string;
-  type: CommandType;
-  status: CommandStatus;
-  createdAt: string;
-  updatedAt: string;
-  message?: string;
-  result?: unknown;
-};
-
-type CorrectionField = "memo" | "category" | "subcategory" | "tags";
+export type CorrectionField = "memo" | "category" | "subcategory" | "tags";
 type CorrectionValues = Partial<Record<CorrectionField, string>>;
-type CommandAction =
+type WorkbookAction =
   | { type: "transaction.correct"; payload: {
       sheet: string; recordId: string; changes: CorrectionValues; expected: CorrectionValues;
     } }
-  | { type: "sync.script" | "sync.ai" | "sync.both" | "review.run"; payload: Record<string, never> }
   | { type: "review.decide"; payload: {
       transactionId: string;
       expected: { dateSerial: number; merchant: string; amountMinor: number; alertStatus: string; reason: string };
@@ -33,25 +18,11 @@ type CommandAction =
     } }
   | { type: "dashboard.save"; payload: { expectedRevision: string; charts: ChartConfig[] } };
 
-export type CommandRequest = CommandAction & { requestId: string };
-export type CommandEnvelope = CommandAction & {
-  version: 1;
-  id: string;
-  actor: string;
-  issuedAt: string;
-  expiresAt: string;
-};
+export type WorkbookEdit = WorkbookAction & { requestId: string };
+export type EditReceipt = { id: string; revision?: string };
 
 export function isUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
-}
-
-export function isCommandType(value: unknown): value is CommandType {
-  return commandTypes.some(type => type === value);
-}
-
-export function isCommandStatus(value: unknown): value is CommandStatus {
-  return commandStatuses.some(status => status === value);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -108,10 +79,10 @@ function parseCorrectionValues(value: unknown): CorrectionValues | null {
   return Object.keys(parsed).length ? parsed : null;
 }
 
-export function parseCommand(value: unknown): CommandRequest | null {
+export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   if (!isObject(value) || !permittedKeys(value, ["requestId", "type", "payload"])) return null;
   const { requestId, type, payload } = value;
-  if (!isUuid(requestId) || !isCommandType(type) || !isObject(payload)) return null;
+  if (!isUuid(requestId) || !editTypes.some((candidate) => candidate === type) || !isObject(payload)) return null;
   switch (type) {
     case "transaction.correct": {
       if (!permittedKeys(payload, ["sheet", "recordId", "changes", "expected"])) return null;
@@ -146,6 +117,6 @@ export function parseCommand(value: unknown): CommandRequest | null {
       } };
     }
     default:
-      return Object.keys(payload).length ? null : { requestId, type, payload: {} };
+      return null;
   }
 }

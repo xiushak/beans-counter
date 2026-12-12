@@ -1,5 +1,4 @@
 import test from "node:test";
-import { completedRunSummary } from "./run-summary";
 import assert from "node:assert/strict";
 import { attachReviewDecisions, buildReviewQueue, reviewDecisionHeader, reviewHeader } from "./queue";
 
@@ -58,15 +57,4 @@ test("only the latest owner decision on the exact current snapshot classifies th
   const changed = attachReviewDecisions(current, [reviewDecisionHeader, entry(owner, 600, "04"), older], owner);
   assert.equal(changed.items[0].recordedDecision, undefined);
   assert.equal(attachReviewDecisions(current, [["Wrong header"]], owner).decisionHistory, "unavailable");
-});
-
-test("display only bounded counters and the matching successful worker checkpoint", () => {
-  const run = { added: 0, skipped: 3, reviewCount: 7, checkpoint: "both.completed" };
-  const command = { type: "sync.both", status: "completed", result: run } as const;
-  assert.deepEqual(completedRunSummary(command), run);
-  assert.equal(completedRunSummary({ ...command, status: "running" }), null);
-  for (const result of [{ ...run, checkpoint: "ai.completed" }, { ...run, skipped: -1 },
-    { ...run, added: "42" }, { ...run, reviewCount: 1000001 }]) {
-    assert.equal(completedRunSummary({ ...command, result }), null);
-  }
 });

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isUuid } from "../commands/schema";
+import { isUuid } from "../workbook/schema";
 import { isIsoDay, isMonth } from "../reports/date-filters";
 import type { TransactionEditFields, TransactionFilters, TransactionSummary } from "./types";
 

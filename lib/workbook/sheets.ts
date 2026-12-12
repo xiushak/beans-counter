@@ -1,0 +1,157 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import type { WorkbookWriteAccess } from "./access";
+
+type GridCell = {
+  userEnteredValue?: { stringValue?: string; numberValue?: number };
+  effectiveValue?: unknown;
+};
+
+export type WorkbookTab = {
+  sheetId: number;
+  title: string;
+  gridProperties: { rowCount: number; columnCount: number };
+};
+
+export type SheetRequest = Record<string, unknown>;
+
+export class WorkbookWriteError extends Error {
+  constructor(message: string, readonly status: 409 | 422 | 503, readonly uncertain = false) {
+    super(message);
+  }
+}
+
+async function call(access: WorkbookWriteAccess, suffix: string, query?: URLSearchParams, requests?: SheetRequest[]) {
+  const url = new URL("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(access.id) + suffix);
+  if (query) url.search = query.toString();
+  return fetch(url, {
+    method: requests ? "POST" : "GET",
+    headers: {
+      Authorization: "Bearer " + access.token,
+      ...(requests ? { "Content-Type": "application/json" } : {}),
+    },
+    body: requests ? JSON.stringify({ requests }) : undefined,
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+}
+
+async function read(access: WorkbookWriteAccess, suffix: string, query: URLSearchParams) {
+  const response = await call(access, suffix, query);
+  if (!response.ok) throw new WorkbookWriteError("The workbook could not be read.", 503);
+  return response.json();
+}
+
+export async function workbookTabs(access: WorkbookWriteAccess): Promise<WorkbookTab[]> {
+  const result = await read(access, "", new URLSearchParams({
+    fields: "sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))",
+  }));
+  if (!Array.isArray(result.sheets)) throw new WorkbookWriteError("The workbook tabs could not be read.", 503);
+  return result.sheets.map(({ properties }: { properties: WorkbookTab }) => properties);
+}
+
+export async function readSheetValues(access: WorkbookWriteAccess, ranges: string[]): Promise<unknown[][][]> {
+  const params = new URLSearchParams({ valueRenderOption: "UNFORMATTED_VALUE", dateTimeRenderOption: "SERIAL_NUMBER" });
+  for (const range of ranges) params.append("ranges", range);
+  const result = await read(access, "/values:batchGet", params);
+  if (!Array.isArray(result.valueRanges) || result.valueRanges.length !== ranges.length) {
+    throw new WorkbookWriteError("The workbook ranges could not be read.", 503);
+  }
+  return result.valueRanges.map(({ values }: { values?: unknown[][] }) => values ?? []);
+}
+
+export async function readGridRow(access: WorkbookWriteAccess, range: string): Promise<GridCell[]> {
+  const result = await read(access, "", new URLSearchParams({
+    ranges: range,
+    fields: "sheets(data(rowData(values(userEnteredValue,effectiveValue))))",
+  }));
+  return result.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values ?? [];
+}
+
+export function literalText(cell: GridCell | undefined) {
+  return !cell?.userEnteredValue && !cell?.effectiveValue ? "" : cell?.userEnteredValue?.stringValue;
+}
+
+function literalRow(values: readonly string[]) {
+  return { values: values.map((stringValue) => stringValue === "" ? {} : { userEnteredValue: { stringValue } }) };
+}
+
+export function updateRow(sheetId: number, row: number, column: number, values: readonly string[]): SheetRequest {
+  return { updateCells: {
+    start: { sheetId, rowIndex: row - 1, columnIndex: column - 1 },
+    rows: [literalRow(values)], fields: "userEnteredValue",
+  }};
+}
+
+export function appendRow(sheetId: number, values: readonly string[]): SheetRequest {
+  return { appendCells: { sheetId, rows: [literalRow(values)], fields: "userEnteredValue" } };
+}
+
+export async function batchWrite(access: WorkbookWriteAccess, requests: SheetRequest[]) {
+  if (!requests.length) return;
+  const response = await call(access, ":batchUpdate", undefined, requests);
+  if (!response.ok) {
+    throw new WorkbookWriteError("Google Sheets could not confirm the changes.", 503, response.status >= 500 || response.status === 408);
+  }
+}
+
+// Sheets metadata IDs are unique within a spreadsheet, including across function instances.
+const lockId = 1_796_380_841;
+const lockKey = "beans-counter-web-edit";
+const leaseMs = 180_000;
+
+function release(access: WorkbookWriteAccess, metadataValue: string) {
+  return batchWrite(access, [{ deleteDeveloperMetadata: { dataFilter: { developerMetadataLookup: {
+    metadataId: lockId, metadataKey: lockKey, metadataValue,
+  } } } }]);
+}
+
+async function acquire(access: WorkbookWriteAccess) {
+  const expires = Date.now() + leaseMs;
+  const metadataValue = expires + ":" + randomUUID();
+  const requests = [{ createDeveloperMetadata: { developerMetadata: {
+    metadataId: lockId, metadataKey: lockKey, metadataValue, location: { spreadsheet: true }, visibility: "PROJECT",
+  } } }];
+  const response = await call(access, ":batchUpdate", undefined, requests);
+  if (response.ok) return { expires, metadataValue };
+
+  if (response.status === 400 || response.status === 409) {
+    const prior = await call(access, "/developerMetadata/" + lockId);
+    if (prior.ok) {
+      const metadata = await prior.json();
+      if (metadata.metadataKey === lockKey && typeof metadata.metadataValue === "string" &&
+          /^\d{13}:[\da-f-]{36}$/.test(metadata.metadataValue) && Number(metadata.metadataValue.split(":")[0]) < Date.now()) {
+        await release(access, metadata.metadataValue);
+        const retry = await call(access, ":batchUpdate", undefined, requests);
+        if (retry.ok) return { expires, metadataValue };
+      }
+      throw new WorkbookWriteError("Another workbook save is in progress. Try again shortly.", 503);
+    }
+  }
+  throw new WorkbookWriteError("The workbook could not be locked for editing.", 503);
+}
+
+export async function withWorkbookWrite<T>(
+  access: WorkbookWriteAccess,
+  update: () => Promise<{ requests: SheetRequest[]; value: T }>,
+): Promise<T> {
+  const lock = await acquire(access);
+  let commitInFlight = false;
+  try {
+    const { requests, value } = await update();
+    if (Date.now() + 10_000 >= lock.expires) {
+      throw new WorkbookWriteError("The workbook save timed out. Try again.", 503);
+    }
+    commitInFlight = requests.length > 0;
+    await batchWrite(access, requests);
+    commitInFlight = false;
+    return value;
+  } catch (error) {
+    // Keep the lease if a network or server failure left the batch outcome uncertain.
+    if (error instanceof WorkbookWriteError && !error.uncertain) commitInFlight = false;
+    throw error;
+  } finally {
+    if (!commitInFlight) await release(access, lock.metadataValue).catch(() => {});
+  }
+}

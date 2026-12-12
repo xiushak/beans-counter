@@ -5,7 +5,8 @@ import { useRef, useState } from "react";
 import type { ChartConfig } from "@/lib/charts/config";
 import { buildChartSeries, monthWindow, type ChartDataset } from "@/lib/charts/series";
 import type { ChartWorkspace } from "@/lib/charts/workspace";
-import { parseChartConfigs, type CommandRequest, type CommandSummary } from "@/lib/commands/schema";
+import { parseChartConfigs, type WorkbookEdit } from "@/lib/workbook/schema";
+import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 import { ChartPlot } from "./chart-plot";
 import styles from "./charts.module.css";
 
@@ -13,8 +14,7 @@ const MAX_CHARTS = 8;
 const periods = { day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" };
 const dateLimits = { min: "1900-01-01", max: "2199-12-31" };
 
-type SaveRequest = Extract<CommandRequest, { type: "dashboard.save" }>;
-type PendingSave = { request: SaveRequest; canRetry: boolean };
+type SaveRequest = Extract<WorkbookEdit, { type: "dashboard.save" }>;
 
 function initialCharts({ dataset, layout }: ChartWorkspace): ChartConfig[] {
   if (layout?.revision) return layout.charts;
@@ -119,7 +119,7 @@ export function ChartBuilder({ workspace }: { workspace: ChartWorkspace }) {
   const { dataset, canSave } = workspace;
   const [charts, setCharts] = useState(() => initialCharts(workspace));
   const [baseline, setBaseline] = useState(() => workspace.layout ?? { revision: "", charts: [] });
-  const [pending, setPending] = useState<PendingSave | null>(null);
+  const [pending, setPending] = useState<SaveRequest | null>(null);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [message, setMessage] = useState("");
@@ -150,80 +150,25 @@ export function ChartBuilder({ workspace }: { workspace: ChartWorkspace }) {
     ]);
   }
 
-  async function submit(request: SaveRequest, retry = false) {
+  async function submit(request: SaveRequest) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
-    setPending({ request, canRetry: false });
-    setMessage("Submitting layout…");
+    setMessage("Saving layout…");
     try {
-      const response = await fetch("/api/v1/commands", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-        cache: "no-store",
-      });
-      if (response.ok) {
-        setMessage("Layout queued. Check status after the next processing run.");
-      } else if (response.status < 500) {
-        setPending(retry ? { request, canRetry: true } : null);
-        setMessage(response.status === 401 || response.status === 403
-          ? "Reconnect command access in Settings, then try again."
-          : "The layout could not be queued. Check your session and try again.");
+      await saveWorkbookEdit(request);
+      setBaseline({ revision: request.requestId, charts: request.payload.charts });
+      setPending(null);
+      setMessage("Layout saved.");
+    } catch (error) {
+      if (error instanceof SaveError && error.status < 500) {
+        setPending(null);
+        if (error.status === 409) setConflict(true);
+        setMessage(error.message);
       } else {
-        throw new Error("Save confirmation unavailable");
+        setPending(request);
+        setMessage(error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same layout.");
       }
-    } catch {
-      setPending({ request, canRetry: true });
-      setMessage("The save was not confirmed. Check status or retry the same submission.");
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function checkStatus() {
-    if (!pending || inFlight.current) return;
-    const { request } = pending;
-    inFlight.current = true;
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/v1/commands?id=${encodeURIComponent(request.requestId)}`, { cache: "no-store" });
-      if (response.status === 401 || response.status === 403) {
-        setMessage("Reconnect command access in Settings to check this save.");
-        return;
-      }
-      if (!response.ok) throw new Error("Command status unavailable");
-      const { commands } = await response.json() as { commands: CommandSummary[] };
-      const command = commands.find(({ id, type }) => id === request.requestId && type === request.type);
-      if (!command) {
-        setPending({ request, canRetry: true });
-        setMessage("The save is not in the inbox yet. You can retry the same submission.");
-      } else if (command.status === "failed") {
-        setPending(null);
-        setMessage("The workbook did not save this layout. Your changes are still here.");
-      } else if (command.status === "conflict") {
-        setPending(null);
-        setConflict(true);
-        setMessage("The saved layout changed. Reload it before saving again.");
-      } else if (command.status === "completed") {
-        setPending(null);
-        const result = command.result as { revision?: unknown } | undefined;
-        if (result?.revision === request.requestId) {
-          setBaseline({ revision: request.requestId, charts: request.payload.charts });
-          setMessage("Layout saved.");
-        } else {
-          setConflict(true);
-          setMessage("The save completed. Reload the layout to get its latest revision.");
-        }
-      } else {
-        setPending({ request, canRetry: false });
-        setMessage(command.status === "running"
-          ? "The workbook is saving your layout."
-          : "Layout queued. Check again after the next processing run.");
-      }
-    } catch {
-      setMessage("Save status is temporarily unavailable. Try checking again.");
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -259,12 +204,7 @@ export function ChartBuilder({ workspace }: { workspace: ChartWorkspace }) {
       </p>}
       {canSave && (!validated || !validRanges) && <p className={styles.sourceNote}>Enter a title and valid date range for each chart to save this layout.</p>}
       {message && <p className={styles.sourceNote} role="status">{message}</p>}
-      {pending && (
-        <div className={styles.headerActions}>
-          <button className={styles.button} type="button" onClick={() => void checkStatus()} disabled={busy}>Check save status</button>
-          {pending.canRetry && <button className={styles.button} type="button" onClick={() => void submit(pending.request, true)} disabled={busy}>Retry save</button>}
-        </div>
-      )}
+      {pending && <button className={styles.button} type="button" onClick={() => void submit(pending)} disabled={busy}>Retry save</button>}
       {conflict && <button className={styles.button} type="button" onClick={() => window.location.reload()}>Reload saved layout</button>}
       {charts.length >= MAX_CHARTS && <p className={styles.sourceNote}>You can keep up to eight charts in a layout.</p>}
       {charts.length === 0 && (

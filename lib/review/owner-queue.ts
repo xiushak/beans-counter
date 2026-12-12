@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getOwnerAuthConfig } from "@/lib/auth/config";
+import { getWorkbookWriteAccess } from "@/lib/workbook/access";
 import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
 import { attachReviewDecisions, buildReviewQueue, reviewHeader, type ReviewQueue } from "./queue";
@@ -20,15 +20,17 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
   }
   if (source.kind === "sheets") {
     try {
-      const [result, journal] = await Promise.all([
+      const [result, journal, writeAccess] = await Promise.all([
         readReportRanges(REVIEW_RANGES, source.accessToken),
-        readReportRanges([JOURNAL_RANGE], source.accessToken).catch(() => null),
+        readReportRanges([JOURNAL_RANGE], source.accessToken),
+        getWorkbookWriteAccess(source.owner),
       ]);
       if (result.ok) {
         const [rows, evidence] = result.ranges;
         const queue = buildReviewQueue(rows, evidence, "sheets", process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim());
-        const actor = getOwnerAuthConfig()?.subject;
-        return journal?.ok && journal.ranges[0] && actor ? attachReviewDecisions(queue, journal.ranges[0], actor) : queue;
+        const current = journal.ok
+          ? attachReviewDecisions(queue, journal.ranges[0], source.owner.subject) : queue;
+        return { ...current, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
       }
     } catch {
       // An unreadable queue must not present as a successful empty result.

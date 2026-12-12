@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ownerCommandCapabilities } from "@/lib/commands/server";
+import { getWorkbookWriteAccess } from "@/lib/workbook/access";
 import { getOwnerWorkbookSource, type OwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
 import {
@@ -48,7 +48,7 @@ async function readEditor(
   if (!column || hasAmbiguousSource(transaction, transactions)) return;
 
   try {
-    if (!(await ownerCommandCapabilities(source.owner)).includes("transaction.correct")) return;
+    if (!(await getWorkbookWriteAccess(source.owner))) return;
     const registry = await readReportRanges([MONTH_REGISTRY_RANGE], source.accessToken);
     if (!registry.ok) return;
     const sheet = resolveRegisteredMonth(registry.ranges[0], locator.sheetId);

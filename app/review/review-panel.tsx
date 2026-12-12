@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import type { ReviewItem, ReviewQueue } from "@/lib/review/queue";
-import { useCommandInbox } from "../sync/use-command-inbox";
+import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -14,14 +14,10 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
   const [view, setView] = useState("pending");
   const [reason, setReason] = useState("");
   const [query, setQuery] = useState("");
-  const { inbox, unavailable, submitting, message, submit, refresh } = useCommandInbox();
-  const lastCompletion = useRef<string | null>(null);
-  const recentReview = inbox?.commands.find((command) => command.type === "review.decide" && command.status === "completed")?.id;
-  useEffect(() => {
-    if (!inbox) return;
-    if (recentReview && lastCompletion.current !== null && recentReview !== lastCompletion.current) router.refresh();
-    lastCompletion.current = recentReview ?? "";
-  }, [inbox, recentReview, router]);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState("");
+  const inFlight = useRef(false);
+  const lastRequest = useRef<{ fingerprint: string; id: string } | null>(null);
 
   const hasJournal = queue.decisionHistory === "available";
   const totalRecorded = queue.items.filter((item) => item.recordedDecision).length;
@@ -30,17 +26,16 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
   const items = queue.items.filter((item) => (!hasJournal || view === "all" ||
     (view === "recorded" ? Boolean(item.recordedDecision) : !item.recordedDecision)) && (!reason || item.reason === reason) &&
     (!searchText || item.merchant.toLowerCase().includes(searchText)));
-  const canRecord = hasJournal && inbox?.capabilities.includes("review.decide");
-  const pendingDecision = inbox?.commands.some((command) => command.type === "review.decide" &&
-    (command.status === "queued" || command.status === "running"));
+  const canRecord = queue.canRecord;
 
   async function record(event: FormEvent<HTMLFormElement>, item: ReviewItem) {
     event.preventDefault();
-    if (!canRecord || !item.canPropose || pendingDecision || submitting) return;
+    if (!canRecord || !item.canPropose || inFlight.current) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const note = String(data.get("note") ?? "").trim();
     const decision = String(data.get("decision") ?? "");
+    if (decision !== "approve" && decision !== "edit" && decision !== "dismiss" && decision !== "defer") return;
     if (decision === "edit" && !note) {
       const input = form.elements.namedItem("note") as HTMLTextAreaElement;
       input.setCustomValidity("Describe the proposed edit.");
@@ -48,12 +43,23 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
       return;
     }
     const { transactionId, dateSerial, merchant, amountMinor, alertStatus, reason } = item;
-    const accepted = await submit("review.decide", {
-      transactionId, expected: { dateSerial, merchant, amountMinor, alertStatus, reason }, decision, note,
-    });
-    if (accepted) {
+    const payload = { transactionId, expected: { dateSerial, merchant, amountMinor, alertStatus, reason }, decision, note } as const;
+    const fingerprint = JSON.stringify(payload);
+    if (lastRequest.current?.fingerprint !== fingerprint) lastRequest.current = { fingerprint, id: crypto.randomUUID() };
+
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      await saveWorkbookEdit({ requestId: lastRequest.current.id, type: "review.decide", payload });
+      lastRequest.current = null;
       form.reset();
+      setMessage("Review decision saved.");
       startRefresh(() => router.refresh());
+    } catch (error) {
+      setMessage(error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same decision.");
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -61,16 +67,15 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
     <section className="report-panel">
       <div className="flex flex-wrap justify-between gap-3 items-baseline">
         <h2>Workbook review queue</h2>
-        <Link className="underline text-sm" href="/sync" prefetch={false}>Run history</Link>
       </div>
       <p className="report-panel__description">{queue.source === "fixture" && "Sample workbook · "}{queue.items.length} items{hasJournal && ` · ${queue.items.length - totalRecorded} awaiting a decision`}</p>
-      {queue.source === "sheets" && !canRecord && (inbox || unavailable || !hasJournal) && (
+      {queue.source === "sheets" && !canRecord && (
         <p className="panel-empty mb-3">
-          <Link className="underline" href="/settings" prefetch={false}>Set up command processing</Link> to record review proposals.
+          <Link className="underline" href="/settings" prefetch={false}>Set up workbook editing</Link> to record review proposals.
         </p>
       )}
       <button type="button" className="account-action mb-3" disabled={refreshing}
-        onClick={() => { void refresh(); startRefresh(() => router.refresh()); }}>{refreshing ? "Refreshing…" : "Refresh queue"}</button>
+        onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Refreshing…" : "Refresh queue"}</button>
       {queue.items.length > 0 && (
         <div className="flex flex-wrap gap-3 mb-4">
           {hasJournal && <label className="grid gap-1 text-sm font-semibold">Decision status
@@ -123,7 +128,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                     <textarea name="note" className="rounded border p-2" maxLength={500} rows={2}
                       onInput={(event) => event.currentTarget.setCustomValidity("")} />
                   </label>
-                  <button type="submit" className="account-action justify-self-start" disabled={submitting || pendingDecision}>Submit proposal</button>
+                  <button type="submit" className="account-action justify-self-start" disabled={submitting || refreshing}>Submit proposal</button>
                 </form>)}
             </div>
           </details>

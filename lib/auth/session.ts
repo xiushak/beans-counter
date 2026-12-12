@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { auth, getOwnerAuthConfig } from "./config";
-import { getGoogleInboxAccessToken, getGoogleSheetsAccessToken, usesLiveSheets } from "./sheets-grant";
+import { getGoogleWorkbookWriteToken, getGoogleSheetsAccessToken, usesLiveSheets } from "./sheets-grant";
 
 export async function getOwnerSession(): Promise<{ subject: string } | null> {
   await connection();
@@ -15,7 +15,7 @@ export async function getOwnerSession(): Promise<{ subject: string } | null> {
   return session?.user?.id === config.subject ? { subject: config.subject } : null;
 }
 
-export async function getOwnerSheetsAccessToken(owner: { subject: string }, access: "read" | "inbox" = "read") {
+export async function getOwnerSheetsAccessToken(owner: { subject: string }, access: "read" | "write" = "read") {
   const config = getOwnerAuthConfig();
   if (!usesLiveSheets() || !config || owner.subject !== config.subject) return undefined;
 
@@ -25,7 +25,7 @@ export async function getOwnerSheetsAccessToken(owner: { subject: string }, acce
     secret: config.secret,
     secureCookie: config.secure,
   });
-  return access === "inbox"
-    ? getGoogleInboxAccessToken(token, owner.subject)
+  return access === "write"
+    ? getGoogleWorkbookWriteToken(token, owner.subject)
     : getGoogleSheetsAccessToken(token, owner.subject);
 }
