@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { WorkspaceNav } from "@/components/workspace-nav";
 import type {
   CardSubtotal,
   MonthlyReport,
@@ -164,6 +165,7 @@ export function Dashboard({ report, sessionControl }: { report: MonthlyReport; s
           {sessionControl}
         </div>
       </header>
+      <WorkspaceNav showSignOut={false} />
       <main className="dashboard-frame dashboard" id="spending-report" tabIndex={-1}>
         <div className="dashboard__intro">
           <div>

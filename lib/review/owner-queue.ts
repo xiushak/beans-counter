@@ -1,0 +1,31 @@
+import "server-only";
+
+import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
+import { readReportRanges } from "@/lib/sheets/client";
+import { buildReviewQueue, reviewHeader, type ReviewQueue } from "./queue";
+
+const REVIEW_RANGES = ["'Transaction Review'!A6:H4500", "'Transaction Review'!AA7:AH4500"];
+
+export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
+  const source = await getOwnerWorkbookSource();
+  if (source.kind === "signed-out") return null;
+  if (source.kind === "fixture") {
+    return buildReviewQueue([
+      reviewHeader,
+      [46353, "Sample bookstore", 12.4, "Charge alert", "Uncategorized", "fixture-review-0001"],
+      [46350, "Sample market", -6.75, "Pending credit", "Pending refund", "fixture-review-0002"],
+    ], [], "fixture");
+  }
+  if (source.kind === "sheets") {
+    try {
+      const result = await readReportRanges(REVIEW_RANGES, source.accessToken);
+      if (result.ok) {
+        const [rows, evidence] = result.ranges;
+        return buildReviewQueue(rows, evidence, "sheets", process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim());
+      }
+    } catch {
+      // An unreadable queue must not present as a successful empty result.
+    }
+  }
+  return { status: "unavailable", source: "sheets", items: [] };
+}

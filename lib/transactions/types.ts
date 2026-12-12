@@ -1,0 +1,41 @@
+export type TransactionSource = "fixture" | "sheets";
+
+export type TransactionSummary = {
+  key: string;
+  date: string;
+  card: string;
+  cardEnding?: string;
+  merchant: string;
+  type: string;
+  amountMinor: number;
+  status?: string;
+  category?: string;
+  subcategory?: string;
+  tags?: string;
+};
+
+export type TransactionDetail = TransactionSummary & {
+  timeEt?: string;
+  memo?: string;
+  sources: { label: string; href: string }[];
+};
+
+export type TransactionFilters = {
+  q: string;
+  month: string;
+  from: string;
+  to: string;
+  card: string;
+  category: string;
+  page: number;
+};
+
+export type TransactionList = {
+  source: TransactionSource;
+  items: TransactionSummary[];
+  total: number;
+  page: number;
+  pageCount: number;
+  cards: string[];
+  categories: string[];
+};

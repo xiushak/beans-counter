@@ -1,7 +1,7 @@
 import { monthlyReportFixture } from "./fixtures";
 import { isReportMonth, type CardSubtotal, type MonthlyReport } from "./types";
 
-const REPORT_RANGES = ["'Budget Data'!A5:G4000", "'Budget Data'!S5:AE4000"];
+export const REPORT_RANGES = ["'Budget Data'!A5:G4000", "'Budget Data'!S5:AE4000"];
 const GROSS_HEADER = ["Date", "Time", "Card", "Ending", "Merchant", "Type", "Amount"];
 const NET_HEADER = [
   "Date", "Card", "Merchant", "Type", "Amount", "Status", "Category",
