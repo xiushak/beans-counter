@@ -1,15 +1,21 @@
 import "server-only";
+import type { ReportUnavailableReason } from "../reports/types";
+import { classifySheetsFailure } from "./read-failure";
+
 type RangeMatrix = readonly (readonly unknown[])[];
+type RangeResult =
+  | { ok: true; ranges: readonly RangeMatrix[] }
+  | { ok: false; reason: ReportUnavailableReason };
 
 export async function readReportRanges(
   ranges: readonly string[],
   accessToken: string,
-): Promise<readonly RangeMatrix[]> {
-  if (ranges.length === 0) return [];
+): Promise<RangeResult> {
+  if (ranges.length === 0) return { ok: true, ranges: [] };
 
   const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
   if (!spreadsheetId || !accessToken || process.env.VERCEL_ENV === "preview") {
-    throw new Error("The Sheets report source is unavailable.");
+    return { ok: false, reason: "configuration" };
   }
 
   try {
@@ -24,22 +30,20 @@ export async function readReportRanges(
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new Error("The Sheets request failed.");
+    if (!response.ok) return { ok: false, reason: await classifySheetsFailure(response) };
 
     const result = await response.json() as { valueRanges?: { values?: RangeMatrix }[] };
     if (!Array.isArray(result.valueRanges) || result.valueRanges.length !== ranges.length) {
-      throw new Error("The Sheets response did not include all requested ranges.");
+      return { ok: false, reason: "workbook-data" };
     }
 
-    return result.valueRanges.map((range) => {
-      const rows = range.values ?? [];
-      if (!Array.isArray(rows) || !rows.every(Array.isArray)) {
-        throw new Error("The Sheets range is invalid.");
-      }
-      return rows;
-    });
+    const rows = result.valueRanges.map((range) => range?.values ?? []);
+    if (!rows.every((range) => Array.isArray(range) && range.every(Array.isArray))) {
+      return { ok: false, reason: "workbook-data" };
+    }
+    return { ok: true, ranges: rows };
   } catch {
     // Google errors can carry request headers, credentials or private workbook metadata.
-    throw new Error("The Sheets report source is unavailable.");
+    return { ok: false, reason: "upstream" };
   }
 }

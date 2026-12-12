@@ -149,24 +149,31 @@ export async function loadMonthlyReport(month?: string, accessToken?: string): P
   const now = new Date();
   const source = process.env.BUDGET_DATA_SOURCE
     ?? (process.env.NODE_ENV === "production" ? "" : "fixture");
-  const unavailable: MonthlyReport = {
+  const unavailable = {
     status: "unavailable",
     month: month && isReportMonth(month) ? month : priorWorkbookMonth(now),
     availableMonths: [],
     currency: "USD",
     source: source === "fixture" ? "fixture" : "sheets",
-  };
+    reason: "configuration",
+  } satisfies MonthlyReport;
   if (month !== undefined && !isReportMonth(month)) return unavailable;
 
   try {
     if (source === "fixture") return buildMonthlyReport(monthlyReportFixture, month, now);
     if (source === "sheets" && accessToken) {
       const { readReportRanges } = await import("../sheets/client");
-      return buildMonthlyReport(await readReportRanges(REPORT_RANGES, accessToken), month, now, "sheets");
+      const result = await readReportRanges(REPORT_RANGES, accessToken);
+      if (!result.ok) {
+        // Report only a fixed category. Google error payloads can include private request details.
+        console.warn("[reports] Sheets read failed", result.reason);
+        return { ...unavailable, reason: result.reason };
+      }
+      return buildMonthlyReport(result.ranges, month, now, "sheets");
     }
   } catch {
-    // The client receives a safe unavailable status without any upstream details.
-    return unavailable;
+    console.warn("[reports] Report data could not be read");
+    return { ...unavailable, reason: "workbook-data" };
   }
 
   return unavailable;

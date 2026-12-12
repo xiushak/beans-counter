@@ -19,6 +19,14 @@ type ReportPeriod = {
   source: "fixture" | "sheets";
 };
 
+export type ReportUnavailableReason =
+  | "configuration"
+  | "sheets-api-disabled"
+  | "sheets-reconnect"
+  | "workbook-access"
+  | "workbook-data"
+  | "upstream";
+
 export type MonthlyReport = ReportPeriod &
   (
     | {
@@ -32,7 +40,7 @@ export type MonthlyReport = ReportPeriod &
           net: ReportContribution[];
         };
       }
-    | { status: "unavailable" }
+    | { status: "unavailable"; reason: ReportUnavailableReason }
   );
 
 export function isReportMonth(value: string): boolean {

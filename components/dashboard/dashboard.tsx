@@ -3,7 +3,17 @@ import type {
   CardSubtotal,
   MonthlyReport,
   ReportContribution,
+  ReportUnavailableReason,
 } from "@/lib/reports/types";
+
+const unavailableMessage: Record<ReportUnavailableReason, string> = {
+  configuration: "The workbook connection needs to be configured.",
+  "sheets-api-disabled": "Enable the Google Sheets API in the Google Cloud project used for Beans Counter sign-in, then choose View month.",
+  "sheets-reconnect": "Choose Reconnect Google Sheets and allow read-only access with your owner account.",
+  "workbook-access": "Check that the Google account you used to sign in can open the budgeting workbook.",
+  "workbook-data": "The workbook’s report data could not be read. Check the Budget Data tab for formula errors or changed columns.",
+  upstream: "Google Sheets didn’t return the report. Choose View month to try again.",
+};
 
 const monthFormatter = new Intl.DateTimeFormat("en-US", {
   month: "long",
@@ -171,7 +181,7 @@ export function Dashboard({ report, sessionControl }: { report: MonthlyReport; s
         {report.status === "unavailable" ? (
           <section className="report-panel report-notice" aria-labelledby="unavailable-heading">
             <h2 id="unavailable-heading">Report unavailable</h2>
-            <p>We couldn’t load this month’s report. Choose View month to try again.</p>
+            <p>{unavailableMessage[report.reason]}</p>
           </section>
         ) : report.status === "empty" ? (
           <section className="report-panel report-notice" aria-labelledby="empty-heading">
