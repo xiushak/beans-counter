@@ -7,6 +7,8 @@ export type ChartDay = {
   date: string;
   gross: number | null;
   net: number | null;
+  grossByCard: { card: string; amountMinor: number }[];
+  netByCard: { card: string; category: string; amountMinor: number }[];
   categories: { name: string; amountMinor: number }[];
 };
 
@@ -14,6 +16,7 @@ export type ChartDataset = {
   month: string;
   days: ChartDay[];
   categories: string[];
+  cards: Record<ChartConfig["metric"], { value: string; label: string }[]>;
 };
 
 export type ChartBucket = { startsOn: string; amountMinor: number | null };
@@ -76,9 +79,21 @@ export function buildChartSeries(dataset: ChartDataset, chart: ChartConfig): Cha
   for (const day of dataset.days) {
     if (day.date < chart.start || day.date > chart.end) continue;
 
-    const amount = chart.metric === "net" && chart.category
-      ? day.categories.find(({ name }) => name === chart.category)?.amountMinor ?? null
-      : day[chart.metric];
+    let amount = day[chart.metric];
+    if (chart.metric === "gross" && chart.card) {
+      amount = day.grossByCard.find((entry) => entry.card === chart.card)?.amountMinor ?? null;
+    } else if (chart.metric === "net" && chart.card) {
+      amount = null;
+      for (const entry of day.netByCard) {
+        if (entry.card === chart.card && (!chart.category || entry.category === chart.category)) {
+          const subtotal: number = (amount ?? 0) + entry.amountMinor;
+          if (!Number.isSafeInteger(subtotal)) return null;
+          amount = subtotal;
+        }
+      }
+    } else if (chart.metric === "net" && chart.category) {
+      amount = day.categories.find(({ name }) => name === chart.category)?.amountMinor ?? null;
+    }
     if (amount === null) continue;
 
     const bucket = bucketStart(day.date, chart.period);

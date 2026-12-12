@@ -66,10 +66,34 @@ test("month and year grouping handle gaps across calendar boundaries", () => {
 test("validates date ranges and preserves actual zero contributions", () => {
   assert.equal(buildChartSeries(dataset, { ...chart, end: "2026-02-30" }), null);
   assert.equal(buildChartSeries(dataset, { ...chart, end: "2027-12-31" }), null);
-  const zero = { ...dataset, days: [{ date: "2026-11-02", gross: null, net: 0, categories: [] }] };
+  const zero = { ...dataset, days: [{ date: "2026-11-02", gross: null, net: 0, categories: [], grossByCard: [], netByCard: [] }] };
   assert.deepEqual(buildChartSeries(zero, { ...chart, metric: "net", end: "2026-11-02" }), [
     { startsOn: "2026-11-01", amountMinor: null },
     { startsOn: "2026-11-02", amountMinor: 0 },
   ]);
   assert.deepEqual(monthWindow("2028-02"), { start: "2028-02-01", end: "2028-02-29" });
+});
+
+test("gross card endings stay separate while net uses the adjusted card name and category", () => {
+  const [raw, adjusted] = monthlyReportFixture;
+  const secondEnding: (string | number)[] = [...raw[1]];
+  secondEnding[3] = "0099";
+  const withSecondEnding = buildChartDataset([[...raw, secondEnding], adjusted], now, "fixture");
+  const grossCard = withSecondEnding.cards.gross.find(({ label }) => label.endsWith("1122"));
+  const extraCard = withSecondEnding.cards.gross.find(({ label }) => label.endsWith("0099"));
+  assert(grossCard && extraCard);
+  assert.deepEqual(buildChartSeries(withSecondEnding, { ...chart, period: "month", card: grossCard.value }),
+    [{ startsOn: "2026-11-01", amountMinor: 15_000 }]);
+  assert.deepEqual(buildChartSeries(withSecondEnding, { ...chart, period: "month", card: extraCard.value }),
+    [{ startsOn: "2026-11-01", amountMinor: 2_500 }]);
+  const net = { ...chart, metric: "net" as const, card: "Sample Everyday Card" };
+  assert.deepEqual(buildChartSeries(dataset, { ...net, period: "month" }),
+    [{ startsOn: "2026-11-01", amountMinor: 13_000 }]);
+  const groceries = buildChartSeries(dataset, { ...net, category: "Groceries" });
+  assert(groceries);
+  assert.equal(groceries[5].amountMinor, 6_000);
+  assert.equal(groceries[17].amountMinor, -2_000);
+  assert.equal(groceries[21].amountMinor, null);
+  assert.deepEqual(buildChartSeries(dataset, { ...chart, card: "Missing card", period: "month" }),
+    [{ startsOn: "2026-11-01", amountMinor: null }]);
 });
