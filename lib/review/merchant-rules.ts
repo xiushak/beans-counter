@@ -1,5 +1,5 @@
 export const MERCHANT_RULES_RANGE = "'Transaction Review'!K6:N206";
-export const CATEGORY_RULE_OPTIONS_RANGE = "'Category Settings'!A5:I23";
+export const CATEGORY_RULE_OPTIONS_RANGE = "'Category Settings'!A5:I60";
 
 export const merchantRuleHeaders = ["Merchant exactly as shown", "Category", "Subcategory", "Apply rule"] as const;
 

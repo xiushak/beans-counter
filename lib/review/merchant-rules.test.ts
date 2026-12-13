@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { categoryRuleOptions, merchantRuleKey } from "./merchant-rules";
+
+test("reads subcategories that extend beyond the main category table", () => {
+  const rows: unknown[][] = Array.from({ length: 20 }, () => []);
+  rows[0] = ["Spending Category", "", "", "", "Shopping subcategory", "", "", "Spending Category", "Subcategory"];
+  rows[1] = ["Shopping", "", "", "", "Clothing"];
+  rows[2] = ["Home", "", "", "", "", "", "", "Home", "Furniture"];
+  rows[19] = ["Transaction tabs", "Sheet ID", "", "", "Household supplies"];
+  assert.deepEqual(categoryRuleOptions(rows), [
+    { category: "Shopping", subcategories: ["Clothing", "Household supplies"] },
+    { category: "Home", subcategories: ["Furniture"] },
+  ]);
+  assert.equal(merchantRuleKey("  Example  Shop "), merchantRuleKey("example shop"));
+});
