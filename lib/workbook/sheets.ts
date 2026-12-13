@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import type { WorkbookWriteAccess } from "./access";
 
 type GridCell = {
-  userEnteredValue?: { stringValue?: string; numberValue?: number };
-  effectiveValue?: unknown;
+  userEnteredValue?: { stringValue?: string; numberValue?: number; boolValue?: boolean };
+  effectiveValue?: { stringValue?: string; numberValue?: number; boolValue?: boolean };
 };
 
 export type WorkbookTab = {
@@ -51,8 +51,8 @@ export async function workbookTabs(access: WorkbookWriteAccess): Promise<Workboo
   return result.sheets.map(({ properties }: { properties: WorkbookTab }) => properties);
 }
 
-export async function readSheetValues(access: WorkbookWriteAccess, ranges: string[]): Promise<unknown[][][]> {
-  const params = new URLSearchParams({ valueRenderOption: "UNFORMATTED_VALUE", dateTimeRenderOption: "SERIAL_NUMBER" });
+export async function readSheetValues(access: WorkbookWriteAccess, ranges: string[], valueRenderOption: "UNFORMATTED_VALUE" | "FORMULA" = "UNFORMATTED_VALUE"): Promise<unknown[][][]> {
+  const params = new URLSearchParams({ valueRenderOption, dateTimeRenderOption: "SERIAL_NUMBER" });
   for (const range of ranges) params.append("ranges", range);
   const result = await read(access, "/values:batchGet", params);
   if (!Array.isArray(result.valueRanges) || result.valueRanges.length !== ranges.length) {
@@ -73,11 +73,18 @@ export function literalText(cell: GridCell | undefined) {
   return !cell?.userEnteredValue && !cell?.effectiveValue ? "" : cell?.userEnteredValue?.stringValue;
 }
 
-function literalRow(values: readonly string[]) {
-  return { values: values.map((stringValue) => stringValue === "" ? {} : { userEnteredValue: { stringValue } }) };
+export function effectiveValue(cell: GridCell | undefined) {
+  return cell?.effectiveValue?.numberValue ?? cell?.effectiveValue?.stringValue ?? cell?.effectiveValue?.boolValue;
 }
 
-export function updateRow(sheetId: number, row: number, column: number, values: readonly string[]): SheetRequest {
+function literalRow(values: readonly (string | boolean)[]) {
+  return { values: values.map((value) => {
+    if (value === "") return {};
+    return { userEnteredValue: typeof value === "boolean" ? { boolValue: value } : { stringValue: value } };
+  }) };
+}
+
+export function updateRow(sheetId: number, row: number, column: number, values: readonly (string | boolean)[]): SheetRequest {
   return { updateCells: {
     start: { sheetId, rowIndex: row - 1, columnIndex: column - 1 },
     rows: [literalRow(values)], fields: "userEnteredValue",

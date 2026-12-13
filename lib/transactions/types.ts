@@ -28,6 +28,8 @@ export type TransactionDetail = TransactionSummary & {
   editor?: {
     sheet: string;
     recordId: string;
+    identity: string;
+    edited: boolean;
     fields: TransactionEditFields;
   };
 };

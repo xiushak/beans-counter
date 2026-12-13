@@ -4,7 +4,7 @@ import { getWorkbookWriteAccess } from "@/lib/workbook/access";
 import { getOwnerWorkbookSource, type OwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
 import {
-  filterTransactions, hasAmbiguousSource, isTransactionKey, MONTH_REGISTRY_RANGE,
+  editMarkerColumn, editMarkerHeader, filterTransactions, findTransaction, hasAmbiguousSource, isTransactionKey, MONTH_REGISTRY_RANGE,
   parseTransactionFilters, parseTransactions, parseWorkbookLocator, recordIdColumn,
   resolveRegisteredMonth, safeGmailLink, TRANSACTION_RANGE, validateEditSnapshot, type ParsedTransaction,
 } from "./data";
@@ -57,12 +57,14 @@ async function readEditor(
     const { row } = locator;
     const snapshot = await readReportRanges([
       `'${sheet}'!B5:O5`, `'${sheet}'!B${row}:O${row}`, `'${sheet}'!${column}5`, `'${sheet}'!${column}${row}`,
+      `'${sheet}'!${editMarkerColumn}5`, `'${sheet}'!${editMarkerColumn}${row}`,
     ], source.accessToken);
     if (!snapshot.ok) return;
 
-    const [headers, canonical, idHeader, idValue] = snapshot.ranges;
+    const [headers, canonical, idHeader, idValue, markerHeader, marker] = snapshot.ranges;
+    if (markerHeader[0]?.[0] !== editMarkerHeader) return;
     const edit = validateEditSnapshot(transaction.cells, headers, canonical, idHeader, idValue);
-    if (edit) return { sheet, ...edit };
+    if (edit) return { sheet, ...edit, edited: marker[0]?.[0] === "Edited" };
   } catch {
     // A readable transaction can still have an unavailable correction snapshot.
   }
@@ -78,7 +80,7 @@ export async function getTransactionForOwner(key: string): Promise<
   try {
     const transactions = await readTransactions(source);
     if (!transactions) return { kind: "unavailable" };
-    const selected = transactions.find((row) => row.summary.key === key);
+    const selected = findTransaction(transactions, key);
     if (!selected) return { kind: "missing" };
 
     const locator = parseWorkbookLocator(selected.cells[12], process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim() ?? "");

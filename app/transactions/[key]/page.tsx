@@ -52,7 +52,7 @@ async function OwnerTransaction({ params }: { params: Promise<{ key: string }> }
               </li>)}
             </ul>}
           </section>
-          {result.transaction.editor && <TransactionEditor editor={result.transaction.editor} />}
+          {result.transaction.editor && <TransactionEditor key={JSON.stringify(result.transaction.editor.fields)} editor={result.transaction.editor} transactionKey={result.transaction.key} />}
         </>}
       </main>
     </>

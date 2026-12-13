@@ -1,14 +1,14 @@
 import type { ChartConfig } from "../charts/config";
 import { isIsoDay, isMonth } from "../reports/date-filters";
 
-const editTypes = ["transaction.correct", "review.decide", "dashboard.save"] as const;
+const editTypes = ["transaction.correct", "review.decide", "merchant.rule.add", "dashboard.save"] as const;
 export type WorkbookEditType = typeof editTypes[number];
 
 export type CorrectionField = "memo" | "category" | "subcategory" | "tags";
 type CorrectionValues = Partial<Record<CorrectionField, string>>;
 type WorkbookAction =
   | { type: "transaction.correct"; payload: {
-      sheet: string; recordId: string; changes: CorrectionValues; expected: CorrectionValues;
+      sheet: string; recordId: string; identity: string; changes: CorrectionValues; expected: CorrectionValues;
     } }
   | { type: "review.decide"; payload: {
       transactionId: string;
@@ -16,6 +16,7 @@ type WorkbookAction =
       decision: "approve" | "edit" | "dismiss" | "defer";
       note: string;
     } }
+  | { type: "merchant.rule.add"; payload: { merchant: string; category: string; subcategory: string } }
   | { type: "dashboard.save"; payload: { expectedRevision: string; charts: ChartConfig[] } };
 
 export type WorkbookEdit = WorkbookAction & { requestId: string };
@@ -85,13 +86,20 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   if (!isUuid(requestId) || !editTypes.some((candidate) => candidate === type) || !isObject(payload)) return null;
   switch (type) {
     case "transaction.correct": {
-      if (!permittedKeys(payload, ["sheet", "recordId", "changes", "expected"])) return null;
-      const { sheet, recordId } = payload;
+      if (!permittedKeys(payload, ["sheet", "recordId", "identity", "changes", "expected"])) return null;
+      const { sheet, recordId, identity } = payload;
       const changes = parseCorrectionValues(payload.changes);
       const expected = parseCorrectionValues(payload.expected);
-      if (!isMonth(sheet) || !isUuid(recordId) || !changes || !expected ||
+      if (!isMonth(sheet) || !isUuid(recordId) || typeof identity !== "string" || !/^[a-zA-Z0-9_-]{43}$/.test(identity) || !changes || !expected ||
           Object.keys(changes).join() !== Object.keys(expected).join()) return null;
-      return { requestId, type, payload: { sheet, recordId, changes, expected } };
+      return { requestId, type, payload: { sheet, recordId, identity, changes, expected } };
+    }
+    case "merchant.rule.add": {
+      if (!permittedKeys(payload, ["merchant", "category", "subcategory"])) return null;
+      const { merchant, category, subcategory } = payload;
+      if (!limitedText(merchant, 300) || !merchant.trim() || /[\r\n]/.test(merchant) ||
+          !limitedText(category, 100) || !category.trim() || !limitedText(subcategory, 100)) return null;
+      return { requestId, type, payload: { merchant: merchant.trim(), category, subcategory } };
     }
     case "dashboard.save": {
       if (!permittedKeys(payload, ["expectedRevision", "charts"])) return null;

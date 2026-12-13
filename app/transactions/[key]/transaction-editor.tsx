@@ -1,12 +1,14 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 import type { TransactionDetail, TransactionEditFields } from "@/lib/transactions/types";
 import styles from "../transactions.module.css";
 
 const fields = ["memo", "category", "subcategory", "tags"] as const;
-export function TransactionEditor({ editor }: { editor: NonNullable<TransactionDetail["editor"]> }) {
+export function TransactionEditor({ editor, transactionKey }: { editor: NonNullable<TransactionDetail["editor"]>; transactionKey: string }) {
+  const router = useRouter();
   const lastRequest = useRef<{ fingerprint: string; id: string } | null>(null);
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -33,7 +35,7 @@ export function TransactionEditor({ editor }: { editor: NonNullable<TransactionD
       return;
     }
 
-    const payload = { sheet: editor.sheet, recordId: editor.recordId, changes, expected };
+    const payload = { sheet: editor.sheet, recordId: editor.recordId, identity: editor.identity, changes, expected };
     const fingerprint = JSON.stringify(payload);
     if (lastRequest.current?.fingerprint !== fingerprint) {
       lastRequest.current = { fingerprint, id: crypto.randomUUID() };
@@ -45,7 +47,9 @@ export function TransactionEditor({ editor }: { editor: NonNullable<TransactionD
     try {
       await saveWorkbookEdit({ requestId: lastRequest.current.id, type: "transaction.correct", payload });
       setSaved(true);
-      setMessage("Correction saved. Reopen the transaction to see the updated report values.");
+      setMessage("Correction saved to Google Sheets.");
+      router.replace(`/transactions/${transactionKey}`);
+      router.refresh();
     } catch (error) {
       setMessage(error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same change.");
     } finally {
@@ -57,6 +61,7 @@ export function TransactionEditor({ editor }: { editor: NonNullable<TransactionD
   return (
     <section className={styles.panel} aria-labelledby="transaction-editor-heading">
       <h2 id="transaction-editor-heading">Correct transaction</h2>
+      {editor.edited && <p className={styles.muted}>Edited in Beans Counter</p>}
       <p className={styles.muted}>Edit the source row values. Merchant rules may still affect the category shown in reports.</p>
       <form className={styles.editor} onSubmit={saveCorrection}>
         <fieldset disabled={busy || saved}>

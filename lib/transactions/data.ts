@@ -10,7 +10,7 @@ export const TRANSACTION_HEADER = [
   "Category", "Subcategory", "Tags", "Transaction ID", "Monthly tab", "Email", "Additional email", "Memo",
 ] as const;
 
-const CANONICAL_HEADER = [
+export const CANONICAL_HEADER = [
   "Transaction date", "Transaction time (ET)", "Card", "Card ending", "Merchant", "Type", "Amount (USD)",
   "Status", "Gmail source", "Additional Gmail source", "Spending Category", "Subcategory", "Tags", "Memo",
 ];
@@ -98,16 +98,35 @@ function cardEnding(value: unknown): string | undefined {
   return textCell(value)?.match(/\d{4}$/)?.[0];
 }
 
+export const editMarkerColumn = "AC";
+export const editMarkerHeader = "App edit";
+export const recordIdHeader = "Beans Record ID";
+
+export function sourceIdentity(row: readonly unknown[]): string {
+  const values = Array.from({ length: 10 }, (_, index) => row[index] ?? "");
+  return createHash("sha256").update(JSON.stringify(values)).digest("base64url");
+}
+
+function transactionKey(cells: readonly unknown[], suffix = "") {
+  return createHash("sha256").update(JSON.stringify(cells)).update(suffix).digest("base64url");
+}
+
+export function findTransaction(transactions: readonly ParsedTransaction[], key: string) {
+  return transactions.find((row) => row.summary.key === key) ??
+    transactions.find((row, index) => transactionKey(row.cells.slice(0, 16)) === key ||
+      transactionKey(row.cells.slice(0, 16), `:${index}`) === key);
+}
+
 export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
   assertHeader(rows, TRANSACTION_HEADER);
   const keys = new Set<string>();
 
   return rows.slice(1).flatMap((cells, index) => {
     if (cells.every((value) => value == null || value === "")) return [];
-    // The digest is a lookup for the current read snapshot and never authorizes a write.
-    const fingerprint = JSON.stringify(cells.slice(0, 16));
-    const digest = createHash("sha256").update(fingerprint).digest("base64url");
-    const key = keys.has(digest) ? createHash("sha256").update(fingerprint).update(`:${index}`).digest("base64url") : digest;
+    // Category, tags, and memo are editable, so exclude them from the detail URL.
+    const identity = [...cells.slice(0, 8), ...cells.slice(11, 15)];
+    const digest = transactionKey(identity);
+    const key = keys.has(digest) ? transactionKey(identity, `:${index}`) : digest;
     keys.add(digest);
 
     return [{
@@ -212,11 +231,11 @@ export function hasAmbiguousSource(transaction: ParsedTransaction, transactions:
 }
 
 export function validateEditSnapshot(normalized: readonly unknown[], headers: RangeRows, source: RangeRows,
-  idHeader: RangeRows, idValue: RangeRows): { recordId: string; fields: TransactionEditFields } | undefined {
+  idHeader: RangeRows, idValue: RangeRows): { recordId: string; identity: string; fields: TransactionEditFields } | undefined {
   assertHeader(headers, CANONICAL_HEADER);
   const recordId = idValue[0]?.[0];
   const row = source[0];
-  if (idHeader[0]?.[0] !== "Beans Record ID" || !isUuid(recordId) || !row ||
+  if (idHeader[0]?.[0] !== recordIdHeader || !isUuid(recordId) || !row ||
     !SOURCE_FIELDS.every(([normalizedIndex, canonicalIndex]) =>
       (normalized[normalizedIndex] ?? "") === (row[canonicalIndex] ?? ""))) return undefined;
 
@@ -230,5 +249,5 @@ export function validateEditSnapshot(normalized: readonly unknown[], headers: Ra
   if (Object.entries(fields).some(([field, value]) => value.includes("\u0000") || value.length > (field === "memo" ? 1000 : 250))) {
     return undefined;
   }
-  return { recordId, fields };
+  return { recordId, identity: sourceIdentity(row), fields };
 }

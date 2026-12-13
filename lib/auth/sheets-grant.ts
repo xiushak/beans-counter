@@ -1,7 +1,19 @@
 export const SHEETS_READ_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
 export const WORKBOOK_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
-type SheetsGrant = { accessToken: string; expiresAt: number; canEditWorkbook?: true };
+type SheetsGrant = { accessToken: string; expiresAt: number; canEditWorkbook?: true; refreshToken?: string };
+type SheetsSession = { sub?: string; sheetsGrant?: unknown } | null;
+
+const workbookScopes = new Set(["openid", SHEETS_READ_SCOPE, WORKBOOK_FILE_SCOPE]);
+
+function hasWorkbookScopes(scopes: Set<string>) {
+  return scopes.has(SHEETS_READ_SCOPE) && scopes.has(WORKBOOK_FILE_SCOPE) &&
+    [...scopes].every((scope) => workbookScopes.has(scope));
+}
+
+function parseScopes(scope: string | undefined) {
+  return new Set(scope?.trim().split(/\s+/));
+}
 
 export function usesLiveSheets() {
   return process.env.BUDGET_DATA_SOURCE === "sheets" && process.env.VERCEL_ENV !== "preview";
@@ -22,8 +34,9 @@ export function getGoogleSheetsGrant(account: {
   scope?: string;
   access_token?: string;
   expires_at?: number;
+  refresh_token?: string;
 }, now = Math.floor(Date.now() / 1000)): SheetsGrant | undefined {
-  const scopes = new Set(account.scope?.split(/\s+/));
+  const scopes = parseScopes(account.scope);
   if (account.provider !== "google" || !scopes.has(SHEETS_READ_SCOPE)) {
     return undefined;
   }
@@ -31,17 +44,17 @@ export function getGoogleSheetsGrant(account: {
   const grant = { accessToken: account.access_token, expiresAt: account.expires_at };
   if (!isCurrentGrant(grant, now)) return undefined;
 
-  // Only grants without account-wide write scopes can edit the workbook.
-  if (scopes.has(WORKBOOK_FILE_SCOPE) &&
-      !scopes.has("https://www.googleapis.com/auth/spreadsheets") &&
-      !scopes.has("https://www.googleapis.com/auth/drive")) {
-    return { ...grant, canEditWorkbook: true };
+  if (hasWorkbookScopes(scopes)) {
+    const refreshToken = account.refresh_token;
+    return typeof refreshToken === "string" && refreshToken
+      ? { ...grant, canEditWorkbook: true, refreshToken }
+      : { ...grant, canEditWorkbook: true };
   }
   return grant;
 }
 
 export function getGoogleSheetsAccessToken(
-  token: { sub?: string; sheetsGrant?: unknown } | null,
+  token: SheetsSession,
   subject: string,
   now = Math.floor(Date.now() / 1000),
 ): string | undefined {
@@ -50,7 +63,7 @@ export function getGoogleSheetsAccessToken(
 }
 
 export function getGoogleWorkbookWriteToken(
-  token: { sub?: string; sheetsGrant?: unknown } | null,
+  token: SheetsSession,
   subject: string,
   now = Math.floor(Date.now() / 1000),
 ): string | undefined {
@@ -58,4 +71,20 @@ export function getGoogleWorkbookWriteToken(
     return undefined;
   }
   return token.sheetsGrant.accessToken;
+}
+
+export function getWorkbookRefreshToken(token: SheetsSession, subject: string) {
+  if (token?.sub !== subject || !isCurrentGrant(token.sheetsGrant, 0) || !token.sheetsGrant.canEditWorkbook) return;
+  const refreshToken = token.sheetsGrant.refreshToken;
+  return typeof refreshToken === "string" && refreshToken ? refreshToken : undefined;
+}
+
+export function parseRefreshedGrant(result: {
+  access_token?: unknown; expires_in?: unknown; token_type?: unknown; scope?: unknown;
+}, now: number) {
+  if (typeof result.access_token !== "string" || !result.access_token ||
+      typeof result.expires_in !== "number" || !Number.isSafeInteger(result.expires_in) || result.expires_in <= 0 ||
+      typeof result.token_type !== "string" || result.token_type.toLowerCase() !== "bearer") return;
+  if (result.scope !== undefined && (typeof result.scope !== "string" || !hasWorkbookScopes(parseScopes(result.scope)))) return;
+  return { accessToken: result.access_token, expiresAt: now + result.expires_in };
 }

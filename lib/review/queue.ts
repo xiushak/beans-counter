@@ -1,3 +1,5 @@
+import type { MerchantRule, RuleCategory } from "./merchant-rules";
+
 export const reviewHeader = ["Date", "Merchant", "Amount (USD)", "Alert status", "Review reason", "Transaction ID", "Monthly tab", "Email"];
 const emptyQueue = "No transactions need review";
 const stableId = /^[A-Za-z0-9_-]{8,128}$/;
@@ -21,7 +23,9 @@ export type ReviewItem = ReviewSnapshot & {
   emailUrl?: string;
 };
 export type QueueSource = "fixture" | "sheets";
-export type ReviewQueue = { source: QueueSource; status: "ready" | "unavailable"; decisionHistory: "available" | "unavailable"; items: ReviewItem[]; canRecord?: boolean };
+export type ReviewQueue = { source: QueueSource; status: "ready" | "unavailable"; decisionHistory: "available" | "unavailable"; items: ReviewItem[]; canRecord?: boolean;
+  ruleEditor?: { categories: RuleCategory[]; rules: MerchantRule[]; canAdd: boolean };
+};
 
 type Matrix = readonly (readonly unknown[])[];
 function textCell(value: unknown, max: number): string {

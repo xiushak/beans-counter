@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  getGoogleWorkbookWriteToken, getGoogleSheetsAccessToken, getGoogleSheetsGrant,
+  getWorkbookRefreshToken, parseRefreshedGrant, getGoogleWorkbookWriteToken, getGoogleSheetsAccessToken, getGoogleSheetsGrant,
   WORKBOOK_FILE_SCOPE, SHEETS_READ_SCOPE,
 } from "./sheets-grant";
 
@@ -11,7 +11,7 @@ const account = {
   scope: "openid " + SHEETS_READ_SCOPE,
   access_token: "synthetic-sheets-token",
   expires_at: now + 3600,
-  refresh_token: "never-store-this",
+  refresh_token: "synthetic-refresh-token",
 };
 
 test("copies only a current Google read-only access grant", () => {
@@ -51,4 +51,19 @@ test("workbook edits require a current per-file grant for the owner", () => {
   assert.equal(getGoogleWorkbookWriteToken(fileGrant, subject, account.expires_at), undefined);
   assert.equal(getGoogleWorkbookWriteToken(fileGrant, subject, now), account.access_token);
   assert.equal(getGoogleSheetsAccessToken(fileGrant, subject, now), account.access_token);
+});
+
+test("refresh credentials are scoped to the owner and the narrow workbook grant", () => {
+  const scope = account.scope + " " + WORKBOOK_FILE_SCOPE;
+  const grant = getGoogleSheetsGrant({ ...account, scope }, now);
+  assert.equal(getWorkbookRefreshToken({ sub: "owner", sheetsGrant: grant }, "owner"), account.refresh_token);
+  assert.equal(getWorkbookRefreshToken({ sub: "someone-else", sheetsGrant: grant }, "owner"), undefined);
+  assert.equal(getWorkbookRefreshToken({ sub: "owner", sheetsGrant: getGoogleSheetsGrant(account, now) }, "owner"), undefined);
+  const broad = getGoogleSheetsGrant({ ...account, scope: scope + " https://www.googleapis.com/auth/gmail.modify" }, now);
+  assert.equal(getWorkbookRefreshToken({ sub: "owner", sheetsGrant: broad }, "owner"), undefined);
+
+  const refreshed = { token_type: "Bearer", access_token: "new-token", expires_in: 3600 };
+  assert.deepEqual(parseRefreshedGrant({ ...refreshed, scope }, now), { accessToken: "new-token", expiresAt: now + 3600 });
+  assert.equal(parseRefreshedGrant({ ...refreshed, scope: SHEETS_READ_SCOPE }, now), undefined);
+  assert.equal(parseRefreshedGrant({ ...refreshed, expires_in: 0 }, now), undefined);
 });

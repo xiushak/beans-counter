@@ -35,11 +35,13 @@ Enable the Google Drive and Google Picker APIs in the sign-in client’s Cloud p
 | `GOOGLE_PICKER_API_KEY` | Browser API key for Google Picker |
 | `BUDGET_RECORD_ID_COLUMN` | Reserved column such as `AB` for transaction correction IDs |
 
-Under **Settings**, select the configured workbook, enable editing with the same Google account, and choose **Prepare edit tabs**. The app uses Google’s per-file permission and checks that the signed-in owner granted it for this workbook. Setup creates `Change History`, `Dashboard Config`, and `Review Decisions` if missing. Chart layout and review decisions can then be saved directly.
+Under **Settings**, select the configured workbook in Google Picker and enable editing with the same Google account. After first setup, choose **Reconnect an already selected workbook** if Google needs a new authorization. Beans Counter renews the Google access token during a signed-in session when Google supplies a refresh grant. The refresh grant is encrypted inside the app's HTTP-only session cookie.
 
-For transaction corrections, put `Beans Record ID` in row 5 of the reserved column on each editable month. Assign each editable row a unique, literal lowercase UUID v4 and move it together with the row during sorts. Do this on a copy first. The app verifies the target ID and expected field values before saving. Coordinate direct sorts or edits to the same rows with website edits, because Sheets does not provide an expected-value condition across a read and a subsequent write. The app serializes its own writes and records them in `Change History`.
+**Prepare edit tabs** creates the audit, review, and chart tabs. Chart layouts and review decisions save directly. In **Transaction review**, an exact merchant rule can set the category and optional subcategory for past and future matches. The workbook's existing rule table applies the rule.
 
-The existing owner-installed Gmail import and its schedule are managed in their original Apps Script project.
+Keep `BUDGET_RECORD_ID_COLUMN` unset until a private-copy test confirms that the Gmail importer preserves the association between transactions and columns AB and AC during late arrivals and month rollover. When enabled, column AB holds a literal UUID and AC records `Edited` on corrections. Change History records the before and after values in the same save. Run **Assign missing transaction IDs** to backfill new monthly rows if needed. Move complete rows if manually sorting, and coordinate direct structural changes with web saves.
+
+The owner-installed Gmail import and its schedule are managed in their original Apps Script project.
 
 ## Checks
 

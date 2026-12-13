@@ -7,8 +7,9 @@ const requestId = "d3f05b82-f037-488a-aaa0-1a5258d1cc68";
 const recordId = "ca98a220-67d8-4940-8d31-90abfda8a048";
 
 test("corrections require the expected values for the fields being changed", () => {
-  const payload = { sheet: "2026-11", recordId, changes: { memo: "Test" }, expected: { memo: "" } };
+  const payload = { sheet: "2026-11", recordId, identity: "a".repeat(43), changes: { memo: "Test" }, expected: { memo: "" } };
   assert.deepEqual(parseWorkbookEdit({ requestId, type: "transaction.correct", payload })?.payload, payload);
+  assert.equal(parseWorkbookEdit({ requestId, type: "transaction.correct", payload: { ...payload, identity: undefined } }), null);
   assert.equal(parseWorkbookEdit({ requestId, type: "transaction.correct", payload: { ...payload, expected: {} } }), null);
   assert.equal(parseWorkbookEdit({ requestId, type: "transaction.correct", payload: { ...payload, recordId: "2026-11:22" } }), null);
   assert.equal(parseWorkbookEdit({
@@ -41,4 +42,12 @@ test("chart settings validate dates, unique IDs and category metrics", () => {
 
 test("the web app does not submit background jobs", () => {
   assert.equal(parseWorkbookEdit({ requestId, type: "sync.both", payload: {} }), null);
+});
+
+test("merchant rules accept only a merchant, category and optional subcategory text", () => {
+  const payload = { merchant: " Example shop ", category: "Shopping", subcategory: "" };
+  const edit = { requestId, type: "merchant.rule.add", payload };
+  assert.deepEqual(parseWorkbookEdit(edit)?.payload, { ...payload, merchant: "Example shop" });
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, merchant: " " } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, enabled: false } }), null);
 });

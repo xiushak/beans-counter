@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { getOwnerAuthConfig } from "@/lib/auth/config";
-import { getOwnerSession } from "@/lib/auth/session";
+import { getOwnerSession, ownerHasRenewableWorkbookGrant } from "@/lib/auth/session";
 import { usesLiveSheets } from "@/lib/auth/sheets-grant";
+import { recordIdColumn } from "@/lib/transactions/data";
 import { getWorkbookWriteAccess } from "@/lib/workbook/access";
 import { connectWorkbookEditing } from "./actions";
-import { PrepareWorkbookForm } from "./prepare-workbook-form";
+import { AssignRecordIdsForm, PrepareWorkbookForm } from "./prepare-workbook-form";
 import { WorkbookPicker } from "./workbook-picker";
 
 export default function SettingsPage() {
@@ -18,7 +19,10 @@ async function OwnerSettings() {
   if (!owner) redirect("/sign-in");
 
   const live = usesLiveSheets();
-  const access = live && await getWorkbookWriteAccess(owner);
+  const [access, renewable] = live ? await Promise.all([
+    getWorkbookWriteAccess(owner), ownerHasRenewableWorkbookGrant(owner),
+  ]) : [null, false];
+  const canAssignIds = recordIdColumn(process.env.BUDGET_RECORD_ID_COLUMN) === "AB";
   const clientId = getOwnerAuthConfig()?.clientId;
   const workbookId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
   const projectNumber = process.env.GOOGLE_CLOUD_PROJECT_NUMBER?.trim();
@@ -35,18 +39,25 @@ async function OwnerSettings() {
           {!live && <p>Workbook editing is available with a live Sheets connection.</p>}
           {access ? (
             <>
-              <p>Editing is connected. Prepare the workbook’s audit, review, and chart tabs before the first save.</p>
+              <p>{renewable ? "Editing is connected with automatic renewal during this session." : "Editing is connected. Enable automatic renewal to keep editing when the Google token expires."}</p>
+              {!renewable && <form action={connectWorkbookEditing}>
+                <button className="account-action" type="submit">Enable automatic renewal</button>
+              </form>}
               <PrepareWorkbookForm />
+              {canAssignIds ? <>
+                <p>Assign IDs to new transactions before editing them. Existing IDs are kept.</p>
+                <AssignRecordIdsForm />
+              </> : <p>Transaction corrections are paused pending verification of the email importer.</p>}
             </>
           ) : live && (
             <>
-              <p>Select the budgeting spreadsheet in Google Picker and enable edits for your account.</p>
+              <p>Reconnect if you already selected the workbook. For first-time setup, select it in Google Picker and enable editing.</p>
               {picker ? <WorkbookPicker {...{ clientId, workbookId, projectNumber, apiKey }} /> : (
                 <p>Google Picker needs a project number and API key in the app’s environment.</p>
               )}
-              {picker && <form action={connectWorkbookEditing}>
+              <form action={connectWorkbookEditing}>
                 <button className="account-action" type="submit">Reconnect an already selected workbook</button>
-              </form>}
+              </form>
             </>
           )}
         </section>

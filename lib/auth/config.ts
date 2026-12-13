@@ -43,7 +43,8 @@ export const { auth, handlers, signIn, signOut } = NextAuth(() => {
         params: {
           scope: usesLiveSheets() ? "openid " + SHEETS_READ_SCOPE : "openid",
           prompt: "select_account",
-          access_type: "online",
+          access_type: usesLiveSheets() ? "offline" : "online",
+          include_granted_scopes: usesLiveSheets() ? "true" : "false",
         },
       },
     })] : [],

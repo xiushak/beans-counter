@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   filterTransactions, hasAmbiguousSource, parseTransactionFilters, parseTransactions, parseWorkbookLocator,
-  recordIdColumn, resolveRegisteredMonth, safeGmailLink, validateEditSnapshot,
+  recordIdColumn, resolveRegisteredMonth, safeGmailLink, sourceIdentity, validateEditSnapshot,
 } from "./data";
 import { transactionFixture } from "./fixtures";
 
@@ -54,4 +54,16 @@ test("exposes only validated source links", () => {
   assert.equal(safeGmailLink("https://example.invalid/mail/u/0/#all/sample-id"), undefined);
   assert.equal(safeGmailLink("https://mail.google.com/mail/u/?authuser=test%40example.invalid&extra=unused#all/sample-id"),
     "https://mail.google.com/mail/u/?authuser=test%40example.invalid#all/sample-id");
+});
+
+test("detail URLs survive corrections and source identity detects a transaction shifted under a row ID", () => {
+  const [header, row] = transactionFixture;
+  const edited: unknown[] = [...row];
+  edited[8] = "New category";
+  edited[10] = "New tag";
+  edited[15] = "New memo";
+  assert.equal(parseTransactions([header, row])[0].summary.key, parseTransactions([header, edited])[0].summary.key);
+  const source = [...row.slice(0, 8), "first email", ""];
+  assert.equal(sourceIdentity(source), sourceIdentity([...source, "Edited category"]));
+  assert.notEqual(sourceIdentity(source), sourceIdentity([...source.slice(0, 8), "late email", ""]));
 });
