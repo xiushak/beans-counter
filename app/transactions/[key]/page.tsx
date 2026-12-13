@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { getTransactionForOwner } from "@/lib/transactions/service";
-import { displayAmount, displayDay } from "../format";
+import { displayAmount, displayDay } from "@/lib/format";
 import styles from "../transactions.module.css";
 import { TransactionEditor } from "./transaction-editor";
 

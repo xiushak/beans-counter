@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { getTransactionsForOwner } from "@/lib/transactions/service";
 import type { TransactionFilters } from "@/lib/transactions/types";
-import { displayAmount, displayDay } from "./format";
+import { displayAmount, displayDay } from "@/lib/format";
 import styles from "./transactions.module.css";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

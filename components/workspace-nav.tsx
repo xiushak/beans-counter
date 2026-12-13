@@ -6,6 +6,8 @@ const pages = [
   { href: "/transactions", label: "Transactions" },
   { href: "/review", label: "Review" },
   { href: "/charts", label: "Charts" },
+  { href: "/subscriptions", label: "Subscriptions" },
+  { href: "/reimbursements", label: "Reimbursements" },
   { href: "/settings", label: "Settings" },
 ];
 
