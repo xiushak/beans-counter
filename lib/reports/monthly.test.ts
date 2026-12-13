@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { monthlyReportFixture } from "./fixtures";
-import { buildMonthlyReport } from "./monthly";
+import { buildMonthlyReport, loadMonthlyReport } from "./monthly";
 
 function copyFixture(): [unknown[][], unknown[][]] {
   return [
@@ -71,4 +71,30 @@ test("prefers the latest completed month in the workbook timezone", () => {
   assert(afterMonthBoundary.status === "ready");
   assert.equal(afterMonthBoundary.month, "2026-11");
   assert.equal(afterMonthBoundary.grossCardChargesMinor, 20_000);
+});
+
+test("the dashboard opens on the current workbook month even before any transactions arrive", async (t) => {
+  const originalSource = process.env.BUDGET_DATA_SOURCE;
+  t.after(() => {
+    if (originalSource === undefined) delete process.env.BUDGET_DATA_SOURCE;
+    else process.env.BUDGET_DATA_SOURCE = originalSource;
+  });
+  process.env.BUDGET_DATA_SOURCE = "fixture";
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-01T07:59:00Z") });
+
+  const november = await loadMonthlyReport();
+  assert.equal(november.month, "2026-11");
+  assert.equal(november.status, "ready");
+
+  t.mock.timers.setTime(Date.parse("2026-12-01T08:00:00Z"));
+  const december = await loadMonthlyReport();
+  assert.equal(december.month, "2026-12");
+  assert.equal(december.status, "empty");
+  assert.deepEqual(december.availableMonths, ["2026-11"]);
+  assert.deepEqual(await loadMonthlyReport("2026-11"), november);
+
+  process.env.BUDGET_DATA_SOURCE = "";
+  const unavailable = await loadMonthlyReport();
+  assert.equal(unavailable.month, "2026-12");
+  assert.equal(unavailable.status, "unavailable");
 });

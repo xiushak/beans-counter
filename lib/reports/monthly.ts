@@ -18,11 +18,11 @@ const WORKBOOK_MONTH = new Intl.DateTimeFormat("en-US", {
 
 type SheetsRange = readonly (readonly unknown[])[];
 
-function priorWorkbookMonth(now: Date): string {
+function workbookMonth(now: Date, monthsAgo = 0): string {
   const parts = WORKBOOK_MONTH.formatToParts(now);
   const year = Number(parts.find((part) => part.type === "year")?.value);
   const month = Number(parts.find((part) => part.type === "month")?.value);
-  return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+  return new Date(Date.UTC(year, month - 1 - monthsAgo, 1)).toISOString().slice(0, 7);
 }
 
 function reportDate(value: unknown): string {
@@ -90,7 +90,7 @@ export function buildMonthlyReport(
   const netRows = readRows(ranges[1], NET_HEADER);
   const dates = [...grossRows, ...netRows].map((row) => row.date);
   const availableMonths = [...new Set(dates.map((date) => date.slice(0, 7)))].sort().reverse();
-  const latestClosedMonth = priorWorkbookMonth(now);
+  const latestClosedMonth = workbookMonth(now, 1);
   const month = requestedMonth ?? availableMonths.find((value) => value <= latestClosedMonth)
     ?? availableMonths[0] ?? latestClosedMonth;
   if (!isReportMonth(month)) throw new Error("Invalid report month");
@@ -149,20 +149,22 @@ export function buildMonthlyReport(
 
 export async function loadMonthlyReport(month?: string, accessToken?: string): Promise<MonthlyReport> {
   const now = new Date();
+  const currentMonth = workbookMonth(now);
+  const selectedMonth = month ?? currentMonth;
   const source = process.env.BUDGET_DATA_SOURCE
     ?? (process.env.NODE_ENV === "production" ? "" : "fixture");
   const unavailable = {
     status: "unavailable",
-    month: month && isReportMonth(month) ? month : priorWorkbookMonth(now),
+    month: isReportMonth(selectedMonth) ? selectedMonth : currentMonth,
     availableMonths: [],
     currency: "USD",
     source: source === "fixture" ? "fixture" : "sheets",
     reason: "configuration",
   } satisfies MonthlyReport;
-  if (month !== undefined && !isReportMonth(month)) return unavailable;
+  if (!isReportMonth(selectedMonth)) return unavailable;
 
   try {
-    if (source === "fixture") return buildMonthlyReport(monthlyReportFixture, month, now);
+    if (source === "fixture") return buildMonthlyReport(monthlyReportFixture, selectedMonth, now);
     if (source === "sheets" && accessToken) {
       const { readReportRanges } = await import("../sheets/client");
       const result = await readReportRanges(REPORT_RANGES, accessToken);
@@ -171,7 +173,7 @@ export async function loadMonthlyReport(month?: string, accessToken?: string): P
         console.warn("[reports] Sheets read failed", result.reason);
         return { ...unavailable, reason: result.reason };
       }
-      return buildMonthlyReport(result.ranges, month, now, "sheets");
+      return buildMonthlyReport(result.ranges, selectedMonth, now, "sheets");
     }
   } catch {
     console.warn("[reports] Report data could not be read");
