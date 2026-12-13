@@ -63,29 +63,55 @@ export function addMinor(left: number | null, right: number): number {
   return amount;
 }
 
-export function buildChartSeries(dataset: ChartDataset, chart: ChartConfig): ChartBucket[] | null {
-  if (!isIsoDay(chart.start) || !isIsoDay(chart.end) || chart.start > chart.end) return null;
+export function chartBucketStarts({ start, end, period }: Pick<ChartConfig, "start" | "end" | "period">): string[] | null {
+  if (!isIsoDay(start) || !isIsoDay(end) || start > end) return null;
 
-  const first = bucketStart(chart.start, chart.period);
-  const last = bucketStart(chart.end, chart.period);
-  const totals = new Map<string, number | null>();
+  const first = bucketStart(start, period);
+  const last = bucketStart(end, period);
+  const buckets: string[] = [];
 
-  for (let bucket = first; totals.size <= MAX_CHART_BUCKETS; bucket = nextBucket(bucket, chart.period)) {
-    totals.set(bucket, null);
-    if (bucket === last) break;
+  for (let bucket = first; buckets.length < MAX_CHART_BUCKETS; bucket = nextBucket(bucket, period)) {
+    buckets.push(bucket);
+    if (bucket === last) return buckets;
   }
-  if (!totals.has(last) || totals.size > MAX_CHART_BUCKETS) return null;
+  return null;
+}
+
+export function resolveChartCard(dataset: ChartDataset, { card, metric }: ChartConfig): string | undefined {
+  const options = dataset.cards[metric];
+  if (!card || options.some(({ value }) => value === card)) return card;
+
+  let candidate = card.trim();
+  if (metric === "gross") {
+    try {
+      const parts: unknown = JSON.parse(card);
+      if (!Array.isArray(parts) || parts.length !== 2) return card;
+      const [name, ending] = parts;
+      if (typeof name !== "string" || typeof ending !== "string") return card;
+      candidate = JSON.stringify([name.trim(), ending]);
+    } catch {
+      return card;
+    }
+  }
+  return options.some(({ value }) => value === candidate) ? candidate : card;
+}
+
+export function buildChartSeries(dataset: ChartDataset, chart: ChartConfig): ChartBucket[] | null {
+  const buckets = chartBucketStarts(chart);
+  if (!buckets) return null;
+  const totals = new Map<string, number | null>(buckets.map((bucket) => [bucket, null]));
+  const card = resolveChartCard(dataset, chart);
 
   for (const day of dataset.days) {
     if (day.date < chart.start || day.date > chart.end) continue;
 
     let amount = day[chart.metric];
-    if (chart.metric === "gross" && chart.card) {
-      amount = day.grossByCard.find((entry) => entry.card === chart.card)?.amountMinor ?? null;
-    } else if (chart.metric === "net" && chart.card) {
+    if (chart.metric === "gross" && card) {
+      amount = day.grossByCard.find((entry) => entry.card === card)?.amountMinor ?? null;
+    } else if (chart.metric === "net" && card) {
       amount = null;
       for (const entry of day.netByCard) {
-        if (entry.card === chart.card && (!chart.category || entry.category === chart.category)) {
+        if (entry.card === card && (!chart.category || entry.category === chart.category)) {
           const subtotal: number = (amount ?? 0) + entry.amountMinor;
           if (!Number.isSafeInteger(subtotal)) return null;
           amount = subtotal;

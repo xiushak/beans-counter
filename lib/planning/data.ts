@@ -52,13 +52,20 @@ function count(value: unknown): number | null {
   return value;
 }
 
+function subscriptionIncluded(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  if (value == null || value === "") return false;
+  throw new Error("Invalid subscription inclusion flag.");
+}
+
 export function readSubscriptions([schedule, recurring]: readonly SheetRows[]) {
   const bills = dataRows(schedule, SCHEDULE_HEADERS).flatMap((row, index) => {
     const name = text(row[0]);
     if (!name) return [];
     return [{
       key: index, name, direction: text(row[1]), amount: money(row[2]), frequency: text(row[3]), nextDate: date(row[4]),
-      cashAccount: text(row[5]), card: text(row[6]), included: row[7] === true, status: text(row[8]), notes: text(row[9]),
+      cashAccount: text(row[5]), card: text(row[6]), included: subscriptionIncluded(row[7]),
+      status: text(row[8]), notes: text(row[9]),
     }];
   }).sort((a, b) => (a.nextDate ?? "9999").localeCompare(b.nextDate ?? "9999"));
 

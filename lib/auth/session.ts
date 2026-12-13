@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { auth, getOwnerAuthConfig } from "./config";
 import { getGoogleWorkbookWriteToken, getGoogleSheetsAccessToken, getWorkbookRefreshToken, usesLiveSheets } from "./sheets-grant";
-import { refreshGoogleAccessToken } from "./sheets-oauth";
+import { refreshGoogleAccessToken, type GoogleAccess } from "./sheets-oauth";
 
 export async function getOwnerSession(): Promise<{ subject: string } | null> {
   await connection();
@@ -34,19 +34,26 @@ export async function ownerHasRenewableWorkbookGrant(owner: { subject: string })
   return Boolean(session && getWorkbookRefreshToken(session.token, owner.subject));
 }
 
-export async function getOwnerSheetsAccessToken(owner: { subject: string }, access: "read" | "write" = "read") {
+export async function getOwnerSheetsAccess(owner: { subject: string }, access: "read" | "write"): Promise<GoogleAccess> {
   const session = await getOwnerSheetsSession(owner);
-  if (!session) return;
+  if (!session) return { kind: "denied" };
   const { config, token } = session;
   const readToken = access === "write" ? getGoogleWorkbookWriteToken : getGoogleSheetsAccessToken;
   const now = Math.floor(Date.now() / 1000);
   const current = readToken(token, owner.subject, now + 30);
-  if (current) return current;
+  if (current) return { kind: "granted", accessToken: current };
 
   const refreshToken = getWorkbookRefreshToken(token, owner.subject);
-  if (refreshToken) {
-    const refreshed = await refreshGoogleAccessToken(config.clientId, config.clientSecret, refreshToken);
-    if (refreshed) return refreshed;
-  }
-  return readToken(token, owner.subject);
+  const refreshed = refreshToken
+    ? await refreshGoogleAccessToken(config.clientId, config.clientSecret, refreshToken)
+    : { kind: "denied" } as const;
+  if (refreshed.kind === "granted") return refreshed;
+
+  const fallback = readToken(token, owner.subject);
+  return fallback ? { kind: "granted", accessToken: fallback } : refreshed;
+}
+
+export async function getOwnerSheetsAccessToken(owner: { subject: string }, access: "read" | "write" = "read") {
+  const result = await getOwnerSheetsAccess(owner, access);
+  return result.kind === "granted" ? result.accessToken : undefined;
 }

@@ -23,6 +23,19 @@ test("uses separate gross charges and signed budget allocations", () => {
   assert.equal(report.asOfDate, "2026-11-26");
 });
 
+test("ignores padding in report card names, endings, and charge labels", () => {
+  const fixture = copyFixture();
+  fixture[0][1][2] = " Sample Everyday Card ";
+  fixture[0][1][3] = "1122 ";
+  fixture[0][5][5] = " Charge ";
+  fixture[0][6][2] = "Venmo ";
+  fixture[1][2][1] = " Sample Everyday Card ";
+  fixture[1][6][1] = "Venmo ";
+
+  const report = buildMonthlyReport(fixture, "2026-11");
+  assert.deepEqual(report, buildMonthlyReport(monthlyReportFixture, "2026-11"));
+});
+
 test("distinguishes an empty selected period from unsupported workbook columns", () => {
   const report = buildMonthlyReport(monthlyReportFixture, "2026-10");
   assert(report.status === "empty");

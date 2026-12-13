@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
-import { buildReviewQueue, reviewDecisionHeader } from "@/lib/review/queue";
+import { attachReviewDecisions, buildReviewQueue, matchesReviewSnapshot, reviewDecisionHeader, reviewDecisionRange } from "@/lib/review/queue";
 import {
   CANONICAL_HEADER, editMarkerColumn, editMarkerHeader, MONTH_REGISTRY_RANGE,
   recordIdColumn, recordIdHeader, resolveRegisteredMonth, sourceIdentity,
@@ -153,7 +153,7 @@ async function correctTransaction(access: WorkbookWriteAccess, tabs: WorkbookTab
   const idIndex = [...column].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0) - 2;
   const marker = literalText(cells[editMarkerColumnNumber - 2]);
   if (literalText(cells[idIndex]) !== payload.recordId ||
-      sourceIdentity(cells.slice(0, 10).map(effectiveValue)) !== payload.identity ||
+      sourceIdentity(cells.slice(0, CANONICAL_HEADER.length).map(effectiveValue)) !== payload.identity ||
       typeof cells[0]?.userEnteredValue?.numberValue !== "number") {
     throw new WorkbookWriteError("The transaction moved or changed. Reopen it before saving.", 409);
   }
@@ -227,18 +227,18 @@ async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: 
 
   const journal = tab(tabs, "Review Decisions");
   await verifyHeaders(access, "'Review Decisions'!A1:G1", reviewDecisionHeader);
-  const [[header, ...decisions], [rows]] = await Promise.all([
-    readSheetValues(access, ["'Review Decisions'!A1:A5002"]).then(([values]) => values),
-    readSheetValues(access, ["'Transaction Review'!A6:H4500"]),
-  ]);
-  if (header?.[0] !== "Operation ID" || decisions.length >= 5000) {
+  const [decisions, rows] = await readSheetValues(access, [reviewDecisionRange, "'Transaction Review'!A6:H4500"]);
+  const queue = attachReviewDecisions(buildReviewQueue(rows, [], "sheets"), decisions, access.actor);
+  if (decisions.length >= 5001 || queue.decisionHistory !== "available") {
     throw new WorkbookWriteError("The review journal needs maintenance before adding another decision.", 422);
   }
-  const { transactionId, expected, decision, note } = edit.payload;
-  const item = buildReviewQueue(rows, [], "sheets").items.find((item) => item.canPropose && item.transactionId === transactionId);
-  if (!item || item.dateSerial !== expected.dateSerial || item.merchant !== expected.merchant ||
-      item.amountMinor !== expected.amountMinor || item.alertStatus !== expected.alertStatus || item.reason !== expected.reason) {
+  const { transactionId, expected, expectedLatestOperationId, decision, note } = edit.payload;
+  const item = queue.items.find((item) => item.canPropose && item.transactionId === transactionId);
+  if (!item || !matchesReviewSnapshot(item, expected)) {
     throw new WorkbookWriteError("The review item changed. Refresh the queue before saving.", 409);
+  }
+  if (expectedLatestOperationId === undefined || item.latestDecisionOperationId !== expectedLatestOperationId) {
+    throw new WorkbookWriteError("A newer review decision may be available. Refresh the queue before saving.", 409);
   }
   return {
     requests: [appendRow(journal.sheetId, [requestId, transactionId, decision, note, now, access.actor, JSON.stringify(expected)])],

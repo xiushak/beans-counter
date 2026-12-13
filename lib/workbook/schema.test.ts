@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isIsoDay } from "../reports/date-filters";
+import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 import { parseChartConfigs, parseWorkbookEdit } from "./schema";
 
 const requestId = "d3f05b82-f037-488a-aaa0-1a5258d1cc68";
@@ -17,14 +18,40 @@ test("corrections require the expected values for the fields being changed", () 
   }), null);
 });
 
+test("corrections reject trimmed spreadsheet errors only in changed values", () => {
+  const payload = { sheet: "2026-11", recordId, identity: "a".repeat(43) };
+  const edit = { requestId, type: "transaction.correct", payload };
+  const errors = ["#REF!", "#N/A", "#DIV/0!", "#VALUE!", "#NAME?", "#NUM!", "#NULL!", "#ERROR!"];
+  for (const field of ["memo", "category", "subcategory", "tags"]) {
+    for (const token of errors) {
+      assert.equal(parseWorkbookEdit({
+        ...edit, payload: { ...payload, changes: { [field]: ` \t${token}\n ` }, expected: { [field]: "" } },
+      }), null);
+    }
+  }
+  const repairing = {
+    ...payload, changes: { memo: " Mentions #N/A here ", category: "類".repeat(MAX_CATEGORY_LENGTH) },
+    expected: { memo: " \t#N/A ", category: " #VALUE! " },
+  };
+  assert.deepEqual(parseWorkbookEdit({ ...edit, payload: repairing })?.payload, repairing);
+});
+
 test("review decisions bind to an expected item and require proposed edit notes", () => {
   const payload = {
     transactionId: "fixture01", expected: { dateSerial: 46335, merchant: "Example", amountMinor: -250,
-      alertStatus: "", reason: "Uncategorized" }, decision: "edit", note: "Propose a category",
+      alertStatus: "", reason: "Uncategorized" }, expectedLatestOperationId: "", decision: "edit", note: "Propose a category",
   };
-  assert.ok(parseWorkbookEdit({ requestId, type: "review.decide", payload }));
-  assert.equal(parseWorkbookEdit({ requestId, type: "review.decide", payload: { ...payload, note: " " } }), null);
-  assert.equal(parseWorkbookEdit({ requestId, type: "review.decide", payload: { ...payload, transactionId: "2026-11:22" } }), null);
+  const edit = { requestId, type: "review.decide", payload };
+  assert.deepEqual(parseWorkbookEdit(edit), edit);
+  for (const expectedLatestOperationId of [recordId, "legacy-operation"]) {
+    const revision = { ...edit, payload: { ...payload, expectedLatestOperationId } };
+    assert.deepEqual(parseWorkbookEdit(revision), revision);
+  }
+  const legacy = { transactionId: payload.transactionId, expected: payload.expected, decision: payload.decision, note: payload.note };
+  assert.equal(JSON.stringify(parseWorkbookEdit({ ...edit, payload: legacy })), JSON.stringify({ ...edit, payload: legacy }));
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, expectedLatestOperationId: null } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, note: " " } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, transactionId: "2026-11:22" } }), null);
 });
 
 test("chart settings validate dates, unique IDs and category metrics", () => {
@@ -40,6 +67,35 @@ test("chart settings validate dates, unique IDs and category metrics", () => {
   assert.equal(parseChartConfigs([{ ...chart, card: " " }]), null);
 });
 
+test("dashboard saves enforce the bucket limit while older layouts remain readable", () => {
+  const accepted = { id: recordId, title: "Spending", metric: "net", period: "day",
+    start: "2024-01-01", end: "2024-12-31" };
+  const overlong = { ...accepted, end: "2025-01-01" };
+  const edit = { requestId, type: "dashboard.save", payload: { expectedRevision: recordId, charts: [accepted] } };
+  assert.deepEqual(parseChartConfigs([overlong]), [overlong]);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...edit.payload, charts: [overlong] } }), null);
+  assert.deepEqual(parseWorkbookEdit(edit), edit);
+
+  const weekly = { ...accepted, period: "week", start: "2024-01-07", end: "2031-01-05" };
+  assert.ok(parseWorkbookEdit({ ...edit, payload: { ...edit.payload, charts: [weekly] } }));
+  assert.equal(parseWorkbookEdit({
+    ...edit, payload: { ...edit.payload, charts: [{ ...weekly, end: "2031-01-06" }] },
+  }), null);
+});
+
+test("dashboard saves preserve long Unicode category names", () => {
+  const category = "類".repeat(MAX_CATEGORY_LENGTH);
+  const charts = Array.from({ length: 8 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-00000000000${index}`, title: "表".repeat(80),
+    metric: "net", period: "day", start: "2024-01-01", end: "2024-12-31", kind: "line",
+    category, card: "支".repeat(300),
+  }));
+  const edit = { requestId, type: "dashboard.save", payload: { expectedRevision: recordId, charts } };
+  assert.ok(Buffer.byteLength(JSON.stringify(edit)) > 16 * 1024);
+  assert.deepEqual(parseWorkbookEdit(edit), edit);
+  assert.equal(parseChartConfigs([{ ...charts[0], category: `${category}類` }]), null);
+});
+
 test("the web app does not submit background jobs", () => {
   assert.equal(parseWorkbookEdit({ requestId, type: "sync.both", payload: {} }), null);
 });
@@ -50,4 +106,12 @@ test("merchant rules accept only a merchant, category and optional subcategory t
   assert.deepEqual(parseWorkbookEdit(edit)?.payload, { ...payload, merchant: "Example shop" });
   assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, merchant: " " } }), null);
   assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, enabled: false } }), null);
+});
+
+test("merchant rules accept category names up to the shared category limit", () => {
+  const category = "類".repeat(MAX_CATEGORY_LENGTH);
+  const payload = { merchant: "Example shop", category, subcategory: "" };
+  const edit = { requestId, type: "merchant.rule.add", payload };
+  assert.deepEqual(parseWorkbookEdit(edit), edit);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, category: `${category}類` } }), null);
 });

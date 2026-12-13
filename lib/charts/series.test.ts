@@ -4,8 +4,10 @@ import test from "node:test";
 import type { ChartConfig } from "./config";
 import { monthlyReportFixture } from "../reports/fixtures";
 import { buildMonthlyReport } from "../reports/monthly";
+import { MAX_CATEGORY_LENGTH } from "../transactions/types";
+import { parseChartConfigs, parseWorkbookEdit } from "../workbook/schema";
 import { buildChartDataset } from "./dataset";
-import { buildChartSeries, monthWindow } from "./series";
+import { buildChartSeries, monthWindow, resolveChartCard } from "./series";
 
 const now = new Date("2026-12-10T12:00:00Z");
 const dataset = buildChartDataset(monthlyReportFixture, now, "fixture");
@@ -42,6 +44,17 @@ test("net categories include split allocations and signed confirmed refunds", ()
   assert.equal(household[17].amountMinor, null);
 });
 
+test("long category names remain available and match the chart series exactly", () => {
+  const category = "類".repeat(MAX_CATEGORY_LENGTH);
+  const [raw, adjusted] = monthlyReportFixture;
+  const [header, first, ...rows] = adjusted;
+  const withLongCategory = buildChartDataset([raw, [
+    header, [...first.slice(0, 6), category, ...first.slice(7)], ...rows,
+  ]], now, "fixture");
+  assert.ok(withLongCategory.categories.includes(category));
+  assert.equal(buildChartSeries(withLongCategory, { ...chart, metric: "net", category })?.[25].amountMinor, 2_500);
+});
+
 test("weeks start on Monday and the selected dates are inclusive", () => {
   const weekly = buildChartSeries(dataset, { ...chart, metric: "net", period: "week", start: "2026-11-07", end: "2026-11-18" });
   assert.deepEqual(weekly, [
@@ -74,6 +87,14 @@ test("validates date ranges and preserves actual zero contributions", () => {
   assert.deepEqual(monthWindow("2028-02"), { start: "2028-02-01", end: "2028-02-29" });
 });
 
+test("renders 366 inclusive periods and rejects 367", () => {
+  const leapYear = { ...chart, start: "2024-01-01", end: "2024-12-31" };
+  const daily = buildChartSeries(dataset, leapYear);
+  assert.equal(daily?.length, 366);
+  assert.equal(daily?.at(-1)?.startsOn, leapYear.end);
+  assert.equal(buildChartSeries(dataset, { ...leapYear, end: "2025-01-01" }), null);
+});
+
 test("gross card endings stay separate while net uses the adjusted card name and category", () => {
   const [raw, adjusted] = monthlyReportFixture;
   const secondEnding: (string | number)[] = [...raw[1]];
@@ -96,4 +117,49 @@ test("gross card endings stay separate while net uses the adjusted card name and
   assert.equal(groceries[21].amountMinor, null);
   assert.deepEqual(buildChartSeries(dataset, { ...chart, card: "Missing card", period: "month" }),
     [{ startsOn: "2026-11-01", amountMinor: null }]);
+});
+
+test("saved padded card selections resolve to current keys without changing the layout", () => {
+  const [raw, adjusted] = monthlyReportFixture;
+  const paddedGross: (string | number)[] = [...raw[1]];
+  paddedGross[2] = " Card ";
+  const secondEnding = [...paddedGross];
+  secondEnding[3] = "0099";
+  secondEnding[6] = 10;
+  const paddedNet = [...adjusted[1]];
+  paddedNet[1] = " Card ";
+  paddedNet[12] = 15;
+  const current = buildChartDataset([
+    [raw[0], paddedGross, secondEnding],
+    [adjusted[0], paddedNet, adjusted[2]],
+  ], now, "fixture");
+
+  const savedGrossCard = JSON.stringify([" Card ", "1122"]);
+  const saved: ChartConfig[] = [
+    { ...chart, period: "month", card: savedGrossCard },
+    { ...chart, id: "00000000-0000-4000-8000-000000000002", metric: "net", period: "month", category: "Shopping", card: " Card " },
+  ];
+  const loaded = parseChartConfigs(JSON.parse(JSON.stringify(saved)));
+  assert(loaded);
+  const [gross, net] = loaded;
+  assert.equal(current.cards.gross.find(({ value }) => value === resolveChartCard(current, gross))?.label, "Card ending in 1122");
+  assert.equal(current.cards.net.find(({ value }) => value === resolveChartCard(current, net))?.label, "Card");
+  assert.deepEqual(buildChartSeries(current, gross), [{ startsOn: "2026-11-01", amountMinor: 2_500 }]);
+  assert.deepEqual(buildChartSeries(current, net), [{ startsOn: "2026-11-01", amountMinor: 1_500 }]);
+  const otherEnding = { ...gross, card: JSON.stringify(["Card", "0099"]) };
+  assert.equal(resolveChartCard(current, otherEnding), otherEnding.card);
+  assert.deepEqual(buildChartSeries(current, otherEnding), [{ startsOn: "2026-11-01", amountMinor: 1_000 }]);
+  const unavailable = { ...gross, card: JSON.stringify([" Card ", "3344"]) };
+  assert.equal(resolveChartCard(current, unavailable), unavailable.card);
+  assert.deepEqual(buildChartSeries(current, unavailable), [{ startsOn: "2026-11-01", amountMinor: null }]);
+
+  const titleEdit = { requestId: "00000000-0000-4000-8000-000000000003", type: "dashboard.save", payload: {
+    expectedRevision: chart.id, charts: [gross, { ...net, title: "New title" }],
+  } };
+  // Workbook writes hash this exact serialized request for retry deduplication.
+  const savedTitleEdit = { ...titleEdit, payload: {
+    ...titleEdit.payload, charts: [saved[0], { ...saved[1], title: "New title" }],
+  } };
+  assert.equal(JSON.stringify(parseWorkbookEdit(titleEdit)), JSON.stringify(savedTitleEdit));
+  assert.equal(JSON.stringify(loaded), JSON.stringify(saved));
 });

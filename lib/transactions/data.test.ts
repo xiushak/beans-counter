@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import {
-  filterTransactions, hasAmbiguousSource, parseTransactionFilters, parseTransactions, parseWorkbookLocator,
+  CANONICAL_HEADER, filterTransactions, findTransaction, hasAmbiguousSource, parseTransactionFilters, parseTransactions, parseWorkbookLocator,
   recordIdColumn, resolveRegisteredMonth, safeGmailLink, sourceIdentity, validateEditSnapshot,
 } from "./data";
 import { transactionFixture } from "./fixtures";
@@ -18,6 +19,44 @@ test("lists private transaction summaries and filters by date, category, and mem
   assert.notEqual(items[0].summary.key, items[1].summary.key);
   assert.equal(parseTransactionFilters(new URLSearchParams("month=2026-11&month=2026-12")), null);
   assert.equal(parseTransactionFilters(new URLSearchParams({ from: "2026-02-30" })), null);
+});
+
+test("lists and filters trimmed card and category labels without changing raw row identity", () => {
+  const [header, row] = transactionFixture;
+  const clean: unknown[] = [...row];
+  clean[8] = "Household  Supplies";
+  const padded = [...clean];
+  padded[2] = " Sample Everyday Card ";
+  padded[8] = " Household  Supplies ";
+
+  const transactions = parseTransactions([header, padded, clean]);
+  const filters = parseTransactionFilters(new URLSearchParams({ card: " Sample Everyday Card ", category: " Household  Supplies " }));
+  assert(filters);
+  const result = filterTransactions(transactions, filters);
+  assert.deepEqual(result.cards, ["Sample Everyday Card"]);
+  assert.deepEqual(result.categories, ["Household  Supplies"]);
+  assert.equal(result.total, 2);
+  assert(result.items.every(({ card, category }) => card === "Sample Everyday Card" && category === "Household  Supplies"));
+  assert.equal(transactions[0].cells, padded);
+  assert.notEqual(
+    parseTransactions([header, padded])[0].summary.key,
+    parseTransactions([header, clean])[0].summary.key,
+  );
+});
+
+test("filters by a 250-character category and rejects a longer category filter", () => {
+  const [header, row] = transactionFixture;
+  const category = "C".repeat(250);
+  const cells: unknown[] = [...row];
+  cells[8] = category;
+  const transactions = parseTransactions([header, cells]);
+  const filters = parseTransactionFilters(new URLSearchParams({ category }));
+  assert(filters);
+  const result = filterTransactions(transactions, filters);
+  assert.deepEqual(result.categories, [category]);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].category, category);
+  assert.equal(parseTransactionFilters(new URLSearchParams({ category: category + "C" })), null);
 });
 
 test("identical source snapshots are distinct when read and ambiguous when edited", () => {
@@ -66,4 +105,64 @@ test("detail URLs survive corrections and source identity detects a transaction 
   const source = [...row.slice(0, 8), "first email", ""];
   assert.equal(sourceIdentity(source), sourceIdentity([...source, "Edited category"]));
   assert.notEqual(sourceIdentity(source), sourceIdentity([...source.slice(0, 8), "late email", ""]));
+});
+
+test("a correction snapshot distinguishes otherwise identical source rows by raw tags and memo", () => {
+  const [header, row] = transactionFixture;
+  const original = [...row.slice(0, 10), "summer\r\ntrip", ...row.slice(11, 15), "A book\rfor the train"];
+  const canonical = [...original.slice(0, 8), "", "", "Raw category", "", original[10], original[15]];
+  const uuid = "2c3de8ef-d978-4701-92cf-be960979690c";
+  const snapshot = validateEditSnapshot(original, [CANONICAL_HEADER], [canonical], [["Beans Record ID"]], [[uuid]]);
+  assert(snapshot);
+  assert.equal(snapshot.fields.category, "Raw category");
+  assert.equal(sourceIdentity(canonical), snapshot.identity);
+
+  // Another row can retain the same B:K and category beneath this record ID after a partial reorder.
+  for (const [normalizedIndex, canonicalIndex, value] of [[10, 12, "summertrip"], [15, 13, "A book\nfor the train"]] as const) {
+    const other = [...original];
+    other[normalizedIndex] = value;
+    const moved = [...canonical];
+    moved[canonicalIndex] = value;
+    const transactions = parseTransactions([header, original, other]);
+    assert.equal(hasAmbiguousSource(transactions[0], transactions), false);
+    assert.notEqual(sourceIdentity(moved), snapshot.identity);
+  }
+});
+
+test("detail URLs survive the first memo filling omitted email cells and the last memo being cleared", () => {
+  const [header, row] = transactionFixture;
+  const short = [...row.slice(0, 12), "https://docs.google.com/spreadsheets/d/sample-id/edit#gid=10&range=B6"];
+  const withMemo = [...short, "", "", "First memo"];
+  const before = parseTransactions([header, short, [], short]);
+  const after = parseTransactions([header, withMemo, [], withMemo]);
+
+  assert.deepEqual(before.map(({ summary }) => summary.key), after.map(({ summary }) => summary.key));
+  const legacyIdentity = JSON.stringify([...short.slice(0, 8), ...short.slice(11, 15)]);
+  const legacyKey = createHash("sha256").update(legacyIdentity).digest("base64url");
+  const legacyDuplicateKey = createHash("sha256").update(legacyIdentity).update(":2").digest("base64url");
+  assert.equal(findTransaction(after, legacyKey), after[0]);
+  assert.equal(findTransaction(after, legacyDuplicateKey), after[1]);
+  assert.equal(findTransaction(before, after[1].summary.key), before[1]);
+});
+
+test("legacy full-row duplicate links use the sheet row offset even when blank rows are skipped", () => {
+  const [header, row] = transactionFixture;
+  const transactions = parseTransactions([header, row, [], row]);
+  const key = createHash("sha256").update(JSON.stringify(row)).update(":2").digest("base64url");
+  assert.equal(findTransaction(transactions, key), transactions[1]);
+});
+
+test("legacy padded URLs still select the original row when new keys normalize blank cells", () => {
+  const [header, row] = transactionFixture;
+  const short = [...row.slice(0, 8), "Short row category"];
+  const padded = [...row.slice(0, 8), "Padded row category", "", "", "", "", "", "", "Existing memo"];
+  const before = parseTransactions([header, short, padded]);
+  const legacyIdentity = JSON.stringify([...padded.slice(0, 8), ...padded.slice(11, 15)]);
+  const legacyKey = createHash("sha256").update(legacyIdentity).digest("base64url");
+  assert.equal(findTransaction(before, legacyKey), before[1]);
+
+  const withMemo = [...short, "", "", "", "", "", "", "First memo"];
+  const after = parseTransactions([header, withMemo, padded.slice(0, 9)]);
+  assert.equal(findTransaction(after, before[0].summary.key), after[0]);
+  assert.equal(findTransaction(after, before[1].summary.key), after[1]);
 });

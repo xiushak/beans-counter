@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { isUuid } from "../workbook/schema";
 import { isIsoDay, isMonth } from "../reports/date-filters";
-import type { TransactionEditFields, TransactionFilters, TransactionSummary } from "./types";
+import { isSheetErrorText } from "../sheets/cells";
+import { MAX_CATEGORY_LENGTH, type TransactionEditFields, type TransactionFilters, type TransactionSummary } from "./types";
 
 export const TRANSACTION_RANGE = "'Budget Data'!AH5:AW4000";
 export const MONTH_REGISTRY_RANGE = "'Category Settings'!A24:B60";
@@ -17,15 +18,16 @@ export const CANONICAL_HEADER = [
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 const SHEETS_UNIX_EPOCH = 25_569;
-const SHEET_ERRORS = new Set(["#REF!", "#N/A", "#DIV/0!", "#VALUE!", "#NAME?", "#NUM!", "#NULL!", "#ERROR!"]);
 const PAGE_SIZE = 30;
 const FILTER_KEYS = ["q", "month", "from", "to", "card", "category", "page"] as const;
+const IDENTITY_COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14] as const;
 
 type RangeRows = readonly (readonly unknown[])[];
 
 export type ParsedTransaction = {
   summary: TransactionSummary;
   cells: readonly unknown[];
+  sourceIndex: number;
   memo?: string;
   timeEt?: string;
 };
@@ -43,7 +45,7 @@ export function parseTransactionFilters(params: URLSearchParams): TransactionFil
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   const page = params.get("page") ?? "1";
-  if (q.length > 150 || card.length > 150 || category.length > 150 ||
+  if (q.length > 150 || card.length > 150 || category.length > MAX_CATEGORY_LENGTH ||
     (month && !isMonth(month)) || (from && !isIsoDay(from)) || (to && !isIsoDay(to)) ||
     (from && to && from > to) || !/^[1-9]\d{0,3}$/.test(page)) return null;
 
@@ -58,7 +60,7 @@ function assertHeader(rows: RangeRows, expected: readonly string[]) {
 
 function textCell(value: unknown): string | undefined {
   if (value == null || value === "") return undefined;
-  if (typeof value !== "string" || SHEET_ERRORS.has(value.trim())) throw new Error("Invalid transaction text");
+  if (typeof value !== "string" || isSheetErrorText(value)) throw new Error("Invalid transaction text");
   return value;
 }
 
@@ -102,19 +104,31 @@ export const editMarkerColumn = "AC";
 export const editMarkerHeader = "App edit";
 export const recordIdHeader = "Beans Record ID";
 
-export function sourceIdentity(row: readonly unknown[]): string {
-  const values = Array.from({ length: 10 }, (_, index) => row[index] ?? "");
-  return createHash("sha256").update(JSON.stringify(values)).digest("base64url");
-}
-
 function transactionKey(cells: readonly unknown[], suffix = "") {
   return createHash("sha256").update(JSON.stringify(cells)).update(suffix).digest("base64url");
 }
 
+function legacyIdentity(cells: readonly unknown[]) {
+  return [...cells.slice(0, 8), ...cells.slice(11, 15)];
+}
+
+function matchesLegacyKey(identity: readonly unknown[], key: string, sourceIndex: number): boolean {
+  return transactionKey(identity) === key || transactionKey(identity, `:${sourceIndex}`) === key;
+}
+
 export function findTransaction(transactions: readonly ParsedTransaction[], key: string) {
   return transactions.find((row) => row.summary.key === key) ??
-    transactions.find((row, index) => transactionKey(row.cells.slice(0, 16)) === key ||
-      transactionKey(row.cells.slice(0, 16), `:${index}`) === key);
+    transactions.find(({ cells, sourceIndex }) => matchesLegacyKey(legacyIdentity(cells), key, sourceIndex)) ??
+    transactions.find(({ cells, sourceIndex }) => matchesLegacyKey(cells.slice(0, 16), key, sourceIndex)) ??
+    transactions.find(({ cells, sourceIndex }) => {
+      // A memo may have filled trailing blanks that Sheets previously omitted.
+      const identity = legacyIdentity(cells);
+      while (identity.length > 8 && (identity.at(-1) ?? "") === "") {
+        identity.pop();
+        if (matchesLegacyKey(identity, key, sourceIndex)) return true;
+      }
+      return false;
+    });
 }
 
 export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
@@ -123,8 +137,9 @@ export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
 
   return rows.slice(1).flatMap((cells, index) => {
     if (cells.every((value) => value == null || value === "")) return [];
-    // Category, tags, and memo are editable, so exclude them from the detail URL.
-    const identity = [...cells.slice(0, 8), ...cells.slice(11, 15)];
+    // Fixed positions keep links stable when Sheets omits trailing blanks.
+    // Version the input so a normalized key cannot take over a legacy link for a different row.
+    const identity = ["transaction-detail-v2", ...IDENTITY_COLUMNS.map((column) => cells[column] ?? "")];
     const digest = transactionKey(identity);
     const key = keys.has(digest) ? transactionKey(identity, `:${index}`) : digest;
     keys.add(digest);
@@ -133,17 +148,18 @@ export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
       summary: {
         key,
         date: transactionDate(cells[0]),
-        card: textCell(cells[2]) || "Unknown card",
+        card: textCell(cells[2])?.trim() || "Unknown card",
         cardEnding: cardEnding(cells[3]),
         merchant: textCell(cells[4]) || "Unknown merchant",
         type: textCell(cells[5]) || "Unclassified",
         amountMinor: transactionAmount(cells[6]),
         status: textCell(cells[7]),
-        category: textCell(cells[8]),
+        category: textCell(cells[8])?.trim() || undefined,
         subcategory: textCell(cells[9]),
         tags: textCell(cells[10]),
       },
       cells,
+      sourceIndex: index,
       memo: textCell(cells[15]),
       timeEt: transactionTime(cells[1]),
     }];
@@ -224,6 +240,11 @@ export function recordIdColumn(value: string | undefined): string | undefined {
 
 const SOURCE_FIELDS = [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7],
   [10, 12], [13, 8], [14, 9], [15, 13]] as const;
+
+export function sourceIdentity(row: readonly unknown[]): string {
+  const values = SOURCE_FIELDS.map(([, canonicalIndex]) => row[canonicalIndex] ?? "");
+  return createHash("sha256").update(JSON.stringify(values)).digest("base64url");
+}
 
 export function hasAmbiguousSource(transaction: ParsedTransaction, transactions: readonly ParsedTransaction[]): boolean {
   return transactions.some((other) => other !== transaction && SOURCE_FIELDS.every(([index]) =>

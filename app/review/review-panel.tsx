@@ -3,11 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
-import type { ReviewItem, ReviewQueue } from "@/lib/review/queue";
+import { isDecision, reviewSnapshot, type DecisionKind, type ReviewItem, type ReviewQueue } from "@/lib/review/queue";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
+import type { WorkbookEdit } from "@/lib/workbook/schema";
 import { MerchantRuleEditor } from "./merchant-rule-editor";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+type ReviewEdit = Extract<WorkbookEdit, { type: "review.decide" }>;
+type ReviewDraft = { decision: DecisionKind; note: string; pending: Record<string, ReviewEdit> };
+const emptyDraft: ReviewDraft = { decision: "approve", note: "", pending: {} };
 
 export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
   const router = useRouter();
@@ -16,52 +20,94 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
   const [view, setView] = useState("pending");
   const [reason, setReason] = useState("");
   const [query, setQuery] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, ReviewDraft>>({});
+  const [submitting, setSubmitting] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const inFlight = useRef(false);
-  const lastRequest = useRef<{ fingerprint: string; id: string } | null>(null);
+
+  const refreshButton = (
+    <button type="button" className="account-action mb-3" disabled={refreshing || submitting !== null}
+      onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Refreshing…" : "Refresh queue"}</button>
+  );
+
+  if (queue.status === "unavailable") {
+    return (
+      <section className="report-panel">
+        <h2>Review queue unavailable</h2>
+        <p className="report-panel__description">The workbook queue could not be read. <Link className="underline" href="/" prefetch={false}>Check your Google Sheets connection</Link>.</p>
+        {refreshButton}
+      </section>
+    );
+  }
 
   const hasJournal = queue.decisionHistory === "available";
   const totalRecorded = queue.items.filter((item) => item.recordedDecision).length;
   const reasons = [...new Set(queue.items.map((item) => item.reason))].filter(Boolean).sort();
+  const activeReason = reasons.includes(reason) ? reason : "";
   const searchText = query.trim().toLowerCase();
-  const items = queue.items.filter((item) => (!hasJournal || view === "all" ||
-    (view === "recorded" ? Boolean(item.recordedDecision) : !item.recordedDecision)) && (!reason || item.reason === reason) &&
-    (!searchText || item.merchant.toLowerCase().includes(searchText)));
+  const keyCounts = new Map<string, number>();
+  const items = queue.items.map((item) => {
+    const itemKey = JSON.stringify([item.transactionId, reviewSnapshot(item)]);
+    const occurrence = keyCounts.get(itemKey) ?? 0;
+    keyCounts.set(itemKey, occurrence + 1);
+    const draft = drafts[itemKey] ?? emptyDraft;
+    const hasPending = Object.keys(draft.pending).length > 0;
+    return { item, itemKey, key: JSON.stringify([itemKey, occurrence]), draft, hasPending };
+  }).filter(({ item, hasPending }) => (!hasJournal || view === "all" ||
+    (view === "recorded" ? Boolean(item.recordedDecision) : !item.recordedDecision || hasPending)) &&
+    (!activeReason || item.reason === activeReason) && (!searchText || item.merchant.toLowerCase().includes(searchText)));
   const canRecord = queue.canRecord;
 
-  async function record(event: FormEvent<HTMLFormElement>, item: ReviewItem) {
+  function updateDraft(itemKey: string, update: (draft: ReviewDraft) => ReviewDraft) {
+    setDrafts((current) => ({ ...current, [itemKey]: update(current[itemKey] ?? emptyDraft) }));
+  }
+
+  async function record(event: FormEvent<HTMLFormElement>, item: ReviewItem, itemKey: string, draft: ReviewDraft) {
     event.preventDefault();
-    if (!canRecord || !item.canPropose || inFlight.current) return;
+    const { transactionId, latestDecisionOperationId } = item;
+    if (!canRecord || !item.canPropose || latestDecisionOperationId === undefined || refreshing || inFlight.current) return;
     const form = event.currentTarget;
-    const data = new FormData(form);
-    const note = String(data.get("note") ?? "").trim();
-    const decision = String(data.get("decision") ?? "");
-    if (decision !== "approve" && decision !== "edit" && decision !== "dismiss" && decision !== "defer") return;
+    const { decision } = draft;
+    const note = draft.note.trim();
     if (decision === "edit" && !note) {
       const input = form.elements.namedItem("note") as HTMLTextAreaElement;
       input.setCustomValidity("Describe the proposed edit.");
       input.reportValidity();
       return;
     }
-    const { transactionId, dateSerial, merchant, amountMinor, alertStatus, reason } = item;
-    const payload = { transactionId, expected: { dateSerial, merchant, amountMinor, alertStatus, reason }, decision, note } as const;
-    const fingerprint = JSON.stringify(payload);
-    if (lastRequest.current?.fingerprint !== fingerprint) lastRequest.current = { fingerprint, id: crypto.randomUUID() };
+    const fingerprint = JSON.stringify([decision, note]);
+    const edit: ReviewEdit = draft.pending[fingerprint] ?? {
+      requestId: crypto.randomUUID(), type: "review.decide",
+      payload: { transactionId, expected: reviewSnapshot(item), expectedLatestOperationId: latestDecisionOperationId, decision, note },
+    };
 
     inFlight.current = true;
-    setSubmitting(true);
+    setSubmitting(itemKey);
     try {
-      await saveWorkbookEdit({ requestId: lastRequest.current.id, type: "review.decide", payload });
-      lastRequest.current = null;
-      form.reset();
+      await saveWorkbookEdit(edit);
+      updateDraft(itemKey, (current) => {
+        const pending = { ...current.pending };
+        delete pending[fingerprint];
+        const remaining = Object.values(pending).at(-1)?.payload;
+        return { decision: remaining?.decision ?? "approve", note: remaining?.note ?? "", pending };
+      });
       setMessage("Review decision saved.");
       startRefresh(() => router.refresh());
     } catch (error) {
+      if (error instanceof SaveError && error.status === 409) {
+        // The server checks for an existing receipt before rejecting a stale proposal.
+        updateDraft(itemKey, (current) => {
+          const pending = { ...current.pending };
+          delete pending[fingerprint];
+          return { ...current, pending };
+        });
+      } else if (!(error instanceof SaveError) || error.status >= 500) {
+        updateDraft(itemKey, (current) => ({ ...current, pending: { ...current.pending, [fingerprint]: edit } }));
+      }
       setMessage(error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same decision.");
     } finally {
       inFlight.current = false;
-      setSubmitting(false);
+      setSubmitting(null);
     }
   }
 
@@ -78,8 +124,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
             <Link className="underline" href="/settings" prefetch={false}>Set up workbook editing</Link> to record review proposals.
           </p>
         )}
-        <button type="button" className="account-action mb-3" disabled={refreshing}
-          onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Refreshing…" : "Refresh queue"}</button>
+        {refreshButton}
         {queue.items.length > 0 && (
           <div className="flex flex-wrap gap-3 mb-4">
             {hasJournal && <label className="grid gap-1 text-sm font-semibold">Decision status
@@ -88,7 +133,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
               </select>
             </label>}
             <label className="grid gap-1 text-sm font-semibold">Reason
-              <select className="account-action" value={reason} onChange={(event) => setReason(event.target.value)}>
+              <select className="account-action" value={activeReason} onChange={(event) => setReason(event.target.value)}>
                 <option value="">All reasons</option>{reasons.map((value) => <option key={value}>{value}</option>)}
               </select>
             </label>
@@ -97,10 +142,10 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
             </label>
           </div>
         )}
-        <p role="status" className="mb-3 text-sm">{submitting ? "Submitting decision…" : message}</p>
+        <p role="status" className="mb-3 text-sm">{submitting !== null ? "Submitting decision…" : message}</p>
         {items.length ? <div className="grid gap-3">
-          {items.map((item, index) => (
-            <details key={JSON.stringify([item.transactionId, item.dateSerial, item.merchant, item.amountMinor, item.reason, index])} className="contributions">
+          {items.map(({ item, itemKey, key, draft, hasPending }) => (
+            <details key={key} className="contributions">
               <summary className="contributions__summary">
                 <span className="break-words">{item.merchant || "Unlabeled transaction"}<small className="block font-normal">{item.date} · {item.reason || "Review needed"}{item.recordedDecision && ` · ${item.recordedDecision.decision} recorded`}</small></span>
                 <span>{money.format(item.amountMinor / 100)}</span><span aria-hidden="true" className="contributions__chevron" />
@@ -124,20 +169,31 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                     document.getElementById("merchant-rules")?.scrollIntoView();
                   }}>Create rule for this merchant</button>}
                 {canRecord && (!item.canPropose ? <p className="panel-empty">This item needs a unique transaction ID before it can be reviewed here.</p> :
-                  <form className="grid gap-2 max-w-lg" onSubmit={(event) => void record(event, item)}>
+                  <form className="grid gap-2 max-w-lg" onSubmit={(event) => void record(event, item, itemKey, draft)}>
                     <p>Record a proposal for follow-up. The workbook transaction stays in the queue until its review condition clears.</p>
+                    {hasPending && <p>A save is unconfirmed. Submit the same decision and note to check it.</p>}
                     <label className="grid gap-1 font-semibold">Decision
                       <select name="decision" className="account-action" aria-label={`Decision for ${item.merchant}`}
-                        onChange={(event) => (event.currentTarget.form?.elements.namedItem("note") as HTMLTextAreaElement | null)?.setCustomValidity("")}>
+                        value={draft.decision} disabled={submitting === itemKey}
+                        onChange={(event) => {
+                          (event.currentTarget.form?.elements.namedItem("note") as HTMLTextAreaElement | null)?.setCustomValidity("");
+                          const { value } = event.currentTarget;
+                          if (isDecision(value)) updateDraft(itemKey, (current) => ({ ...current, decision: value }));
+                        }}>
                         <option value="approve">Approve</option><option value="edit">Suggest an edit</option>
                         <option value="dismiss">Dismiss</option><option value="defer">Defer</option>
                       </select>
                     </label>
                     <label className="grid gap-1 font-semibold">Note or proposed edit
                       <textarea name="note" className="rounded border p-2" maxLength={500} rows={2}
-                        onInput={(event) => event.currentTarget.setCustomValidity("")} />
+                        value={draft.note} disabled={submitting === itemKey}
+                        onChange={(event) => {
+                          event.currentTarget.setCustomValidity("");
+                          const { value } = event.currentTarget;
+                          updateDraft(itemKey, (current) => ({ ...current, note: value }));
+                        }} />
                     </label>
-                    <button type="submit" className="account-action justify-self-start" disabled={submitting || refreshing}>Submit proposal</button>
+                    <button type="submit" className="account-action justify-self-start" disabled={submitting !== null || refreshing}>Submit proposal</button>
                   </form>)}
               </div>
             </details>

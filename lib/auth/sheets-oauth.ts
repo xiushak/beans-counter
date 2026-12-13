@@ -1,20 +1,22 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { parseRefreshedGrant } from "./sheets-grant";
+import { readRefreshedGrant } from "./sheets-grant";
+
+export type GoogleAccess = { kind: "granted"; accessToken: string } | { kind: "denied" } | { kind: "unavailable" };
 
 // The app has one owner. Keep at most one short-lived token per server instance.
-let cached: (NonNullable<ReturnType<typeof parseRefreshedGrant>> & { key: string }) | undefined;
-let inFlight: { key: string; request: Promise<string | undefined> } | undefined;
+let cached: { key: string; accessToken: string; expiresAt: number } | undefined;
+let inFlight: { key: string; request: Promise<GoogleAccess> } | undefined;
 
-export async function refreshGoogleAccessToken(clientId: string, clientSecret: string, refreshToken: string) {
+export async function refreshGoogleAccessToken(clientId: string, clientSecret: string, refreshToken: string): Promise<GoogleAccess> {
   const key = createHash("sha256").update(clientId).update("\0").update(refreshToken).digest("hex");
   if (cached?.key === key && cached.expiresAt > Math.floor(Date.now() / 1000) + 30) {
-    return cached.accessToken;
+    return { kind: "granted", accessToken: cached.accessToken };
   }
   if (inFlight?.key === key) return inFlight.request;
 
-  const request = (async () => {
+  const request = (async (): Promise<GoogleAccess> => {
     try {
       const response = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
@@ -26,13 +28,12 @@ export async function refreshGoogleAccessToken(clientId: string, clientSecret: s
         redirect: "error",
         signal: AbortSignal.timeout(6_000),
       });
-      if (!response.ok) return;
-      const grant = parseRefreshedGrant(await response.json(), Math.floor(Date.now() / 1000));
-      if (!grant) return;
-      cached = { key, ...grant };
-      return grant.accessToken;
+      const result = await readRefreshedGrant(response, Math.floor(Date.now() / 1000));
+      if (result.kind !== "granted") return result;
+      cached = { key, ...result.grant };
+      return { kind: "granted", accessToken: result.grant.accessToken };
     } catch {
-      return undefined;
+      return { kind: "unavailable" };
     }
   })();
   inFlight = { key, request };

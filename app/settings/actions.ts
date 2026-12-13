@@ -5,9 +5,11 @@ import { revalidatePath } from "next/cache";
 import { signIn } from "@/lib/auth/config";
 import { getOwnerSession } from "@/lib/auth/session";
 import { WORKBOOK_FILE_SCOPE, SHEETS_READ_SCOPE, usesLiveSheets } from "@/lib/auth/sheets-grant";
-import { getWorkbookWriteAccess } from "@/lib/workbook/access";
+import { checkWorkbookWriteAccess } from "@/lib/workbook/access";
 import { WorkbookWriteError } from "@/lib/workbook/sheets";
 import { assignMissingRecordIds, prepareWorkbook } from "@/lib/workbook/write";
+
+const retryAccessMessage = "Google workbook access could not be verified. Try again shortly.";
 
 export async function connectWorkbookEditing() {
   if (!(await getOwnerSession())) redirect("/sign-in");
@@ -24,10 +26,11 @@ export async function prepareWorkbookForOwner(): Promise<{ message: string }> {
   const owner = await getOwnerSession();
   if (!owner) redirect("/sign-in");
 
-  const access = await getWorkbookWriteAccess(owner);
-  if (!access) return { message: "Connect workbook editing before preparing the workbook." };
+  const result = await checkWorkbookWriteAccess(owner);
+  if (result.kind === "unavailable") return { message: retryAccessMessage };
+  if (result.kind === "denied") return { message: "Connect workbook editing before preparing the workbook." };
   try {
-    await prepareWorkbook(access);
+    await prepareWorkbook(result.access);
   } catch (error) {
     return { message: error instanceof WorkbookWriteError ? error.message : "Workbook setup could not be confirmed. You can retry." };
   }
@@ -40,10 +43,11 @@ export async function assignRecordIdsForOwner(): Promise<{ message: string }> {
   const owner = await getOwnerSession();
   if (!owner) redirect("/sign-in");
 
-  const access = await getWorkbookWriteAccess(owner);
-  if (!access) return { message: "Connect workbook editing before assigning record IDs." };
+  const result = await checkWorkbookWriteAccess(owner);
+  if (result.kind === "unavailable") return { message: retryAccessMessage };
+  if (result.kind === "denied") return { message: "Connect workbook editing before assigning record IDs." };
   try {
-    const count = await assignMissingRecordIds(access);
+    const count = await assignMissingRecordIds(result.access);
     revalidatePath("/transactions", "layout");
     return { message: count ? `Assigned record IDs to ${count} transaction${count === 1 ? "" : "s"}.` : "All eligible transactions already have record IDs." };
   } catch (error) {

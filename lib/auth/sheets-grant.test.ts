@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  getWorkbookRefreshToken, parseRefreshedGrant, getGoogleWorkbookWriteToken, getGoogleSheetsAccessToken, getGoogleSheetsGrant,
+  getWorkbookRefreshToken, parseRefreshedGrant, readRefreshedGrant,
+  getGoogleWorkbookWriteToken, getGoogleSheetsAccessToken, getGoogleSheetsGrant,
   WORKBOOK_FILE_SCOPE, SHEETS_READ_SCOPE,
 } from "./sheets-grant";
 
@@ -66,4 +67,27 @@ test("refresh credentials are scoped to the owner and the narrow workbook grant"
   assert.deepEqual(parseRefreshedGrant({ ...refreshed, scope }, now), { accessToken: "new-token", expiresAt: now + 3600 });
   assert.equal(parseRefreshedGrant({ ...refreshed, scope: SHEETS_READ_SCOPE }, now), undefined);
   assert.equal(parseRefreshedGrant({ ...refreshed, expires_in: 0 }, now), undefined);
+});
+
+test("a failed refresh distinguishes a revoked grant from service failures", async () => {
+  const revoked = Response.json({ error: "invalid_grant" }, { status: 400 });
+  const invalidClient = Response.json({ error: "invalid_client" }, { status: 401 });
+  const throttled = Response.json({ error: "temporarily_unavailable" }, { status: 429 });
+  const upstream = Response.json({ error: "invalid_grant" }, { status: 503 });
+
+  assert.deepEqual(await readRefreshedGrant(revoked, now), { kind: "denied" });
+  for (const response of [invalidClient, throttled, upstream, new Response("bad gateway", { status: 502 })]) {
+    assert.deepEqual(await readRefreshedGrant(response, now), { kind: "unavailable" });
+  }
+});
+
+test("a successful refresh must include a valid token and retain workbook scopes", async () => {
+  const refreshed = { token_type: "Bearer", access_token: "new-token", expires_in: 3600 };
+
+  assert.deepEqual(await readRefreshedGrant(Response.json(refreshed), now), {
+    kind: "granted", grant: { accessToken: "new-token", expiresAt: now + 3600 },
+  });
+  assert.deepEqual(await readRefreshedGrant(Response.json({ ...refreshed, scope: SHEETS_READ_SCOPE }), now), { kind: "denied" });
+  assert.deepEqual(await readRefreshedGrant(Response.json({ ...refreshed, scope: null }), now), { kind: "unavailable" });
+  assert.deepEqual(await readRefreshedGrant(new Response("malformed JSON"), now), { kind: "unavailable" });
 });

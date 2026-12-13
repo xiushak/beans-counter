@@ -18,6 +18,21 @@ test("distinguishes confirmed schedule rows from recurring-charge evidence", () 
   assert.equal(result.detected[0].renewalPrice, null);
 });
 
+test("accepts boolean and blank subscription flags and rejects invalid cell values", () => {
+  const readInclude = (value: unknown) => readSubscriptions([
+    [SCHEDULE_HEADERS, ["Sample bill", "", "", "", "", "", "", value]],
+    [RECURRING_HEADERS],
+  ]).bills[0].included;
+
+  assert.equal(readInclude(true), true);
+  for (const value of [false, "", null, undefined]) {
+    assert.equal(readInclude(value), false);
+  }
+  for (const value of ["#REF!", "TRUE", 0]) {
+    assert.throws(() => readInclude(value), /Invalid subscription inclusion flag/);
+  }
+});
+
 test("preserves missing reimbursement balances, actual zeros, and negative splits", () => {
   const result = readReimbursements([
     [REIMBURSEMENT_HEADERS, ["test-a", 46370, "Sample A", 40, null, 10, null, null, 30, "Untracked"],

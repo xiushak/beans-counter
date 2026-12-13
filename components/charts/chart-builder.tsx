@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import type { ChartConfig } from "@/lib/charts/config";
-import { buildChartSeries, monthWindow, type ChartDataset } from "@/lib/charts/series";
+import { buildChartSeries, MAX_CHART_BUCKETS, monthWindow, resolveChartCard, type ChartDataset } from "@/lib/charts/series";
 import type { ChartWorkspace } from "@/lib/charts/workspace";
+import { MAX_CATEGORY_LENGTH } from "@/lib/transactions/types";
 import { parseChartConfigs, type WorkbookEdit } from "@/lib/workbook/schema";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 import { ChartPlot } from "./chart-plot";
@@ -38,7 +39,9 @@ function ChartCard({ chart, index, total, dataset, onChange, onMove, onRemove }:
 }) {
   const heading = chart.title.trim() || "Untitled chart";
   const series = dataset ? buildChartSeries(dataset, chart) : null;
-  const categories = dataset?.categories.filter((category) => category.length <= 80) ?? [];
+  // Resolve older card keys for display while keeping the saved configuration intact.
+  const selectedCard = dataset ? resolveChartCard(dataset, chart) : chart.card;
+  const categories = dataset?.categories.filter((category) => category.length <= MAX_CATEGORY_LENGTH) ?? [];
   if (chart.category && !categories.includes(chart.category)) categories.push(chart.category);
 
   return (
@@ -90,10 +93,10 @@ function ChartCard({ chart, index, total, dataset, onChange, onMove, onRemove }:
         </label>
         <label>
           <span>{chart.metric === "gross" ? "Card and ending" : "Card name"}</span>
-          <select value={chart.card ?? ""} onChange={(event) => onChange({ ...chart, card: event.target.value || undefined })}>
+          <select value={selectedCard ?? ""} onChange={(event) => onChange({ ...chart, card: event.target.value || undefined })}>
             <option value="">All cards</option>
-            {chart.card && !dataset?.cards[chart.metric].some(({ value }) => value === chart.card) &&
-              <option value={chart.card}>Previously selected card (unavailable)</option>}
+            {selectedCard && !dataset?.cards[chart.metric].some(({ value }) => value === selectedCard) &&
+              <option value={selectedCard}>Previously selected card (unavailable)</option>}
             {dataset?.cards[chart.metric].map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
@@ -109,7 +112,7 @@ function ChartCard({ chart, index, total, dataset, onChange, onMove, onRemove }:
       </fieldset>
       {dataset ? (
         series ? <ChartPlot chart={chart} values={series} /> :
-          <p className={styles.notice} role="status">Choose a valid date range with at most 366 periods.</p>
+          <p className={styles.notice} role="status">Choose a valid date range with at most {MAX_CHART_BUCKETS} periods.</p>
       ) : <p className={styles.notice}>Chart data is unavailable.</p>}
     </section>
   );

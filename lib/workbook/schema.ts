@@ -1,5 +1,9 @@
 import type { ChartConfig } from "../charts/config";
+import { chartBucketStarts } from "../charts/series";
 import { isIsoDay, isMonth } from "../reports/date-filters";
+import { isDecision, type DecisionKind, type ReviewSnapshot } from "../review/queue";
+import { isSheetErrorText } from "../sheets/cells";
+import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
 const editTypes = ["transaction.correct", "review.decide", "merchant.rule.add", "dashboard.save"] as const;
 export type WorkbookEditType = typeof editTypes[number];
@@ -12,8 +16,9 @@ type WorkbookAction =
     } }
   | { type: "review.decide"; payload: {
       transactionId: string;
-      expected: { dateSerial: number; merchant: string; amountMinor: number; alertStatus: string; reason: string };
-      decision: "approve" | "edit" | "dismiss" | "defer";
+      expected: ReviewSnapshot;
+      expectedLatestOperationId?: string;
+      decision: DecisionKind;
       note: string;
     } }
   | { type: "merchant.rule.add"; payload: { merchant: string; category: string; subcategory: string } }
@@ -51,7 +56,7 @@ export function parseChartConfigs(value: unknown): ChartConfig[] | null {
         (period !== "day" && period !== "week" && period !== "month" && period !== "year") ||
         !isIsoDay(start) || !isIsoDay(end) || start > end ||
         (kind !== undefined && kind !== "bar" && kind !== "line") ||
-        (category !== undefined && (metric !== "net" || !limitedText(category, 80))) ||
+        (category !== undefined && (metric !== "net" || !limitedText(category, MAX_CATEGORY_LENGTH))) ||
         (card !== undefined && (!limitedText(card, 300) || !card.trim()))) return null;
 
     ids.add(id);
@@ -67,6 +72,7 @@ export function parseChartConfigs(value: unknown): ChartConfig[] | null {
 }
 
 const correctionFields = ["memo", "category", "subcategory", "tags"] as const;
+const correctionFieldLengths = { memo: 1000, category: MAX_CATEGORY_LENGTH, subcategory: 250, tags: 250 };
 
 function parseCorrectionValues(value: unknown): CorrectionValues | null {
   if (!isObject(value) || !permittedKeys(value, correctionFields)) return null;
@@ -74,7 +80,7 @@ function parseCorrectionValues(value: unknown): CorrectionValues | null {
   for (const field of correctionFields) {
     if (!Object.hasOwn(value, field)) continue;
     const fieldValue = value[field];
-    if (!limitedText(fieldValue, field === "memo" ? 1000 : 250)) return null;
+    if (!limitedText(fieldValue, correctionFieldLengths[field])) return null;
     parsed[field] = fieldValue;
   }
   return Object.keys(parsed).length ? parsed : null;
@@ -91,29 +97,31 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       const changes = parseCorrectionValues(payload.changes);
       const expected = parseCorrectionValues(payload.expected);
       if (!isMonth(sheet) || !isUuid(recordId) || typeof identity !== "string" || !/^[a-zA-Z0-9_-]{43}$/.test(identity) || !changes || !expected ||
-          Object.keys(changes).join() !== Object.keys(expected).join()) return null;
+          Object.keys(changes).join() !== Object.keys(expected).join() || Object.values(changes).some(isSheetErrorText)) return null;
       return { requestId, type, payload: { sheet, recordId, identity, changes, expected } };
     }
     case "merchant.rule.add": {
       if (!permittedKeys(payload, ["merchant", "category", "subcategory"])) return null;
       const { merchant, category, subcategory } = payload;
       if (!limitedText(merchant, 300) || !merchant.trim() || /[\r\n]/.test(merchant) ||
-          !limitedText(category, 100) || !category.trim() || !limitedText(subcategory, 100)) return null;
+          !limitedText(category, MAX_CATEGORY_LENGTH) || !category.trim() || !limitedText(subcategory, 100)) return null;
       return { requestId, type, payload: { merchant: merchant.trim(), category, subcategory } };
     }
     case "dashboard.save": {
       if (!permittedKeys(payload, ["expectedRevision", "charts"])) return null;
       const { expectedRevision } = payload;
       const charts = parseChartConfigs(payload.charts);
-      if (!(expectedRevision === "" || isUuid(expectedRevision)) || !charts) return null;
+      // Apply the bucket limit at save time so older layouts can still be opened and repaired.
+      if (!(expectedRevision === "" || isUuid(expectedRevision)) || !charts || charts.some((chart) => !chartBucketStarts(chart))) return null;
       return { requestId, type, payload: { expectedRevision, charts } };
     }
     case "review.decide": {
-      if (!permittedKeys(payload, ["transactionId", "expected", "decision", "note"])) return null;
-      const { transactionId, expected, decision, note } = payload;
+      if (!permittedKeys(payload, ["transactionId", "expected", "expectedLatestOperationId", "decision", "note"])) return null;
+      const { transactionId, expected, expectedLatestOperationId, decision, note } = payload;
       if (typeof transactionId !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(transactionId) ||
+          (Object.hasOwn(payload, "expectedLatestOperationId") && typeof expectedLatestOperationId !== "string") ||
           !limitedText(note, 500) || (decision === "edit" && !note.trim()) ||
-          (decision !== "approve" && decision !== "edit" && decision !== "dismiss" && decision !== "defer") ||
+          !isDecision(decision) ||
           !isObject(expected) || !permittedKeys(expected, ["dateSerial", "merchant", "amountMinor", "alertStatus", "reason"])) return null;
       const { dateSerial, merchant, amountMinor, alertStatus, reason } = expected;
       if (typeof dateSerial !== "number" || !Number.isInteger(dateSerial) || dateSerial < 1 || dateSerial > 2958465 ||
@@ -121,7 +129,9 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
           !limitedText(merchant, 300) || !merchant.trim() ||
           !limitedText(alertStatus, 160) || !limitedText(reason, 160) || !reason.trim()) return null;
       return { requestId, type, payload: {
-        transactionId, expected: { dateSerial, merchant, amountMinor, alertStatus, reason }, decision, note,
+        transactionId, expected: { dateSerial, merchant, amountMinor, alertStatus, reason },
+        // Preserve the audit digest for legacy requests that only need their existing receipt.
+        ...(typeof expectedLatestOperationId === "string" ? { expectedLatestOperationId } : {}), decision, note,
       } };
     }
     default:

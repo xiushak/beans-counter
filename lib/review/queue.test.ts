@@ -44,7 +44,7 @@ test("only the latest owner decision on the exact current snapshot classifies th
   const current = queue([item]);
   const snapshot = { dateSerial: 45675, merchant: "Sample shop", amountMinor: 325, alertStatus: "Charge alert", reason: "Uncategorized" };
   const entry = (owner: string, amountMinor: number, day: string, decision = "defer") => [
-    "sample-operation", item[5], decision, "Sample note", `2025-01-${day}T00:00:00.000Z`, owner,
+    `sample-operation-${day}`, item[5], decision, "Sample note", `2025-01-${day}T00:00:00.000Z`, owner,
     JSON.stringify({ ...snapshot, amountMinor }),
   ];
   const owner = "sample-owner";
@@ -53,8 +53,19 @@ test("only the latest owner decision on the exact current snapshot classifies th
   assert.deepEqual(recorded.items[0].recordedDecision, {
     decision: "defer", note: "Sample note", decidedAt: "2025-01-02T00:00:00.000Z",
   });
+  assert.equal(recorded.items[0].latestDecisionOperationId, "sample-operation-02");
   assert.equal(recorded.decisionHistory, "available");
   const changed = attachReviewDecisions(current, [reviewDecisionHeader, entry(owner, 600, "04"), older], owner);
   assert.equal(changed.items[0].recordedDecision, undefined);
+  assert.equal(changed.items[0].latestDecisionOperationId, "sample-operation-04");
+  const empty = attachReviewDecisions(current, [reviewDecisionHeader, entry("other", 325, "03")], owner);
+  assert.equal(empty.items[0].latestDecisionOperationId, "");
   assert.equal(attachReviewDecisions(current, [["Wrong header"]], owner).decisionHistory, "unavailable");
+  assert.equal(current.items[0].latestDecisionOperationId, undefined);
+
+  const newer = ["sample-operation-new", ...older.slice(1)];
+  newer[3] = "";
+  const tied = attachReviewDecisions(current, [reviewDecisionHeader, older, newer], owner);
+  assert.equal(tied.items[0].latestDecisionOperationId, "sample-operation-new");
+  assert.equal(tied.items[0].recordedDecision?.note, "");
 });

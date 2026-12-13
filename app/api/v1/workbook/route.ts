@@ -1,9 +1,11 @@
 import { getOwnerAuthConfig } from "@/lib/auth/config";
 import { getOwnerSession } from "@/lib/auth/session";
-import { getWorkbookWriteAccess } from "@/lib/workbook/access";
+import { checkWorkbookWriteAccess } from "@/lib/workbook/access";
 import { parseWorkbookEdit } from "@/lib/workbook/schema";
 import { WorkbookWriteError } from "@/lib/workbook/sheets";
 import { writeWorkbookEdit } from "@/lib/workbook/write";
+
+const MAX_EDIT_BODY_BYTES = 32 * 1024;
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -20,7 +22,7 @@ async function readEditBody(request: Request) {
       const chunk = await reader.read();
       if (chunk.done) break;
       size += chunk.value.byteLength;
-      if (size > 16_384) {
+      if (size > MAX_EDIT_BODY_BYTES) {
         await reader.cancel();
         return null;
       }
@@ -47,11 +49,14 @@ export async function POST(request: Request) {
   }
   const edit = await readEditBody(request);
   if (!edit) return json({ error: "Invalid workbook edit." }, 400);
-  const access = await getWorkbookWriteAccess(owner);
-  if (!access) return json({ error: "Connect workbook editing in Settings before saving." }, 403);
+  const access = await checkWorkbookWriteAccess(owner);
+  if (access.kind === "unavailable") {
+    return json({ error: "Google workbook access could not be verified. Retry the same save." }, 503);
+  }
+  if (access.kind === "denied") return json({ error: "Connect workbook editing in Settings before saving." }, 403);
 
   try {
-    return json(await writeWorkbookEdit(access, edit));
+    return json(await writeWorkbookEdit(access.access, edit));
   } catch (error) {
     if (error instanceof WorkbookWriteError) return json({ error: error.message }, error.status);
     return json({ error: "The save could not be confirmed. Retry the same change." }, 503);

@@ -1,3 +1,5 @@
+export const MAX_CATEGORY_LENGTH = 250;
+
 export type TransactionSource = "fixture" | "sheets";
 
 export type TransactionSummary = {

@@ -5,7 +5,7 @@ import { getOwnerAuthConfig } from "@/lib/auth/config";
 import { getOwnerSession, ownerHasRenewableWorkbookGrant } from "@/lib/auth/session";
 import { usesLiveSheets } from "@/lib/auth/sheets-grant";
 import { recordIdColumn } from "@/lib/transactions/data";
-import { getWorkbookWriteAccess } from "@/lib/workbook/access";
+import { checkWorkbookWriteAccess } from "@/lib/workbook/access";
 import { connectWorkbookEditing } from "./actions";
 import { AssignRecordIdsForm, PrepareWorkbookForm } from "./prepare-workbook-form";
 import { WorkbookPicker } from "./workbook-picker";
@@ -20,7 +20,7 @@ async function OwnerSettings() {
 
   const live = usesLiveSheets();
   const [access, renewable] = live ? await Promise.all([
-    getWorkbookWriteAccess(owner), ownerHasRenewableWorkbookGrant(owner),
+    checkWorkbookWriteAccess(owner), ownerHasRenewableWorkbookGrant(owner),
   ]) : [null, false];
   const canAssignIds = recordIdColumn(process.env.BUDGET_RECORD_ID_COLUMN) === "AB";
   const clientId = getOwnerAuthConfig()?.clientId;
@@ -37,7 +37,10 @@ async function OwnerSettings() {
         <section className="report-panel grid gap-3">
           <h2>Workbook editing</h2>
           {!live && <p>Workbook editing is available with a live Sheets connection.</p>}
-          {access ? (
+          {access?.kind === "unavailable" && (
+            <p role="status">Google workbook access could not be verified. Reload Settings to try again.</p>
+          )}
+          {access?.kind === "granted" && (
             <>
               <p>{renewable ? "Editing is connected with automatic renewal during this session." : "Editing is connected. Enable automatic renewal to keep editing when the Google token expires."}</p>
               {!renewable && <form action={connectWorkbookEditing}>
@@ -49,7 +52,8 @@ async function OwnerSettings() {
                 <AssignRecordIdsForm />
               </> : <p>Transaction corrections are paused pending verification of the email importer.</p>}
             </>
-          ) : live && (
+          )}
+          {access?.kind === "denied" && (
             <>
               <p>Reconnect if you already selected the workbook. For first-time setup, select it in Google Picker and enable editing.</p>
               {picker ? <WorkbookPicker {...{ clientId, workbookId, projectNumber, apiKey }} /> : (

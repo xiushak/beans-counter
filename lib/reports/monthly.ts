@@ -1,3 +1,4 @@
+import { isSheetErrorText } from "../sheets/cells";
 import { monthlyReportFixture } from "./fixtures";
 import { isReportMonth, type CardSubtotal, type MonthlyReport } from "./types";
 
@@ -9,7 +10,6 @@ const NET_HEADER = [
 ];
 const SHEETS_UNIX_EPOCH = 25_569;
 const MILLISECONDS_PER_DAY = 86_400_000;
-const SHEET_ERRORS = new Set(["#REF!", "#N/A", "#DIV/0!", "#VALUE!", "#NAME?", "#NUM!", "#NULL!", "#ERROR!"]);
 const WORKBOOK_MONTH = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles",
   year: "numeric",
@@ -46,7 +46,7 @@ function readRows(range: SheetsRange | undefined, header: readonly string[]) {
 
 function cellText(value: unknown): string {
   if (value == null) return "";
-  if (typeof value !== "string" || SHEET_ERRORS.has(value.trim())) {
+  if (typeof value !== "string" || isSheetErrorText(value)) {
     throw new Error("Invalid workbook text");
   }
 
@@ -58,7 +58,7 @@ function cardEnding(value: unknown): string {
     return String(value).padStart(4, "0");
   }
 
-  return cellText(value).match(/\d{4}$/)?.[0] ?? "";
+  return cellText(value).trim().match(/\d{4}$/)?.[0] ?? "";
 }
 
 function amountInMinorUnits(value: unknown): number {
@@ -97,8 +97,8 @@ export function buildMonthlyReport(
 
   const subtotals = new Map<string, CardSubtotal>();
   const gross = grossRows.filter((row) => row.date.startsWith(month)).flatMap(({ cells, date, index }) => {
-    const card = cellText(cells[2]);
-    const type = cellText(cells[5]);
+    const card = cellText(cells[2]).trim();
+    const type = cellText(cells[5]).trim();
     if (type !== "Charge" || !card || card === "Venmo") return [];
 
     const amountMinor = amountInMinorUnits(cells[6]);
@@ -119,11 +119,12 @@ export function buildMonthlyReport(
     const amountMinor = amountInMinorUnits(cells[12]);
     if (amountMinor === 0) return [];
 
+    const card = cellText(cells[1]).trim();
     return [{
       key: `net-${index}`,
       date,
-      label: cellText(cells[2]) || cellText(cells[1]) || "Unlabeled transaction",
-      card: cellText(cells[1]) || undefined,
+      label: cellText(cells[2]) || card || "Unlabeled transaction",
+      card: card || undefined,
       category: cellText(cells[6]) || undefined,
       amountMinor,
     }];

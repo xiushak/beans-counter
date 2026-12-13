@@ -3,12 +3,11 @@ import "server-only";
 import { getWorkbookWriteAccess } from "@/lib/workbook/access";
 import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
-import { attachReviewDecisions, buildReviewQueue, reviewHeader, type ReviewQueue } from "./queue";
+import { attachReviewDecisions, buildReviewQueue, reviewDecisionRange, reviewHeader, type ReviewQueue } from "./queue";
 
 import { CATEGORY_RULE_OPTIONS_RANGE, categoryRuleOptions, MERCHANT_RULES_RANGE, readMerchantRules } from "./merchant-rules";
 
 const REVIEW_RANGES = ["'Transaction Review'!A6:H4500", "'Transaction Review'!AA7:AH4500"];
-const JOURNAL_RANGE = "'Review Decisions'!A1:G5002";
 
 export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
   const source = await getOwnerWorkbookSource();
@@ -24,7 +23,7 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
     try {
       const [result, journal, writeAccess, ruleData] = await Promise.all([
         readReportRanges(REVIEW_RANGES, source.accessToken),
-        readReportRanges([JOURNAL_RANGE], source.accessToken),
+        readReportRanges([reviewDecisionRange], source.accessToken),
         getWorkbookWriteAccess(source.owner),
         readReportRanges([MERCHANT_RULES_RANGE, CATEGORY_RULE_OPTIONS_RANGE, "'Change History'!A1"], source.accessToken)
           .catch(() => null),

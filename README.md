@@ -1,6 +1,6 @@
 # Beans Counter
 
-A private, read-only budgeting dashboard backed by Google Sheets. It shows gross card charges and net budget spending separately, with card subtotals and the rows that contribute to each total.
+A private budgeting dashboard backed by Google Sheets, with optional editing for the configured workbook. It shows gross card charges and net budget spending separately, with card subtotals and the rows that contribute to each total.
 
 ## Local setup
 
@@ -19,7 +19,7 @@ Both the dashboard and report API require the configured owner’s Google sessio
 3. Set `GOOGLE_SHEETS_SPREADSHEET_ID` to the workbook ID and `BUDGET_DATA_SOURCE=sheets` in the production server environment, then deploy.
 4. Sign in as the owner and approve read-only Sheets access. Use **Connect Google Sheets** when your session needs a new grant.
 
-Google’s read-only scope covers the spreadsheets the owner can access. Beans Counter requests bounded ranges from the configured workbook. The Google access token is short-lived and stays in the encrypted, HttpOnly app session cookie. The app requests online access and stores no refresh token.
+Google’s read-only scope covers the spreadsheets the owner can access. Beans Counter requests bounded ranges from the configured workbook. Live sign-in requests offline access from Google. The app encrypts the short-lived access token in the HttpOnly session cookie. It retains a refresh token in that cookie only when Google supplies one with the per-file workbook editing grant.
 
 Keep preview environments on fixtures. A preview that needs interactive sign-in needs its own auth configuration and registered callback. When Vercel supplies `VERCEL_ENV=preview`, the app blocks live reads and only requests identity from Google.
 
@@ -27,38 +27,31 @@ Sign out to clear the current browser's session. Rotate `AUTH_SECRET` in the dep
 
 ## Direct workbook edits
 
-Enable the Google Drive and Google Picker APIs in the sign-in client’s Cloud project. Add the canonical app origin as an authorized JavaScript origin on the OAuth client. Use a Picker API key restricted to the app’s origin and the Google Picker API. In the app environment, set:
+Enable the Google Drive and Google Picker APIs in the sign-in client’s Cloud project, and add `https://www.googleapis.com/auth/drive.file` under Google Auth Platform → Data Access. Add the canonical app origin as an authorized JavaScript origin on the OAuth client. Use a Picker API key restricted to the app’s origin and the Google Picker API. Set the following environment variables for the app.
 
 | Variable | Value |
 | --- | --- |
 | `GOOGLE_CLOUD_PROJECT_NUMBER` | Numeric Cloud project number of the OAuth client and Picker key |
 | `GOOGLE_PICKER_API_KEY` | Browser API key for Google Picker |
-| `BUDGET_RECORD_ID_COLUMN` | Reserved column such as `AB` for transaction correction IDs |
+| `BUDGET_RECORD_ID_COLUMN` | Set to `AB` for transaction correction IDs after the private-copy test below |
 
-Under **Settings**, select the configured workbook in Google Picker and enable editing with the same Google account. After first setup, choose **Reconnect an already selected workbook** if Google needs a new authorization. Beans Counter renews the Google access token during a signed-in session when Google supplies a refresh grant. The refresh grant is encrypted inside the app's HTTP-only session cookie.
+Under **Settings**, select the configured workbook in Google Picker and enable editing with the same Google account. After first setup, choose **Reconnect an already selected workbook** if Google needs a new authorization. Beans Counter uses a retained refresh token to renew access during a signed-in session.
 
 **Prepare edit tabs** creates the audit, review, and chart tabs. Chart layouts and review decisions save directly. In **Transaction review**, an exact merchant rule can set the category and optional subcategory for past and future matches. The workbook's existing rule table applies the rule.
 
-Keep `BUDGET_RECORD_ID_COLUMN` unset until a private-copy test confirms that the Gmail importer preserves the association between transactions and columns AB and AC during late arrivals and month rollover. When enabled, column AB holds a literal UUID and AC records `Edited` on corrections. Change History records the before and after values in the same save. Run **Assign missing transaction IDs** to backfill new monthly rows if needed. Move complete rows if manually sorting, and coordinate direct structural changes with web saves.
+Keep `BUDGET_RECORD_ID_COLUMN` unset in production until a test on a private workbook copy confirms that the Gmail importer preserves the association between transactions and columns AB and AC during late arrivals and month rollover. When transaction row editing is enabled with `BUDGET_RECORD_ID_COLUMN=AB`, column AB holds a literal UUID and AC records `Edited` on corrections. Change History records the before and after values in the same save. Run **Assign missing transaction IDs** to backfill new monthly rows if needed. Move complete rows if manually sorting, and coordinate direct structural changes with web saves.
 
 The owner-installed Gmail import and its schedule are managed in their original Apps Script project.
 
 ## Checks
 
+Run these commands after `npm ci`. The type check generates Next.js route types first, and the test suite uses synthetic data.
+
 ```sh
 npm run lint
-npx tsc --noEmit
+npm run typecheck
+npm test
 npm run build
-```
-
-Run the reporting regression tests on synthetic data in a POSIX shell:
-
-```sh
-report_test_dir=$(mktemp -d)
-./node_modules/.bin/tsc --module commonjs --moduleResolution node --target es2022 \
-  --esModuleInterop --skipLibCheck --strict --outDir "$report_test_dir" \
-  lib/*/*.test.ts
-node --test "$report_test_dir"/*/*.test.js
 ```
 
 The dashboard and `GET /api/v1/reports/monthly?month=YYYY-MM` share the same reporting service. Verify the live dashboard from a trusted browser using your owner account, a signed-out session, and a second Google account. Check that a closed month matches the workbook's two report definitions before reconciling posted activity against an independent control total. Card alert totals can include charges whose posting is unverified.

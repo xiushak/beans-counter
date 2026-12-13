@@ -3,6 +3,7 @@ export const WORKBOOK_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 type SheetsGrant = { accessToken: string; expiresAt: number; canEditWorkbook?: true; refreshToken?: string };
 type SheetsSession = { sub?: string; sheetsGrant?: unknown } | null;
+type TokenResponse = { access_token?: unknown; expires_in?: unknown; token_type?: unknown; scope?: unknown };
 
 const workbookScopes = new Set(["openid", SHEETS_READ_SCOPE, WORKBOOK_FILE_SCOPE]);
 
@@ -79,12 +80,27 @@ export function getWorkbookRefreshToken(token: SheetsSession, subject: string) {
   return typeof refreshToken === "string" && refreshToken ? refreshToken : undefined;
 }
 
-export function parseRefreshedGrant(result: {
-  access_token?: unknown; expires_in?: unknown; token_type?: unknown; scope?: unknown;
-}, now: number) {
+export function parseRefreshedGrant(result: TokenResponse, now: number) {
   if (typeof result.access_token !== "string" || !result.access_token ||
       typeof result.expires_in !== "number" || !Number.isSafeInteger(result.expires_in) || result.expires_in <= 0 ||
       typeof result.token_type !== "string" || result.token_type.toLowerCase() !== "bearer") return;
   if (result.scope !== undefined && (typeof result.scope !== "string" || !hasWorkbookScopes(parseScopes(result.scope)))) return;
   return { accessToken: result.access_token, expiresAt: now + result.expires_in };
+}
+
+export async function readRefreshedGrant(response: Response, now: number) {
+  if (!response.ok) {
+    // Google uses invalid_grant when the user's refresh token has expired or been revoked.
+    if (response.status === 400 && (await response.json().catch(() => null))?.error === "invalid_grant") {
+      return { kind: "denied" } as const;
+    }
+    return { kind: "unavailable" } as const;
+  }
+
+  const result = await response.json().catch(() => null) as TokenResponse | null;
+  if (typeof result?.scope === "string" && !hasWorkbookScopes(parseScopes(result.scope))) {
+    return { kind: "denied" } as const;
+  }
+  const grant = result && parseRefreshedGrant(result, now);
+  return grant ? { kind: "granted", grant } as const : { kind: "unavailable" } as const;
 }

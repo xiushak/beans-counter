@@ -12,10 +12,12 @@ export type ReviewSnapshot = {
   reason: string;
 };
 export const reviewDecisionHeader = ["Operation ID", "Transaction ID", "Decision", "Note", "Decided At", "Actor", "Reviewed Snapshot"];
-type DecisionKind = "approve" | "edit" | "dismiss" | "defer";
+export const reviewDecisionRange = "'Review Decisions'!A1:G5002";
+export type DecisionKind = "approve" | "edit" | "dismiss" | "defer";
 export type RecordedDecision = { decision: DecisionKind; note: string; decidedAt: string };
 export type ReviewItem = ReviewSnapshot & {
   recordedDecision?: RecordedDecision;
+  latestDecisionOperationId?: string;
   transactionId: string;
   date: string;
   canPropose: boolean;
@@ -92,32 +94,44 @@ export function buildReviewQueue(rows: Matrix, evidence: Matrix, source: QueueSo
   return { source, status: "ready", decisionHistory: "unavailable", items };
 }
 
-function isDecision(value: unknown): value is DecisionKind {
+export function isDecision(value: unknown): value is DecisionKind {
   return value === "approve" || value === "edit" || value === "dismiss" || value === "defer";
+}
+
+export function reviewSnapshot({ dateSerial, merchant, amountMinor, alertStatus, reason }: ReviewSnapshot): ReviewSnapshot {
+  return { dateSerial, merchant, amountMinor, alertStatus, reason };
+}
+
+export function matchesReviewSnapshot(value: unknown, expected: ReviewSnapshot): boolean {
+  if (!value || typeof value !== "object") return false;
+  const snapshot = value as Partial<ReviewSnapshot>;
+  return snapshot.dateSerial === expected.dateSerial && snapshot.merchant === expected.merchant &&
+    snapshot.amountMinor === expected.amountMinor && snapshot.alertStatus === expected.alertStatus && snapshot.reason === expected.reason;
 }
 
 /** Only the latest disposition for this owner and the exact visible snapshot may classify an item. */
 export function attachReviewDecisions(queue: ReviewQueue, rows: Matrix, actor: string): ReviewQueue {
   if (!reviewDecisionHeader.every((name, column) => rows[0]?.[column] === name) || rows.length > 5001) return queue;
   const byId = new Map(queue.items.filter((item) => item.canPropose).map((item) => [item.transactionId, item]));
-  const latest = new Map<string, { decidedAt: string; matched?: RecordedDecision }>();
-  for (const [operationId, id, decision, note, decidedAt, subject, rawSnapshot] of rows.slice(1)) {
+  const latest = new Map<string, { operationId: string; decidedAt: string; matched?: RecordedDecision }>();
+  for (const [operationId, id, decision, noteCell, decidedAt, subject, rawSnapshot] of rows.slice(1)) {
     const item = typeof id === "string" ? byId.get(id) : undefined;
     if (subject !== actor || !item) continue;
+    const note = noteCell ?? "";
     if (typeof operationId !== "string" || !operationId || !isDecision(decision) ||
       typeof note !== "string" || note.length > 500 || typeof decidedAt !== "string" ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(decidedAt) ||
       !Number.isFinite(Date.parse(decidedAt)) || typeof rawSnapshot !== "string" || rawSnapshot.length > 4000) return queue;
     if ((latest.get(item.transactionId)?.decidedAt ?? "") > decidedAt) continue;
-    let snapshot;
+    let snapshot: unknown;
     try { snapshot = JSON.parse(rawSnapshot); } catch { return queue; }
     if (!snapshot || typeof snapshot !== "object") return queue;
-    const matches = snapshot.dateSerial === item.dateSerial && snapshot.merchant === item.merchant &&
-      snapshot.amountMinor === item.amountMinor && snapshot.alertStatus === item.alertStatus && snapshot.reason === item.reason;
-    latest.set(item.transactionId, { decidedAt, matched: matches ? { decision, decidedAt, note } : undefined });
+    const matches = matchesReviewSnapshot(snapshot, item);
+    latest.set(item.transactionId, { operationId, decidedAt, matched: matches ? { decision, decidedAt, note } : undefined });
   }
   return { ...queue, decisionHistory: "available", items: queue.items.map((item) => {
-    const recordedDecision = latest.get(item.transactionId)?.matched;
-    return recordedDecision ? { ...item, recordedDecision } : item;
+    if (!item.canPropose) return item;
+    const decision = latest.get(item.transactionId);
+    return { ...item, latestDecisionOperationId: decision?.operationId ?? "", recordedDecision: decision?.matched };
   }) };
 }

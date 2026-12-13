@@ -63,13 +63,13 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
             <label>Card
               <select name="card" defaultValue={result.filters.card}>
                 <option value="">All cards</option>
-                {options(result.list.cards, result.filters.card).map((card) => <option key={card}>{card}</option>)}
+                {options(result.list.cards, result.filters.card).map((card) => <option key={card} value={card}>{card}</option>)}
               </select>
             </label>
             <label>Category
               <select name="category" defaultValue={result.filters.category}>
                 <option value="">All categories</option>
-                {options(result.list.categories, result.filters.category).map((category) => <option key={category}>{category}</option>)}
+                {options(result.list.categories, result.filters.category).map((category) => <option key={category} value={category}>{category}</option>)}
               </select>
             </label>
             <div className={styles.actions}>
