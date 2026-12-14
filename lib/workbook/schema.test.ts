@@ -115,3 +115,12 @@ test("merchant rules accept category names up to the shared category limit", () 
   assert.deepEqual(parseWorkbookEdit(edit), edit);
   assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, category: `${category}類` } }), null);
 });
+
+test("category additions accept names and an optional parent selection", () => {
+  const payload = { name: " Home projects ", parent: "" };
+  assert.deepEqual(parseWorkbookEdit({ requestId, type: "category.add", payload })?.payload,
+    { name: "Home projects", parent: "" });
+  assert(parseWorkbookEdit({ requestId, type: "category.add", payload: { name: "Tools", parent: "Home projects" } }));
+  assert.equal(parseWorkbookEdit({ requestId, type: "category.add", payload: { name: "#REF!", parent: "" } }), null);
+  assert.equal(parseWorkbookEdit({ requestId, type: "category.add", payload: { name: "X".repeat(101), parent: "Home" } }), null);
+});

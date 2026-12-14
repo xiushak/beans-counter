@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { monthlyReportFixture } from "./fixtures";
-import { buildMonthlyReport, loadMonthlyReport } from "./monthly";
+import { buildMonthlyReport, filterMonthlyNet, loadMonthlyReport } from "./monthly";
 
 function copyFixture(): [unknown[][], unknown[][]] {
   return [
@@ -97,4 +97,14 @@ test("the dashboard opens on the current workbook month even before any transact
   const unavailable = await loadMonthlyReport();
   assert.equal(unavailable.month, "2026-12");
   assert.equal(unavailable.status, "unavailable");
+});
+
+test("filters signed net contributions by category and combines blank and uncategorized labels", () => {
+  const groceries = { key: "1", date: "2026-12-02", label: "Market", category: "Groceries", amountMinor: 1800 };
+  const refund = { ...groceries, key: "2", category: " Groceries ", amountMinor: -300 };
+  const noCategory = { key: "3", date: "2026-12-04", label: "Shop", amountMinor: 600 };
+  const rows = [groceries, refund, noCategory, { ...noCategory, key: "4", category: "Uncategorized", amountMinor: 400 }];
+  assert.deepEqual(filterMonthlyNet(rows, "Groceries"), { rows: [groceries, refund], amountMinor: 1500 });
+  assert.equal(filterMonthlyNet(rows, "Uncategorized").amountMinor, 1000);
+  assert.deepEqual(filterMonthlyNet(rows, "Dining"), { rows: [], amountMinor: 0 });
 });

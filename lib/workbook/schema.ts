@@ -1,11 +1,12 @@
 import type { ChartConfig } from "../charts/config";
 import { chartBucketStarts } from "../charts/series";
 import { isIsoDay, isMonth } from "../reports/date-filters";
+import { MAX_RULE_SUBCATEGORY_LENGTH } from "../review/merchant-rules";
 import { isDecision, type DecisionKind, type ReviewSnapshot } from "../review/queue";
 import { isSheetErrorText } from "../sheets/cells";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
-const editTypes = ["transaction.correct", "review.decide", "merchant.rule.add", "dashboard.save"] as const;
+const editTypes = ["transaction.correct", "review.decide", "merchant.rule.add", "category.add", "dashboard.save"] as const;
 export type WorkbookEditType = typeof editTypes[number];
 
 export type CorrectionField = "memo" | "category" | "subcategory" | "tags";
@@ -21,6 +22,7 @@ type WorkbookAction =
       decision: DecisionKind;
       note: string;
     } }
+  | { type: "category.add"; payload: { name: string; parent: string } }
   | { type: "merchant.rule.add"; payload: { merchant: string; category: string; subcategory: string } }
   | { type: "dashboard.save"; payload: { expectedRevision: string; charts: ChartConfig[] } };
 
@@ -100,11 +102,18 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
           Object.keys(changes).join() !== Object.keys(expected).join() || Object.values(changes).some(isSheetErrorText)) return null;
       return { requestId, type, payload: { sheet, recordId, identity, changes, expected } };
     }
+    case "category.add": {
+      if (!permittedKeys(payload, ["name", "parent"])) return null;
+      const { name, parent } = payload;
+      if (!limitedText(parent, MAX_CATEGORY_LENGTH) || !limitedText(name, parent ? MAX_RULE_SUBCATEGORY_LENGTH : MAX_CATEGORY_LENGTH) ||
+          !name.trim() || /[\r\n]/.test(name) || isSheetErrorText(name)) return null;
+      return { requestId, type, payload: { name: name.trim(), parent } };
+    }
     case "merchant.rule.add": {
       if (!permittedKeys(payload, ["merchant", "category", "subcategory"])) return null;
       const { merchant, category, subcategory } = payload;
       if (!limitedText(merchant, 300) || !merchant.trim() || /[\r\n]/.test(merchant) ||
-          !limitedText(category, MAX_CATEGORY_LENGTH) || !category.trim() || !limitedText(subcategory, 100)) return null;
+          !limitedText(category, MAX_CATEGORY_LENGTH) || !category.trim() || !limitedText(subcategory, MAX_RULE_SUBCATEGORY_LENGTH)) return null;
       return { requestId, type, payload: { merchant: merchant.trim(), category, subcategory } };
     }
     case "dashboard.save": {

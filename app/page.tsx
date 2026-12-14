@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 
 import { Dashboard } from "@/components/dashboard/dashboard";
 import { reconnectGoogleSheets, signOutOwner } from "@/lib/auth/actions";
+import { MAX_CATEGORY_LENGTH } from "@/lib/transactions/types";
 import { getMonthlyReportForOwner } from "@/lib/reports/owner-report";
 
-type SearchParams = Promise<{ month?: string | string[] }>;
+type SearchParams = Promise<{ month?: string | string[]; category?: string | string[] }>;
 
 export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -16,7 +17,8 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
 }
 
 async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) {
-  const { month } = await searchParams;
+  const { month, category } = await searchParams;
+  const selectedCategory = typeof category === "string" && category.length <= MAX_CATEGORY_LENGTH ? category.trim() : "";
   const result = await getMonthlyReportForOwner(month);
 
   if (result.kind === "signed-out") redirect("/sign-in");
@@ -45,6 +47,7 @@ async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) 
   return (
     <Dashboard
       report={result.report}
+      category={selectedCategory}
       sessionControl={
         <div className="flex flex-wrap gap-2">
           {result.canReconnectSheets && result.report.status === "unavailable" ? (

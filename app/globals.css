@@ -148,7 +148,11 @@ body {
 }
 
 .month-form {
-  flex-shrink: 0;
+  min-width: 0;
+}
+
+.category-breakdown {
+  margin-block-start: 1.1rem;
 }
 
 .month-form label {
@@ -161,7 +165,14 @@ body {
 
 .month-form__controls {
   display: flex;
+  flex-wrap: wrap;
+  align-items: end;
   gap: 0.5rem;
+}
+
+.month-form__controls > div {
+  flex: 1 1 9rem;
+  min-width: 0;
 }
 
 .month-form select,
@@ -175,7 +186,7 @@ body {
 }
 
 .month-form select {
-  min-width: 10rem;
+  width: 100%;
   background: var(--surface);
   color: var(--foreground);
   cursor: pointer;
@@ -228,6 +239,7 @@ body {
 }
 
 .metric-card h2 {
+  overflow-wrap: anywhere;
   font-size: 0.94rem;
   font-weight: 690;
 }
@@ -355,6 +367,10 @@ body {
   list-style: none;
 }
 
+.contributions__name {
+  overflow-wrap: anywhere;
+}
+
 .contributions__summary::-webkit-details-marker {
   display: none;
 }
@@ -446,11 +462,6 @@ body {
   .dashboard__intro {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .month-form select {
-    flex: 1;
-    min-width: 0;
   }
 
   .dashboard__details {

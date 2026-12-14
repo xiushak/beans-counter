@@ -14,3 +14,20 @@ test("reads subcategories that extend beyond the main category table", () => {
   ]);
   assert.equal(merchantRuleKey("  Example  Shop "), merchantRuleKey("example shop"));
 });
+
+test("combines additional categories and subcategories with the existing workbook choices", () => {
+  const base = [
+    ["Spending Category", "", "", "", "Shopping subcategory", "", "", "Spending Category", "Subcategory"],
+    ["Shopping", "", "", "", "Clothing"],
+  ];
+  const additions = [
+    ["Additional category", "Subcategory parent", "Additional subcategory"],
+    ["Pets", "Shopping", "Books"],
+    ["", "Pets", "Vet"],
+    ["", "Unknown parent", "Ignored"],
+  ];
+  assert.deepEqual(categoryRuleOptions(base, additions), [
+    { category: "Shopping", subcategories: ["Clothing", "Books"] },
+    { category: "Pets", subcategories: ["Vet"] },
+  ]);
+});

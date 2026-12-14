@@ -4,9 +4,11 @@ import { WorkspaceNav } from "@/components/workspace-nav";
 import { getOwnerAuthConfig } from "@/lib/auth/config";
 import { getOwnerSession, ownerHasRenewableWorkbookGrant } from "@/lib/auth/session";
 import { usesLiveSheets } from "@/lib/auth/sheets-grant";
+import { readCategoryOptions } from "@/lib/review/owner-categories";
 import { recordIdColumn } from "@/lib/transactions/data";
 import { checkWorkbookWriteAccess } from "@/lib/workbook/access";
 import { connectWorkbookEditing } from "./actions";
+import { CategoryForm } from "./category-form";
 import { AssignRecordIdsForm, PrepareWorkbookForm } from "./prepare-workbook-form";
 import { WorkbookPicker } from "./workbook-picker";
 
@@ -22,6 +24,7 @@ async function OwnerSettings() {
   const [access, renewable] = live ? await Promise.all([
     checkWorkbookWriteAccess(owner), ownerHasRenewableWorkbookGrant(owner),
   ]) : [null, false];
+  const categories = access?.kind === "granted" ? await readCategoryOptions(access.access.token) : [];
   const canAssignIds = recordIdColumn(process.env.BUDGET_RECORD_ID_COLUMN) === "AB";
   const clientId = getOwnerAuthConfig()?.clientId;
   const workbookId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
@@ -63,6 +66,14 @@ async function OwnerSettings() {
                 <button className="account-action" type="submit">Reconnect an already selected workbook</button>
               </form>
             </>
+          )}
+        </section>
+        <section id="categories" className="report-panel grid gap-3 mt-4" aria-labelledby="categories-heading">
+          <h2 id="categories-heading">Categories</h2>
+          {categories.length > 0 ? <CategoryForm categories={categories} /> : (
+            <p>{access?.kind === "granted"
+              ? "Categories could not be read. Reload Settings to try again."
+              : "Connect workbook editing to add categories and subcategories."}</p>
           )}
         </section>
       </main>

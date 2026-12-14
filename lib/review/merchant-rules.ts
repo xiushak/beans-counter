@@ -1,5 +1,11 @@
 export const MERCHANT_RULES_RANGE = "'Transaction Review'!K6:N206";
 export const CATEGORY_RULE_OPTIONS_RANGE = "'Category Settings'!A5:I60";
+export const CATEGORY_ADDITIONS_START = 6;
+export const CATEGORY_ADDITIONS_END = 205;
+export const CATEGORY_ADDITIONS_RANGE = `'Category Settings'!K5:M${CATEGORY_ADDITIONS_END}`;
+export const MAX_RULE_SUBCATEGORY_LENGTH = 100;
+
+export const categoryAdditionHeaders = ["Additional category", "Subcategory parent", "Additional subcategory"] as const;
 
 export const merchantRuleHeaders = ["Merchant exactly as shown", "Category", "Subcategory", "Apply rule"] as const;
 
@@ -11,7 +17,10 @@ export function merchantRuleKey(merchant: string) {
   return merchant.replace(/^ +| +$/g, "").replace(/ +/g, " ").toLowerCase();
 }
 
-export function categoryRuleOptions(rows: readonly (readonly unknown[])[]): RuleCategory[] {
+export function categoryRuleOptions(
+  rows: readonly (readonly unknown[])[],
+  additions: readonly (readonly unknown[])[] = [],
+): RuleCategory[] {
   const header = rows[0];
   if (header?.[0] !== "Spending Category" || header[4] !== "Shopping subcategory" ||
       header[7] !== "Spending Category" || header[8] !== "Subcategory") return [];
@@ -20,11 +29,18 @@ export function categoryRuleOptions(rows: readonly (readonly unknown[])[]): Rule
   for (const [category] of rows.slice(1, 17)) {
     if (typeof category === "string" && category.trim()) categories.set(category, new Set());
   }
+  const extraRows = categoryAdditionHeaders.every((header, index) => additions[0]?.[index] === header) ? additions.slice(1) : [];
+  for (const [category] of extraRows) {
+    if (typeof category === "string" && category.trim() && !categories.has(category)) categories.set(category, new Set());
+  }
   for (const [, , , , shopping, , , category, subcategory] of rows.slice(1)) {
     if (typeof shopping === "string" && shopping.trim()) categories.get("Shopping")?.add(shopping);
     if (typeof category === "string" && typeof subcategory === "string" && subcategory.trim()) {
       categories.get(category)?.add(subcategory);
     }
+  }
+  for (const [, parent, subcategory] of extraRows) {
+    if (typeof parent === "string" && typeof subcategory === "string" && subcategory.trim()) categories.get(parent)?.add(subcategory);
   }
   return Array.from(categories, ([category, subcategories]) => ({ category, subcategories: [...subcategories] }));
 }

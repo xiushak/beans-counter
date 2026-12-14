@@ -1,6 +1,6 @@
 import { isSheetErrorText } from "../sheets/cells";
 import { monthlyReportFixture } from "./fixtures";
-import { isReportMonth, type CardSubtotal, type MonthlyReport } from "./types";
+import { isReportMonth, type CardSubtotal, type MonthlyReport, type ReportContribution } from "./types";
 
 export const REPORT_RANGES = ["'Budget Data'!A5:G4000", "'Budget Data'!S5:AE4000"];
 const GROSS_HEADER = ["Date", "Time", "Card", "Ending", "Merchant", "Type", "Amount"];
@@ -78,6 +78,15 @@ function sumMinor(total: number, amount: number): number {
   const sum = total + amount;
   if (!Number.isSafeInteger(sum)) throw new Error("Workbook total exceeds safe precision");
   return sum;
+}
+
+export function netCategory(row: ReportContribution): string {
+  return row.category?.trim() || "Uncategorized";
+}
+
+export function filterMonthlyNet(rows: ReportContribution[], category: string) {
+  const matches = rows.filter((row) => netCategory(row) === category);
+  return { rows: matches, amountMinor: matches.reduce((total, row) => sumMinor(total, row.amountMinor), 0) };
 }
 
 export function buildMonthlyReport(

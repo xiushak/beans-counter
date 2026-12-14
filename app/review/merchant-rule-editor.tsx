@@ -55,7 +55,10 @@ export function MerchantRuleEditor({ editor, merchantDraft }: {
 
   return (
     <section id="merchant-rules" className="report-panel grid gap-3">
-      <h2>Merchant categorization rules</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2>Merchant categorization rules</h2>
+        <Link className="underline text-sm" href="/settings#categories" prefetch={false}>Manage categories</Link>
+      </div>
       <p className="report-panel__description">Rules match the full merchant name, ignoring letter case and extra spaces. An enabled rule applies to past and future matches in reports.</p>
       {editor.canAdd ? (
         <form onSubmit={save}>

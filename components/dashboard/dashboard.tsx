@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { filterMonthlyNet, netCategory } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import type {
   CardSubtotal,
@@ -13,7 +14,7 @@ const unavailableMessage: Record<ReportUnavailableReason, string> = {
   "sheets-reconnect": "Choose Reconnect Google Sheets and allow read-only access with your owner account.",
   "workbook-access": "Check that the Google account you used to sign in can open the budgeting workbook.",
   "workbook-data": "The workbook’s report data could not be read. Check the Budget Data tab for formula errors or changed columns.",
-  upstream: "Google Sheets didn’t return the report. Choose View month to try again.",
+  upstream: "Google Sheets didn’t return the report. Submit the month filter to try again.",
 };
 
 const monthFormatter = new Intl.DateTimeFormat("en-US", {
@@ -45,19 +46,33 @@ function formatAmount(amountMinor: number) {
   return amountFormatter.format(amountMinor / 100);
 }
 
-function MonthSelector({ month, availableMonths }: Pick<MonthlyReport, "month" | "availableMonths">) {
-  const options = [...new Set([month, ...availableMonths])].sort().reverse();
+function ReportFilters({ month, availableMonths, category, categories }: Pick<MonthlyReport, "month" | "availableMonths"> & {
+  category: string;
+  categories: string[];
+}) {
+  const months = [...new Set([month, ...availableMonths])].sort().reverse();
 
   return (
     <form className="month-form" method="get" action="/">
-      <label htmlFor="report-month">Report month</label>
       <div className="month-form__controls">
-        <select id="report-month" name="month" defaultValue={month}>
-          {options.map((option) => (
-            <option key={option} value={option}>{formatMonth(option)}</option>
-          ))}
-        </select>
-        <button type="submit">View month</button>
+        <div>
+          <label htmlFor="report-month">Report month</label>
+          <select id="report-month" name="month" defaultValue={month}>
+            {months.map((option) => (
+              <option key={option} value={option}>{formatMonth(option)}</option>
+            ))}
+          </select>
+        </div>
+        {(categories.length > 0 || category) && (
+          <div>
+            <label htmlFor="report-category">Category</label>
+            <select id="report-category" name="category" defaultValue={category}>
+              <option value="">All categories</option>
+              {categories.map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+          </div>
+        )}
+        <button type="submit">{categories.length > 0 || category ? "Apply filters" : "View month"}</button>
       </div>
     </form>
   );
@@ -123,7 +138,7 @@ function ContributionList({ title, rows, amountMinor, initialOpen = false }: {
         <span className="contributions__chevron" aria-hidden="true" />
       </summary>
       {rows.length === 0 ? (
-        <p className="panel-empty">No contributing transactions for this month.</p>
+        <p className="panel-empty">No contributing transactions.</p>
       ) : (
         <table className="contributions__table">
           <caption className="sr-only">Transactions contributing to {title.toLowerCase()}</caption>
@@ -152,7 +167,12 @@ function ContributionList({ title, rows, amountMinor, initialOpen = false }: {
   );
 }
 
-export function Dashboard({ report, sessionControl }: { report: MonthlyReport; sessionControl?: ReactNode }) {
+export function Dashboard({ report, category = "", sessionControl }: {
+  report: MonthlyReport; category?: string; sessionControl?: ReactNode;
+}) {
+  const netRows = report.status === "unavailable" ? [] : report.contributions.net;
+  const categories = [...new Set([...netRows.map(netCategory), category].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const filtered = category ? filterMonthlyNet(netRows, category) : null;
   return (
     <>
       <a href="#spending-report" className="dashboard-skip">Skip to spending report</a>
@@ -178,7 +198,7 @@ export function Dashboard({ report, sessionControl }: { report: MonthlyReport; s
               {report.source === "fixture" && <span>Sample data</span>}
             </p>
           </div>
-          <MonthSelector month={report.month} availableMonths={report.availableMonths} />
+          <ReportFilters month={report.month} availableMonths={report.availableMonths} category={category} categories={categories} />
         </div>
         {report.status === "unavailable" ? (
           <section className="report-panel report-notice" aria-labelledby="unavailable-heading">
@@ -190,6 +210,21 @@ export function Dashboard({ report, sessionControl }: { report: MonthlyReport; s
             <h2 id="empty-heading">No records for this month</h2>
             <p>Select another month to see your spending.</p>
           </section>
+        ) : filtered ? (
+          <>
+            <MetricCard
+              emphasis
+              title={`Net budget spending · ${category}`}
+              amountMinor={filtered.amountMinor}
+              explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
+            />
+            <section className="report-panel category-breakdown" aria-labelledby="category-breakdown-heading">
+              <h2 id="category-breakdown-heading">Transaction breakdown</h2>
+              {filtered.rows.length ? (
+                <ContributionList title={category} rows={filtered.rows} amountMinor={filtered.amountMinor} initialOpen />
+              ) : <p className="panel-empty">No net spending in this category for this month.</p>}
+            </section>
+          </>
         ) : (
           <>
             <div className="dashboard__metrics">

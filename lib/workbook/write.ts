@@ -6,11 +6,15 @@ import {
   CANONICAL_HEADER, editMarkerColumn, editMarkerHeader, MONTH_REGISTRY_RANGE,
   recordIdColumn, recordIdHeader, resolveRegisteredMonth, sourceIdentity,
 } from "@/lib/transactions/data";
-import { CATEGORY_RULE_OPTIONS_RANGE, categoryRuleOptions, merchantRuleKey, MERCHANT_RULES_RANGE, merchantRuleHeaders } from "@/lib/review/merchant-rules";
+import { isMonth } from "@/lib/reports/date-filters";
+import {
+  CATEGORY_ADDITIONS_END, CATEGORY_ADDITIONS_RANGE, CATEGORY_ADDITIONS_START, CATEGORY_RULE_OPTIONS_RANGE,
+  categoryAdditionHeaders, categoryRuleOptions, merchantRuleKey, MERCHANT_RULES_RANGE, merchantRuleHeaders,
+} from "@/lib/review/merchant-rules";
 import { isUuid, type EditReceipt, type WorkbookEdit } from "./schema";
 import type { WorkbookWriteAccess } from "./access";
 import {
-  appendRow, effectiveValue, literalText, readGridRow, readSheetValues, updateRow, withWorkbookWrite, workbookTabs,
+  appendRow, effectiveValue, literalText, readColumnSamples, readGridRow, readGridRows, readSheetValues, updateRow, withWorkbookWrite, workbookTabs,
   WorkbookWriteError, type SheetRequest, type WorkbookTab,
 } from "./sheets";
 
@@ -24,6 +28,10 @@ const tabDefinitions = [
   { title: "Review Decisions", headers: reviewDecisionHeader, rowCount: 5002 },
 ];
 const editMarkerColumnNumber = 29;
+const categoryChoicesColumn = 14;
+const categoryChoicesEnd = CATEGORY_ADDITIONS_END + 16;
+const categorySettingsHeaders = [...categoryAdditionHeaders, "Category choices"];
+const combinedCategoryFormula = `=LET(names,{A6:A21;K${CATEGORY_ADDITIONS_START}:K${CATEGORY_ADDITIONS_END}},SORT(UNIQUE(FILTER(names,names<>""))))`;
 const correctionFields = ["category", "subcategory", "tags", "memo"] as const;
 
 type Mutation = { requests: SheetRequest[]; audit: [target: string, before: string, after: string] };
@@ -173,14 +181,125 @@ async function correctTransaction(access: WorkbookWriteAccess, tabs: WorkbookTab
   return { requests, audit: [month.title + "/" + payload.recordId, JSON.stringify(payload.expected), JSON.stringify(payload.changes)] };
 }
 
+function categoryDropdown(sheetId: number, startRowIndex: number, endRowIndex: number): SheetRequest {
+  return { setDataValidation: {
+    range: { sheetId, startRowIndex, endRowIndex, startColumnIndex: 11, endColumnIndex: 12 },
+    rule: {
+      condition: { type: "ONE_OF_RANGE", values: [{ userEnteredValue: `='Category Settings'!$N$6:$N$${categoryChoicesEnd}` }] },
+      strict: true, showCustomUi: true,
+    },
+  } };
+}
+
+async function monthlyCategoryDropdowns(access: WorkbookWriteAccess, tabs: WorkbookTab[], categoryNames: string[]) {
+  const [registry] = await readSheetValues(access, [MONTH_REGISTRY_RANGE]);
+  const months = tabs.filter((month) => isMonth(month.title) && resolveRegisteredMonth(registry, month.sheetId) === month.title);
+  if (!months.length) return [];
+  const samples = await readColumnSamples(access, months.flatMap(({ title, gridProperties }) => [
+    `'${title}'!L5:L6`, `'${title}'!L${gridProperties.rowCount}`,
+  ]));
+  return months.map(({ sheetId, gridProperties: { rowCount } }) => {
+    const cells = samples.get(sheetId);
+    if (literalText(cells?.get(5)) !== "Spending Category" || ![6, rowCount].every((row) => {
+      const rule = cells?.get(row)?.dataValidation;
+      const options = rule?.condition?.values;
+      return rule?.strict === true && rule.showCustomUi === true && rule.condition?.type === "ONE_OF_LIST" &&
+        options?.length === categoryNames.length && categoryNames.every((name) => options.some((option) => option.userEnteredValue === name));
+    })) {
+      throw new WorkbookWriteError("A monthly tab’s category dropdowns changed. Check them in Sheets before adding categories.", 422);
+    }
+    return categoryDropdown(sheetId, 5, rowCount);
+  });
+}
+
+async function addCategory(access: WorkbookWriteAccess, tabs: WorkbookTab[],
+  { name, parent }: Extract<WorkbookEdit, { type: "category.add" }>["payload"]): Promise<Mutation> {
+  const settings = tab(tabs, "Category Settings");
+  const { sheetId, gridProperties: { columnCount, rowCount } } = settings;
+  const initializing = columnCount === 10;
+  if (!initializing && (columnCount < categoryChoicesColumn || rowCount < categoryChoicesEnd)) {
+    throw new WorkbookWriteError("The additional category columns could not be verified.", 422);
+  }
+
+  const [base, additions = []] = await readSheetValues(access, [
+    CATEGORY_RULE_OPTIONS_RANGE, ...(initializing ? [] : [CATEGORY_ADDITIONS_RANGE]),
+  ]);
+  if (!initializing) {
+    await verifyHeaders(access, "'Category Settings'!K5:N5", categorySettingsHeaders);
+    const [choices] = await readGridRow(access, "'Category Settings'!N6");
+    if (choices?.userEnteredValue?.formulaValue !== combinedCategoryFormula) {
+      throw new WorkbookWriteError("The workbook’s category dropdown formula changed.", 422);
+    }
+  }
+
+  const categories = categoryRuleOptions(base, additions);
+  if (!categories.length) throw new WorkbookWriteError("The workbook’s category settings could not be read.", 422);
+  const parentCategory = categories.find(({ category }) => category === parent);
+  if (parent && !parentCategory) throw new WorkbookWriteError("Choose an existing parent category.", 422);
+  const names = parentCategory ? parentCategory.subcategories : categories.map(({ category }) => category);
+  if (names.some((existing) => merchantRuleKey(existing) === merchantRuleKey(name))) {
+    throw new WorkbookWriteError("That name is already in use here.", 409);
+  }
+
+  const rows = additions.slice(1);
+  const offset = Array.from({ length: CATEGORY_ADDITIONS_END - CATEGORY_ADDITIONS_START + 1 }, (_, index) => index)
+    .find((index) => {
+      const [category, subcategoryParent, subcategory] = rows[index] ?? [];
+      const cells = parent ? [subcategoryParent, subcategory] : [category];
+      return cells.every((cell) => cell == null || cell === "");
+    });
+  if (offset === undefined) throw new WorkbookWriteError("The workbook’s additional category list is full.", 422);
+  const row = CATEGORY_ADDITIONS_START + offset;
+
+  const requests: SheetRequest[] = [];
+  if (initializing) {
+    const review = tab(tabs, "Transaction Review");
+    await verifyHeaders(access, "'Transaction Review'!K6:N6", merchantRuleHeaders);
+    const validation = await readGridRows(access, "'Transaction Review'!L7:L206", "dataValidation");
+    if (validation.length !== 200 || !validation.every(([cell]) => {
+      const rule = cell?.dataValidation;
+      return rule?.strict === true && rule.showCustomUi === true && rule.condition?.type === "ONE_OF_RANGE" &&
+        rule.condition.values?.length === 1 && rule.condition.values[0].userEnteredValue === "='Category Settings'!$A$6:$A$21";
+    })) {
+      throw new WorkbookWriteError("The merchant-rule category dropdowns changed. Check Transaction Review in Sheets.", 422);
+    }
+    requests.push({ appendDimension: { sheetId, dimension: "COLUMNS", length: categoryChoicesColumn - columnCount } });
+    if (rowCount < categoryChoicesEnd) {
+      requests.push({ appendDimension: { sheetId, dimension: "ROWS", length: categoryChoicesEnd - rowCount } });
+    }
+    requests.push(
+      updateRow(sheetId, 5, 11, categorySettingsHeaders),
+      { updateCells: {
+        start: { sheetId, rowIndex: CATEGORY_ADDITIONS_START - 1, columnIndex: categoryChoicesColumn - 1 },
+        rows: [{ values: [{ userEnteredValue: { formulaValue: combinedCategoryFormula } }] }],
+        fields: "userEnteredValue",
+      } },
+      categoryDropdown(review.sheetId, 6, 206),
+      ...await monthlyCategoryDropdowns(access, tabs, categories.map(({ category }) => category)),
+    );
+  } else {
+    const range = parent ? `L${row}:M${row}` : `K${row}`;
+    const [first, second] = await readGridRow(access, "'Category Settings'!" + range);
+    if (literalText(first) !== "" || (parent && literalText(second) !== "")) {
+      throw new WorkbookWriteError("The category list changed. Refresh and try again.", 409);
+    }
+  }
+  requests.push(updateRow(sheetId, row, parent ? 12 : 11, parent ? [parent, name] : [name]));
+  return { requests, audit: [parent ? `${parent} / ${name}` : name, "", JSON.stringify({ name, parent })] };
+}
+
 async function addMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab[],
   payload: Extract<WorkbookEdit, { type: "merchant.rule.add" }>["payload"]): Promise<Mutation> {
   const review = tab(tabs, "Transaction Review");
-  const [[header, ...rules], settings] = await readSheetValues(access, [MERCHANT_RULES_RANGE, CATEGORY_RULE_OPTIONS_RANGE]);
+  const { columnCount, rowCount } = tab(tabs, "Category Settings").gridProperties;
+  const hasAdditions = columnCount >= categoryChoicesColumn && rowCount >= categoryChoicesEnd;
+  const [[header, ...rules], settings, additions] = await readSheetValues(access, [
+    MERCHANT_RULES_RANGE, CATEGORY_RULE_OPTIONS_RANGE, ...(hasAdditions ? [CATEGORY_ADDITIONS_RANGE] : []),
+  ]);
   if (!merchantRuleHeaders.every((name, index) => header?.[index] === name)) {
     throw new WorkbookWriteError("The workbook merchant rule headers changed.", 422);
   }
-  const option = categoryRuleOptions(settings).find(({ category }) => category === payload.category);
+  const option = categoryRuleOptions(settings, additions).find(({ category }) => category === payload.category);
   if (!option || (payload.subcategory && !option.subcategories.includes(payload.subcategory))) {
     throw new WorkbookWriteError("Choose a category and subcategory from Category Settings.", 422);
   }
@@ -209,6 +328,7 @@ async function addMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab[],
 async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: WorkbookEdit, now: string): Promise<Mutation> {
   const { requestId } = edit;
   if (edit.type === "transaction.correct") return correctTransaction(access, tabs, edit.payload);
+  if (edit.type === "category.add") return addCategory(access, tabs, edit.payload);
   if (edit.type === "merchant.rule.add") return addMerchantRule(access, tabs, edit.payload);
   if (edit.type === "dashboard.save") {
     const layout = tab(tabs, "Dashboard Config");

@@ -4,8 +4,13 @@ import { randomUUID } from "node:crypto";
 import type { WorkbookWriteAccess } from "./access";
 
 type GridCell = {
-  userEnteredValue?: { stringValue?: string; numberValue?: number; boolValue?: boolean };
+  userEnteredValue?: { stringValue?: string; numberValue?: number; boolValue?: boolean; formulaValue?: string };
   effectiveValue?: { stringValue?: string; numberValue?: number; boolValue?: boolean };
+  dataValidation?: {
+    condition?: { type?: string; values?: { userEnteredValue?: string }[] };
+    strict?: boolean;
+    showCustomUi?: boolean;
+  };
 };
 
 export type WorkbookTab = {
@@ -61,12 +66,34 @@ export async function readSheetValues(access: WorkbookWriteAccess, ranges: strin
   return result.valueRanges.map(({ values }: { values?: unknown[][] }) => values ?? []);
 }
 
-export async function readGridRow(access: WorkbookWriteAccess, range: string): Promise<GridCell[]> {
+export async function readGridRows(access: WorkbookWriteAccess, range: string, fields = "userEnteredValue,effectiveValue"): Promise<GridCell[][]> {
   const result = await read(access, "", new URLSearchParams({
     ranges: range,
-    fields: "sheets(data(rowData(values(userEnteredValue,effectiveValue))))",
+    fields: `sheets(data(rowData(values(${fields}))))`,
   }));
-  return result.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values ?? [];
+  return result.sheets?.[0]?.data?.[0]?.rowData?.map(({ values }: { values?: GridCell[] }) => values ?? []) ?? [];
+}
+
+export async function readGridRow(access: WorkbookWriteAccess, range: string): Promise<GridCell[]> {
+  return (await readGridRows(access, range))[0] ?? [];
+}
+
+export async function readColumnSamples(access: WorkbookWriteAccess, ranges: string[]) {
+  const params = new URLSearchParams({
+    fields: "sheets(properties(sheetId),data(startRow,rowData(values(userEnteredValue,dataValidation))))",
+  });
+  for (const range of ranges) params.append("ranges", range);
+  const result = await read(access, "", params);
+  type SheetData = {
+    properties: { sheetId: number };
+    data?: { startRow?: number; rowData?: { values?: GridCell[] }[] }[];
+  };
+  const sheets: SheetData[] = result.sheets ?? [];
+  return new Map(sheets.map(({ properties, data }) => [
+    properties.sheetId,
+    new Map(data?.flatMap(({ startRow = 0, rowData }) =>
+      rowData?.map(({ values }, index) => [startRow + index + 1, values?.[0]] as const) ?? [])),
+  ]));
 }
 
 export function literalText(cell: GridCell | undefined) {

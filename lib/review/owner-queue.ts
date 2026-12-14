@@ -5,7 +5,9 @@ import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
 import { attachReviewDecisions, buildReviewQueue, reviewDecisionRange, reviewHeader, type ReviewQueue } from "./queue";
 
-import { CATEGORY_RULE_OPTIONS_RANGE, categoryRuleOptions, MERCHANT_RULES_RANGE, readMerchantRules } from "./merchant-rules";
+import { MERCHANT_RULES_RANGE, readMerchantRules } from "./merchant-rules";
+
+import { readCategoryOptions } from "./owner-categories";
 
 const REVIEW_RANGES = ["'Transaction Review'!A6:H4500", "'Transaction Review'!AA7:AH4500"];
 
@@ -21,12 +23,12 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
   }
   if (source.kind === "sheets") {
     try {
-      const [result, journal, writeAccess, ruleData] = await Promise.all([
+      const [result, journal, writeAccess, ruleData, categories] = await Promise.all([
         readReportRanges(REVIEW_RANGES, source.accessToken),
         readReportRanges([reviewDecisionRange], source.accessToken),
         getWorkbookWriteAccess(source.owner),
-        readReportRanges([MERCHANT_RULES_RANGE, CATEGORY_RULE_OPTIONS_RANGE, "'Change History'!A1"], source.accessToken)
-          .catch(() => null),
+        readReportRanges([MERCHANT_RULES_RANGE, "'Change History'!A1"], source.accessToken).catch(() => null),
+        readCategoryOptions(source.accessToken),
       ]);
       if (result.ok) {
         const [rows, evidence] = result.ranges;
@@ -34,10 +36,9 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
         const current = journal.ok
           ? attachReviewDecisions(queue, journal.ranges[0], source.owner.subject) : queue;
         const rules = ruleData?.ok ? readMerchantRules(ruleData.ranges[0]) : null;
-        const categories = ruleData?.ok ? categoryRuleOptions(ruleData.ranges[1]) : [];
         const ruleEditor = rules && categories.length ? {
           rules, categories, canAdd: Boolean(writeAccess) && ruleData?.ok === true &&
-            ruleData.ranges[2][0]?.[0] === "Operation ID",
+            ruleData.ranges[1][0]?.[0] === "Operation ID",
         } : undefined;
         return { ...current, ruleEditor, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
       }
