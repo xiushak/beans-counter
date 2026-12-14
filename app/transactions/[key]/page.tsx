@@ -5,6 +5,7 @@ import { WorkspaceNav } from "@/components/workspace-nav";
 import { getTransactionForOwner } from "@/lib/transactions/service";
 import { displayAmount, displayDay } from "@/lib/format";
 import styles from "../transactions.module.css";
+import { TransactionCategoryForm } from "./category-form";
 import { TransactionEditor } from "./transaction-editor";
 
 export default function TransactionPage({ params }: { params: Promise<{ key: string }> }) {
@@ -52,6 +53,16 @@ async function OwnerTransaction({ params }: { params: Promise<{ key: string }> }
               </li>)}
             </ul>}
           </section>
+          {result.transaction.categoryEditor && <section id="one-off-category" className={styles.panel} aria-labelledby="one-off-category-heading">
+            <h2 id="one-off-category-heading">Categorize this transaction</h2>
+            {result.transaction.categoryEditor.kind === "ready" ? <TransactionCategoryForm
+              key={result.transaction.categoryEditor.transactionId} editor={result.transaction.categoryEditor}
+            /> : result.transaction.categoryEditor.kind === "connect" ? (
+              <p><Link className={styles.textLink} href="/settings" prefetch={false}>Connect workbook editing</Link> to categorize this transaction.</p>
+            ) : <p className={styles.muted}>{result.transaction.categoryEditor.kind === "unidentified"
+              ? "This transaction needs a unique source email to save a one-off category."
+              : "The transaction’s category settings could not be loaded. Try again shortly."}</p>}
+          </section>}
           {result.transaction.editor && <TransactionEditor key={JSON.stringify(result.transaction.editor.fields)} editor={result.transaction.editor} transactionKey={result.transaction.key} />}
         </>}
       </main>

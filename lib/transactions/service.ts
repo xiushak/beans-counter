@@ -1,6 +1,8 @@
 import "server-only";
 
-import { getWorkbookWriteAccess } from "@/lib/workbook/access";
+import { readCategoryOptions } from "@/lib/review/owner-categories";
+import { checkWorkbookWriteAccess, getWorkbookWriteAccess } from "@/lib/workbook/access";
+import { readSheetValues, workbookTabs } from "@/lib/workbook/sheets";
 import { getOwnerWorkbookSource, type OwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
 import {
@@ -8,8 +10,11 @@ import {
   parseTransactionFilters, parseTransactions, parseWorkbookLocator, recordIdColumn,
   resolveRegisteredMonth, safeGmailLink, TRANSACTION_RANGE, validateEditSnapshot, type ParsedTransaction,
 } from "./data";
+import {
+  categoryOverrideHeaders, categoryOverrideRange, categoryOverrideTab, hasCategoryEmail, isCategoryTransactionId, readCategoryOverride,
+} from "./category-overrides";
 import { transactionFixture } from "./fixtures";
-import type { TransactionDetail, TransactionList, TransactionSource } from "./types";
+import type { TransactionCategoryEditor, TransactionDetail, TransactionList, TransactionSource } from "./types";
 
 type TransactionFailure = { kind: "signed-out" | "invalid" | "unavailable" };
 type ReadableWorkbook = Extract<OwnerWorkbookSource, { kind: "fixture" | "sheets" }>;
@@ -70,17 +75,46 @@ async function readEditor(
   }
 }
 
+function findEmailTransaction(transactions: readonly ParsedTransaction[], id: string) {
+  const matches = transactions.filter(({ cells }) => cells[11] === id);
+  return matches.length === 1 && hasCategoryEmail(id, matches[0].cells[13]) ? matches[0] : undefined;
+}
+
+async function readCategoryEditor(
+  source: Extract<ReadableWorkbook, { kind: "sheets" }>,
+  selected: ParsedTransaction,
+  transactions: readonly ParsedTransaction[],
+): Promise<TransactionCategoryEditor> {
+  const id = selected.cells[11];
+  if (!isCategoryTransactionId(id) || findEmailTransaction(transactions, id) !== selected) return { kind: "unidentified" };
+  try {
+    const grant = await checkWorkbookWriteAccess(source.owner);
+    if (grant.kind !== "granted") return { kind: grant.kind === "denied" ? "connect" : "unavailable" };
+
+    const [tabs, options] = await Promise.all([workbookTabs(grant.access), readCategoryOptions(source.accessToken)]);
+    const [rows] = tabs.some(({ title }) => title === categoryOverrideTab)
+      ? await readSheetValues(grant.access, [categoryOverrideRange]) : [[categoryOverrideHeaders]];
+    const override = readCategoryOverride(rows, id);
+    if (!options.length || !override) return { kind: "unavailable" };
+    const { category, subcategory, revision } = override;
+    return { kind: "ready", transactionId: id, options, override: { category, subcategory, revision } };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
 export async function getTransactionForOwner(key: string): Promise<
   TransactionFailure | { kind: "missing" } | { kind: "detail"; source: TransactionSource; transaction: TransactionDetail }
 > {
   const source = await getOwnerWorkbookSource();
   if (source.kind === "signed-out" || source.kind === "unavailable") return source;
-  if (!isTransactionKey(key)) return { kind: "invalid" };
+  const emailId = key.startsWith("email-") ? key.slice(6) : "";
+  if (!isTransactionKey(key) && !isCategoryTransactionId(emailId)) return { kind: "invalid" };
 
   try {
     const transactions = await readTransactions(source);
     if (!transactions) return { kind: "unavailable" };
-    const selected = findTransaction(transactions, key);
+    const selected = emailId ? findEmailTransaction(transactions, emailId) : findTransaction(transactions, key);
     if (!selected) return { kind: "missing" };
 
     const locator = parseWorkbookLocator(selected.cells[12], process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim() ?? "");
@@ -90,11 +124,14 @@ export async function getTransactionForOwner(key: string): Promise<
     if (primary) sources.push({ label: "Open primary email", href: primary });
     const additional = safeGmailLink(selected.cells[14]);
     if (additional && additional !== primary) sources.push({ label: "Open additional email", href: additional });
-    const editor = source.kind === "sheets" && locator ? await readEditor(source, selected, locator, transactions) : undefined;
+    const [editor, categoryEditor] = source.kind === "sheets" ? await Promise.all([
+      locator ? readEditor(source, selected, locator, transactions) : undefined,
+      readCategoryEditor(source, selected, transactions),
+    ]) : [];
     return {
       kind: "detail",
       source: source.kind,
-      transaction: { ...selected.summary, memo: selected.memo, timeEt: selected.timeEt, sources, editor },
+      transaction: { ...selected.summary, memo: selected.memo, timeEt: selected.timeEt, sources, editor, categoryEditor },
     };
   } catch {
     return { kind: "unavailable" };

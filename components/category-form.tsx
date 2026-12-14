@@ -6,9 +6,15 @@ import { MAX_RULE_SUBCATEGORY_LENGTH, type RuleCategory } from "@/lib/review/mer
 import { MAX_CATEGORY_LENGTH } from "@/lib/transactions/types";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 
-export function CategoryForm({ categories }: { categories: RuleCategory[] }) {
+export type CategoryAddition = { name: string; parent: string };
+
+export function CategoryForm({ categories, initialParent = "", onAdded }: {
+  categories: RuleCategory[];
+  initialParent?: string;
+  onAdded?: (addition: CategoryAddition) => void;
+}) {
   const router = useRouter();
-  const [parent, setParent] = useState("");
+  const [parent, setParent] = useState(initialParent);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -33,6 +39,7 @@ export function CategoryForm({ categories }: { categories: RuleCategory[] }) {
       lastRequest.current = null;
       setName("");
       setMessage(parent ? "Subcategory added." : "Category added.");
+      onAdded?.(payload);
       router.refresh();
     } catch (error) {
       setMessage(error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same name.");
@@ -61,7 +68,7 @@ export function CategoryForm({ categories }: { categories: RuleCategory[] }) {
         </fieldset>
       </form>
       {message && <p className="text-sm" role="status">{message}</p>}
-      <details>
+      {!onAdded && <details>
         <summary className="cursor-pointer">View categories and subcategories</summary>
         <dl className="mt-2 grid gap-2 text-sm">
           {categories.map(({ category, subcategories }) => (
@@ -71,7 +78,7 @@ export function CategoryForm({ categories }: { categories: RuleCategory[] }) {
             </div>
           ))}
         </dl>
-      </details>
+      </details>}
     </>
   );
 }

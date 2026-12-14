@@ -57,6 +57,7 @@ export async function workbookTabs(access: WorkbookWriteAccess): Promise<Workboo
 }
 
 export async function readSheetValues(access: WorkbookWriteAccess, ranges: string[], valueRenderOption: "UNFORMATTED_VALUE" | "FORMULA" = "UNFORMATTED_VALUE"): Promise<unknown[][][]> {
+  if (!ranges.length) return [];
   const params = new URLSearchParams({ valueRenderOption, dateTimeRenderOption: "SERIAL_NUMBER" });
   for (const range of ranges) params.append("ranges", range);
   const result = await read(access, "/values:batchGet", params);

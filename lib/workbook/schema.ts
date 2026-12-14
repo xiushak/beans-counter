@@ -4,9 +4,10 @@ import { isIsoDay, isMonth } from "../reports/date-filters";
 import { MAX_RULE_SUBCATEGORY_LENGTH } from "../review/merchant-rules";
 import { isDecision, type DecisionKind, type ReviewSnapshot } from "../review/queue";
 import { isSheetErrorText } from "../sheets/cells";
+import { isCategoryTransactionId, type CategorySelection } from "../transactions/category-overrides";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
-const editTypes = ["transaction.correct", "review.decide", "merchant.rule.add", "category.add", "dashboard.save"] as const;
+const editTypes = ["transaction.correct", "transaction.category.set", "review.decide", "merchant.rule.add", "category.add", "dashboard.save"] as const;
 export type WorkbookEditType = typeof editTypes[number];
 
 export type CorrectionField = "memo" | "category" | "subcategory" | "tags";
@@ -15,6 +16,7 @@ type WorkbookAction =
   | { type: "transaction.correct"; payload: {
       sheet: string; recordId: string; identity: string; changes: CorrectionValues; expected: CorrectionValues;
     } }
+  | { type: "transaction.category.set"; payload: CategorySelection & { transactionId: string; expectedRevision: string } }
   | { type: "review.decide"; payload: {
       transactionId: string;
       expected: ReviewSnapshot;
@@ -101,6 +103,15 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       if (!isMonth(sheet) || !isUuid(recordId) || typeof identity !== "string" || !/^[a-zA-Z0-9_-]{43}$/.test(identity) || !changes || !expected ||
           Object.keys(changes).join() !== Object.keys(expected).join() || Object.values(changes).some(isSheetErrorText)) return null;
       return { requestId, type, payload: { sheet, recordId, identity, changes, expected } };
+    }
+    case "transaction.category.set": {
+      if (!permittedKeys(payload, ["transactionId", "category", "subcategory", "expectedRevision"])) return null;
+      const { transactionId, category, subcategory, expectedRevision } = payload;
+      if (!isCategoryTransactionId(transactionId) || !(expectedRevision === "" || isUuid(expectedRevision)) ||
+          !limitedText(category, MAX_CATEGORY_LENGTH) || !limitedText(subcategory, MAX_RULE_SUBCATEGORY_LENGTH) ||
+          (category === "" && (subcategory !== "" || expectedRevision === "")) ||
+          (category !== "" && (!category.trim() || isSheetErrorText(category))) || isSheetErrorText(subcategory)) return null;
+      return { requestId, type, payload: { transactionId, category, subcategory, expectedRevision } };
     }
     case "category.add": {
       if (!permittedKeys(payload, ["name", "parent"])) return null;

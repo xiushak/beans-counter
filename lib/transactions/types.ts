@@ -1,3 +1,6 @@
+import type { RuleCategory } from "../review/merchant-rules";
+import type { CategoryOverride } from "./category-overrides";
+
 export const MAX_CATEGORY_LENGTH = 250;
 
 export type TransactionSource = "fixture" | "sheets";
@@ -23,8 +26,13 @@ export type TransactionEditFields = {
   tags: string;
 };
 
+export type TransactionCategoryEditor =
+  | { kind: "ready"; transactionId: string; options: RuleCategory[]; override: CategoryOverride }
+  | { kind: "unidentified" | "unavailable" | "connect" };
+
 export type TransactionDetail = TransactionSummary & {
   timeEt?: string;
+  categoryEditor?: TransactionCategoryEditor;
   memo?: string;
   sources: { label: string; href: string }[];
   editor?: {

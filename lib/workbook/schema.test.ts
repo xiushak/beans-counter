@@ -124,3 +124,12 @@ test("category additions accept names and an optional parent selection", () => {
   assert.equal(parseWorkbookEdit({ requestId, type: "category.add", payload: { name: "#REF!", parent: "" } }), null);
   assert.equal(parseWorkbookEdit({ requestId, type: "category.add", payload: { name: "X".repeat(101), parent: "Home" } }), null);
 });
+
+test("one-off categories require a stable email ID and guard clearing with a saved revision", () => {
+  const payload = { transactionId: "abc123abc123", category: "Travel", subcategory: "Lodging", expectedRevision: "" };
+  const edit = { requestId, type: "transaction.category.set", payload };
+  assert.deepEqual(parseWorkbookEdit(edit)?.payload, payload);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, transactionId: "2026-12:7" } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, category: "", subcategory: "" } }), null);
+  assert(parseWorkbookEdit({ ...edit, payload: { ...payload, category: "", subcategory: "", expectedRevision: requestId } }));
+});

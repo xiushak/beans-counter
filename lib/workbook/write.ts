@@ -4,9 +4,13 @@ import { createHash, randomUUID } from "node:crypto";
 import { attachReviewDecisions, buildReviewQueue, matchesReviewSnapshot, reviewDecisionHeader, reviewDecisionRange } from "@/lib/review/queue";
 import {
   CANONICAL_HEADER, editMarkerColumn, editMarkerHeader, MONTH_REGISTRY_RANGE,
-  recordIdColumn, recordIdHeader, resolveRegisteredMonth, sourceIdentity,
+  recordIdColumn, recordIdHeader, resolveRegisteredMonth, sourceIdentity, TRANSACTION_HEADER,
 } from "@/lib/transactions/data";
 import { isMonth } from "@/lib/reports/date-filters";
+import {
+  categoryFormulaRange, categoryIdentityRange, categoryOverrideHeaders, categoryOverrideRange, categoryOverrideTab,
+  hasCategoryOverrideFormula, hasUniqueCategoryIdentity, readCategoryOverride, wrapCategoryFormula,
+} from "@/lib/transactions/category-overrides";
 import {
   CATEGORY_ADDITIONS_END, CATEGORY_ADDITIONS_RANGE, CATEGORY_ADDITIONS_START, CATEGORY_RULE_OPTIONS_RANGE,
   categoryAdditionHeaders, categoryRuleOptions, merchantRuleKey, MERCHANT_RULES_RANGE, merchantRuleHeaders,
@@ -288,13 +292,80 @@ async function addCategory(access: WorkbookWriteAccess, tabs: WorkbookTab[],
   return { requests, audit: [parent ? `${parent} / ${name}` : name, "", JSON.stringify({ name, parent })] };
 }
 
+function categoryRanges(tabs: WorkbookTab[]) {
+  const { columnCount, rowCount } = tab(tabs, "Category Settings").gridProperties;
+  const hasAdditions = columnCount >= categoryChoicesColumn && rowCount >= categoryChoicesEnd;
+  return [CATEGORY_RULE_OPTIONS_RANGE, ...(hasAdditions ? [CATEGORY_ADDITIONS_RANGE] : [])];
+}
+
+async function setTransactionCategory(
+  access: WorkbookWriteAccess,
+  tabs: WorkbookTab[],
+  { requestId, payload }: Extract<WorkbookEdit, { type: "transaction.category.set" }>,
+): Promise<Mutation> {
+  const { transactionId, category, subcategory, expectedRevision } = payload;
+  const budget = tab(tabs, "Budget Data");
+  const overrides = tabs.find(({ title }) => title === categoryOverrideTab);
+  const [[identities], [formulaCell], [settings, additions], [overrideRows]] = await Promise.all([
+    readSheetValues(access, [categoryIdentityRange]),
+    readGridRow(access, categoryFormulaRange),
+    readSheetValues(access, category ? categoryRanges(tabs) : []),
+    readSheetValues(access, overrides ? [categoryOverrideRange] : []),
+  ]);
+  if (!hasUniqueCategoryIdentity(identities, transactionId)) {
+    throw new WorkbookWriteError("This transaction’s email reference is missing or ambiguous.", 409);
+  }
+  if (category) {
+    const option = categoryRuleOptions(settings, additions).find(({ category: name }) => name === category);
+    if (!option || (subcategory && !option.subcategories.includes(subcategory))) {
+      throw new WorkbookWriteError("Choose a category and subcategory from Category Settings.", 422);
+    }
+  }
+
+  const current = readCategoryOverride(overrideRows ?? [categoryOverrideHeaders], transactionId);
+  if (!current || current.revision !== expectedRevision) {
+    throw new WorkbookWriteError("The saved category changed. Reopen this transaction before saving.", 409);
+  }
+  const formula = formulaCell?.userEnteredValue?.formulaValue ?? "";
+  const requests: SheetRequest[] = [];
+  let sheetId = overrides?.sheetId;
+  if (sheetId === undefined) {
+    const wrapper = wrapCategoryFormula(formula);
+    if (!wrapper) {
+      throw new WorkbookWriteError("The workbook’s transaction report formula could not be verified.", 422);
+    }
+    await verifyHeaders(access, "'Budget Data'!AH5:AW5", TRANSACTION_HEADER);
+    const usedIds = new Set(tabs.map((sheet) => sheet.sheetId));
+    sheetId = 1;
+    while (usedIds.has(sheetId)) sheetId++;
+    requests.push(
+      { addSheet: { properties: { sheetId, title: categoryOverrideTab,
+        gridProperties: { rowCount: 5001, columnCount: categoryOverrideHeaders.length, frozenRowCount: 1 } } } },
+      updateRow(sheetId, 1, 1, categoryOverrideHeaders),
+      { updateCells: {
+        start: { sheetId: budget.sheetId, rowIndex: 5, columnIndex: 33 },
+        rows: [{ values: [{ userEnteredValue: { formulaValue: wrapper } }] }],
+        fields: "userEnteredValue",
+      } },
+    );
+  } else if (!hasCategoryOverrideFormula(formula)) {
+    throw new WorkbookWriteError("The workbook’s one-off category formula changed. Check Budget Data in Sheets.", 422);
+  }
+  const row = current.number || (overrideRows?.length ?? 1) + 1;
+  if (row > 5001) throw new WorkbookWriteError("The one-off category table is full.", 422);
+  const before = current.category ? { category: current.category, subcategory: current.subcategory } : null;
+  const after = category ? { category, subcategory } : null;
+  return {
+    requests: [...requests, updateRow(sheetId, row, 1, [transactionId, category, subcategory, requestId])],
+    audit: [transactionId, JSON.stringify(before), JSON.stringify(after)],
+  };
+}
+
 async function addMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab[],
   payload: Extract<WorkbookEdit, { type: "merchant.rule.add" }>["payload"]): Promise<Mutation> {
   const review = tab(tabs, "Transaction Review");
-  const { columnCount, rowCount } = tab(tabs, "Category Settings").gridProperties;
-  const hasAdditions = columnCount >= categoryChoicesColumn && rowCount >= categoryChoicesEnd;
   const [[header, ...rules], settings, additions] = await readSheetValues(access, [
-    MERCHANT_RULES_RANGE, CATEGORY_RULE_OPTIONS_RANGE, ...(hasAdditions ? [CATEGORY_ADDITIONS_RANGE] : []),
+    MERCHANT_RULES_RANGE, ...categoryRanges(tabs),
   ]);
   if (!merchantRuleHeaders.every((name, index) => header?.[index] === name)) {
     throw new WorkbookWriteError("The workbook merchant rule headers changed.", 422);
@@ -328,6 +399,7 @@ async function addMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab[],
 async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: WorkbookEdit, now: string): Promise<Mutation> {
   const { requestId } = edit;
   if (edit.type === "transaction.correct") return correctTransaction(access, tabs, edit.payload);
+  if (edit.type === "transaction.category.set") return setTransactionCategory(access, tabs, edit);
   if (edit.type === "category.add") return addCategory(access, tabs, edit.payload);
   if (edit.type === "merchant.rule.add") return addMerchantRule(access, tabs, edit.payload);
   if (edit.type === "dashboard.save") {

@@ -8,7 +8,7 @@ import { readCategoryOptions } from "@/lib/review/owner-categories";
 import { recordIdColumn } from "@/lib/transactions/data";
 import { checkWorkbookWriteAccess } from "@/lib/workbook/access";
 import { connectWorkbookEditing } from "./actions";
-import { CategoryForm } from "./category-form";
+import { CategoryForm } from "@/components/category-form";
 import { AssignRecordIdsForm, PrepareWorkbookForm } from "./prepare-workbook-form";
 import { WorkbookPicker } from "./workbook-picker";
 
