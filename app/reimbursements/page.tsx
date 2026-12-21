@@ -19,12 +19,12 @@ async function OwnerReimbursements() {
   const result = await getReimbursementsForOwner();
   if (result.status === "signed-out") redirect("/sign-in");
   if (result.status === "unavailable") {
-    return <PlanningPage title={title}><PlanningUnavailable /></PlanningPage>;
+    return <PlanningPage current="/reimbursements" title={title}><PlanningUnavailable /></PlanningPage>;
   }
 
   const { totals, charges, splits } = result.data;
   return (
-    <PlanningPage title={title} sample={result.source === "fixture"}>
+    <PlanningPage current="/reimbursements" title={title} sample={result.source === "fixture"}>
       {charges.length > 0 && (
         <dl className="grid grid-cols-2 gap-3">
           <div className="report-panel">

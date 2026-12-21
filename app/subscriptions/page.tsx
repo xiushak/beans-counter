@@ -19,12 +19,12 @@ async function OwnerSubscriptions() {
   const result = await getSubscriptionsForOwner();
   if (result.status === "signed-out") redirect("/sign-in");
   if (result.status === "unavailable") {
-    return <PlanningPage title={title}><PlanningUnavailable /></PlanningPage>;
+    return <PlanningPage current="/subscriptions" title={title}><PlanningUnavailable /></PlanningPage>;
   }
 
   const { bills, detected } = result.data;
   return (
-    <PlanningPage title={title} sample={result.source === "fixture"}>
+    <PlanningPage current="/subscriptions" title={title} sample={result.source === "fixture"}>
       <section className="report-panel">
         <h2>Confirmed schedule</h2>
         {bills.length ? (

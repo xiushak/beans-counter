@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { signOutOwner } from "@/lib/auth/actions";
 
 const pages = [
@@ -9,21 +10,32 @@ const pages = [
   { href: "/subscriptions", label: "Subscriptions" },
   { href: "/reimbursements", label: "Reimbursements" },
   { href: "/settings", label: "Settings" },
-];
+] as const;
 
-export function WorkspaceNav({ showSignOut = true }: { showSignOut?: boolean }) {
+export function WorkspaceNav({ current, sessionControl }: {
+  current: typeof pages[number]["href"];
+  sessionControl?: ReactNode;
+}) {
   return (
-    <nav aria-label="Budgeting workspace" className="dashboard-frame flex flex-wrap items-center gap-x-5 gap-y-2 py-3 text-sm font-semibold">
-      {pages.map(({ href, label }) => (
-        <Link key={href} href={href} prefetch={false} className="rounded-sm py-1 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">
-          {label}
+    <header className="workspace-header">
+      <div className="dashboard-frame workspace-header__bar">
+        <Link href="/" className="workspace-brand" prefetch={false}>
+          <span className="paw-mark" aria-hidden="true" />
+          Beans Counter
         </Link>
-      ))}
-      {showSignOut && (
-        <form action={signOutOwner} className="ml-auto">
-          <button className="account-action" type="submit">Sign out</button>
-        </form>
-      )}
-    </nav>
+        {sessionControl ?? (
+          <form action={signOutOwner}>
+            <button className="account-action" type="submit">Sign out</button>
+          </form>
+        )}
+      </div>
+      <nav aria-label="Budgeting workspace" className="dashboard-frame workspace-nav">
+        {pages.map(({ href, label }) => (
+          <Link key={href} href={href} prefetch={false} aria-current={current === href ? "page" : undefined}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+    </header>
   );
 }

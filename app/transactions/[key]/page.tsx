@@ -23,7 +23,7 @@ async function OwnerTransaction({ params }: { params: Promise<{ key: string }> }
 
   return (
     <>
-      <WorkspaceNav />
+      <WorkspaceNav current="/transactions" />
       <main className={styles.page}>
         <Link className={styles.textLink} href="/transactions" prefetch={false}>All transactions</Link>
         {result.kind !== "detail" ? <section className={styles.panel}>
@@ -63,7 +63,7 @@ async function OwnerTransaction({ params }: { params: Promise<{ key: string }> }
               ? "This transaction needs a unique source email to save a one-off category."
               : "The transaction’s category settings could not be loaded. Try again shortly."}</p>}
           </section>}
-          {result.transaction.editor && <TransactionEditor key={JSON.stringify(result.transaction.editor.fields)} editor={result.transaction.editor} transactionKey={result.transaction.key} />}
+          {result.transaction.editor && <TransactionEditor key={result.transaction.key} editor={result.transaction.editor} transactionKey={result.transaction.key} />}
         </>}
       </main>
     </>

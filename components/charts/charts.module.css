@@ -44,7 +44,7 @@
 }
 
 .button:hover:not(:disabled) {
-  background: #edf3e7;
+  background: var(--surface-hover);
 }
 
 .primary {
@@ -76,7 +76,7 @@
   margin-block: 1rem;
   padding: 0.85rem;
   border-radius: 0.45rem;
-  background: #eef3ea;
+  background: var(--surface-soft);
 }
 
 .grid {
@@ -168,7 +168,7 @@
   width: 100%;
   height: 10rem;
   border-radius: 0.35rem;
-  background: #f7faf5;
+  background: var(--surface);
 }
 
 .figure figcaption {
@@ -186,7 +186,7 @@
 .dataDisclosure summary {
   padding: 0.55rem 0.7rem;
   border-radius: 0.4rem;
-  background: #eef3ea;
+  background: var(--surface-soft);
   color: var(--accent);
   cursor: pointer;
   font-size: 0.84rem;

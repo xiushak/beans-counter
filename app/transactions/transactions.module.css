@@ -1,15 +1,16 @@
 .page {
   display: grid;
   gap: 1.1rem;
-  width: min(70rem, calc(100% - 2rem));
+  width: min(70rem, calc(100% - 4rem));
   margin-inline: auto;
   padding-block: 2.5rem 4rem;
 }
 
 .page h1 {
   color: var(--foreground);
-  font-size: clamp(1.9rem, 4vw, 3rem);
-  font-weight: 760;
+  font-family: var(--display-font);
+  font-size: clamp(2.1rem, 4.7vw, 3.35rem);
+  font-weight: 500;
   line-height: 1.08;
   letter-spacing: -0.055em;
   overflow-wrap: anywhere;
@@ -113,9 +114,9 @@
 .notice {
   width: fit-content;
   padding: 0.35rem 0.6rem;
-  border: 1px solid #dce7d8;
+  border: 1px solid var(--border);
   border-radius: 0.5rem;
-  background: #eef4ea;
+  background: var(--surface-soft);
   color: var(--accent);
 }
 
@@ -134,7 +135,7 @@
 }
 
 .resultLink:hover {
-  background: #eef4ea;
+  background: var(--surface-soft);
 }
 
 .resultMain, .resultSecondary, .resultAmount {
@@ -201,6 +202,44 @@
 
 .editor, .status {
   margin-block-start: 0.8rem;
+}
+
+.status:empty {
+  position: absolute;
+  margin: 0;
+}
+
+.saveSuccess {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pawStamp {
+  flex: none;
+  width: 1.55rem;
+  height: 1.55rem;
+  background: url("/beansprout-paw.svg") center / contain no-repeat;
+  transform: rotate(-10deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pawStamp {
+    animation: paw-stamp 2.1s ease-out both;
+  }
+}
+
+@keyframes paw-stamp {
+  0% { opacity: 0; transform: translateY(-0.45rem) scale(1.2) rotate(-20deg); }
+  12% { opacity: 1; transform: scale(0.9) rotate(-10deg); }
+  22%, 80% { opacity: 1; transform: scale(1) rotate(-10deg); }
+  100% { opacity: 0; transform: scale(1) rotate(-10deg); }
+}
+
+@media (max-width: 47.99rem) {
+  .page {
+    width: calc(100% - 2rem);
+  }
 }
 
 @media (max-width: 40rem) {

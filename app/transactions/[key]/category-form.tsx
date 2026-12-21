@@ -7,6 +7,7 @@ import type { CategorySelection } from "@/lib/transactions/category-overrides";
 import type { TransactionCategoryEditor } from "@/lib/transactions/types";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 import styles from "../transactions.module.css";
+import { TransactionSaveStatus, type TransactionSaveFeedback } from "./save-status";
 
 export function TransactionCategoryForm({ editor }: {
   editor: Extract<TransactionCategoryEditor, { kind: "ready" }>;
@@ -14,7 +15,7 @@ export function TransactionCategoryForm({ editor }: {
   const router = useRouter();
   const [saved, setSaved] = useState(editor.override);
   const [choice, setChoice] = useState<CategorySelection>(editor.override);
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<TransactionSaveFeedback | null>(null);
   const [busy, setBusy] = useState(false);
   const [categories, addCategory] = useCategoryChoices(editor.options);
   const saving = useRef(false);
@@ -33,15 +34,15 @@ export function TransactionCategoryForm({ editor }: {
 
     saving.current = true;
     setBusy(true);
-    setMessage("");
+    setFeedback(null);
     try {
       const receipt = await saveWorkbookEdit({ requestId: lastRequest.current.id, type: "transaction.category.set", payload });
       lastRequest.current = null;
       setSaved({ category, subcategory, revision: receipt.id });
-      setMessage(category ? "Category saved for this transaction." : "The usual category now applies.");
+      setFeedback({ message: category ? "Category saved for this transaction." : "The usual category now applies.", receiptId: receipt.id });
       router.refresh();
     } catch (error) {
-      setMessage(error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same category.");
+      setFeedback({ message: error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same category." });
     } finally {
       saving.current = false;
       setBusy(false);
@@ -60,7 +61,7 @@ export function TransactionCategoryForm({ editor }: {
         </fieldset>
       </form>
       <InlineCategoryForm categories={categories} choice={choice} onAdded={(addition) => setChoice(addCategory(addition))} />
-      {message && <p role="status" className={styles.status}>{message}</p>}
+      <TransactionSaveStatus feedback={feedback} />
     </div>
   );
 }

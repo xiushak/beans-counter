@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
@@ -8,6 +9,7 @@ import { isCategoryTransactionId } from "@/lib/transactions/category-overrides";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 import type { WorkbookEdit } from "@/lib/workbook/schema";
 import { MerchantRuleEditor } from "./merchant-rule-editor";
+import styles from "./review-panel.module.css";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 type ReviewEdit = Extract<WorkbookEdit, { type: "review.decide" }>;
@@ -58,6 +60,10 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
     (view === "recorded" ? Boolean(item.recordedDecision) : !item.recordedDecision || hasPending)) &&
     (!activeReason || item.reason === activeReason) && (!searchText || item.merchant.toLowerCase().includes(searchText)));
   const canRecord = queue.canRecord;
+  const showPeek = items.some(({ item }) => !item.recordedDecision);
+  const caughtUp = queue.items.length === 0 || (
+    hasJournal && view === "pending" && totalRecorded === queue.items.length && !activeReason && !searchText
+  );
 
   function updateDraft(itemKey: string, update: (draft: ReviewDraft) => ReviewDraft) {
     setDrafts((current) => ({ ...current, [itemKey]: update(current[itemKey] ?? emptyDraft) }));
@@ -116,10 +122,17 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
     <>
       {queue.ruleEditor && <MerchantRuleEditor key={ruleDraft.version} editor={queue.ruleEditor} merchantDraft={ruleDraft.merchant} />}
       <section className="report-panel">
-        <div className="flex flex-wrap justify-between gap-3 items-baseline">
-          <h2>Workbook review queue</h2>
+        <div className={styles.queueHeading}>
+          <div>
+            <h2>Workbook review queue</h2>
+            <p className="report-panel__description">{queue.source === "fixture" && "Sample workbook · "}{queue.items.length} items{hasJournal && ` · ${queue.items.length - totalRecorded} awaiting a decision`}</p>
+          </div>
+          {showPeek && (
+            <div className={styles.peek} aria-hidden="true">
+              <Image src="/beansprout-side-eye.png" alt="" width={240} height={219} unoptimized />
+            </div>
+          )}
         </div>
-        <p className="report-panel__description">{queue.source === "fixture" && "Sample workbook · "}{queue.items.length} items{hasJournal && ` · ${queue.items.length - totalRecorded} awaiting a decision`}</p>
         {queue.source === "sheets" && !canRecord && (
           <p className="panel-empty mb-3">
             <Link className="underline" href="/settings" prefetch={false}>Set up workbook editing</Link> to record review proposals.
@@ -201,7 +214,15 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
               </div>
             </details>
           ))}
-        </div> : <p className="panel-empty">{queue.items.length ? "No items match these filters." : "No transactions need review."}</p>}
+        </div> : caughtUp ? (
+          <div className={`review-empty ${styles.nap}`}>
+            <Image src="/beansprout-nap.png" alt="Beansprout napping belly-up in her cardboard tray" width={480} height={270} unoptimized />
+            <div>
+              <p className="review-empty__title">{queue.items.length ? "All decisions recorded" : "No transactions need review"}</p>
+              <p className="panel-empty">Back to my box. — Beansprout</p>
+            </div>
+          </div>
+        ) : <p className="panel-empty">No items match these filters.</p>}
       </section>
     </>
   );

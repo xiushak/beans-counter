@@ -28,12 +28,12 @@ async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) 
       <main className="grid min-h-dvh place-items-center px-6 py-12">
         <section className="w-full max-w-sm space-y-5">
           <h1 className="text-3xl font-semibold tracking-tight">Connect Google Sheets</h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="panel-empty">
             Give Beans Counter read-only access with your Google account to load your budgeting workbook.
           </p>
           <div className="flex flex-wrap gap-2">
             <form action={reconnectGoogleSheets}>
-              <button className="account-action" type="submit">Connect Google Sheets</button>
+              <button className="account-action account-action--primary" type="submit">Connect Google Sheets</button>
             </form>
             <form action={signOutOwner}>
               <button className="account-action" type="submit">Sign out</button>

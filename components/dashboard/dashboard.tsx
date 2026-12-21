@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
+import Form from "next/form";
 import { filterMonthlyNet, netCategory } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
+import { BeansproutPortrait } from "./beansprout-portrait";
+import { ReportMonth } from "./report-month";
 import type {
   CardSubtotal,
   MonthlyReport,
@@ -53,8 +56,8 @@ function ReportFilters({ month, availableMonths, category, categories }: Pick<Mo
   const months = [...new Set([month, ...availableMonths])].sort().reverse();
 
   return (
-    <form className="month-form" method="get" action="/">
-      <div className="month-form__controls">
+    <Form className="month-form" action="/" prefetch={false}>
+      <div className="month-form__controls" key={JSON.stringify([month, category])}>
         <div>
           <label htmlFor="report-month">Report month</label>
           <select id="report-month" name="month" defaultValue={month}>
@@ -74,7 +77,7 @@ function ReportFilters({ month, availableMonths, category, categories }: Pick<Mo
         )}
         <button type="submit">{categories.length > 0 || category ? "Apply filters" : "View month"}</button>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -176,27 +179,23 @@ export function Dashboard({ report, category = "", sessionControl }: {
   return (
     <>
       <a href="#spending-report" className="dashboard-skip">Skip to spending report</a>
-      <header className="dashboard-header">
-        <div className="dashboard-frame dashboard-header__inner">
-          <div className="dashboard-brand">
-            <span className="dashboard-brand__mark" aria-hidden="true" />
-            Beans Counter
-          </div>
-          {sessionControl}
-        </div>
-      </header>
-      <WorkspaceNav showSignOut={false} />
+      <WorkspaceNav current="/" sessionControl={sessionControl} />
       <main className="dashboard-frame dashboard" id="spending-report" tabIndex={-1}>
-        <div className="dashboard__intro">
-          <div>
-            <h1>Spending overview</h1>
-            <p className="dashboard__period">
-              {formatMonth(report.month)}
-              {report.status !== "unavailable" && report.asOfDate && (
-                <span>Latest activity <time dateTime={report.asOfDate}>{formatDay(report.asOfDate)}</time></span>
+        <div className="overview-header">
+          <div className="overview-hero">
+            <div className="overview-hero__copy">
+              <ReportMonth month={report.month} label={formatMonth(report.month)} />
+              <h1>Spending overview</h1>
+              {(report.source === "fixture" || (report.status !== "unavailable" && report.asOfDate)) && (
+                <p className="dashboard__period">
+                  {report.status !== "unavailable" && report.asOfDate && (
+                    <span>Latest activity <time dateTime={report.asOfDate}>{formatDay(report.asOfDate)}</time></span>
+                  )}
+                  {report.source === "fixture" && <span className="sample-label">Sample data</span>}
+                </p>
               )}
-              {report.source === "fixture" && <span>Sample data</span>}
-            </p>
+            </div>
+            <BeansproutPortrait />
           </div>
           <ReportFilters month={report.month} availableMonths={report.availableMonths} category={category} categories={categories} />
         </div>

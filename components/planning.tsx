@@ -4,10 +4,15 @@ import { displayAmount, displayDay } from "@/lib/format";
 import { WorkspaceNav } from "./workspace-nav";
 import styles from "./planning.module.css";
 
-export function PlanningPage({ title, sample, children }: { title: string; sample?: boolean; children: ReactNode }) {
+export function PlanningPage({ current, title, sample, children }: {
+  current: "/subscriptions" | "/reimbursements";
+  title: string;
+  sample?: boolean;
+  children: ReactNode;
+}) {
   return (
     <>
-      <WorkspaceNav />
+      <WorkspaceNav current={current} />
       <main className="dashboard dashboard-frame">
         <div className="dashboard__intro">
           <div>
