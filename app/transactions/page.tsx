@@ -41,7 +41,7 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
 
   return (
     <>
-      <WorkspaceNav />
+      <WorkspaceNav current="/transactions" />
       <main className={styles.page}>
         <h1>Transactions</h1>
         {result.kind === "invalid" && <div className={styles.panel} role="alert">

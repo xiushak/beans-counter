@@ -34,10 +34,13 @@ function drawPlot(canvas: HTMLCanvasElement, values: ChartBucket[], kind: "bar" 
   const bottom = height - 6;
   const y = (amount: number) => bottom - (amount - min) / (max - min) * (bottom - top);
   const baseline = y(0);
+  const theme = getComputedStyle(canvas);
+  const seriesColor = theme.getPropertyValue("--charcoal");
+  const refundColor = theme.getPropertyValue("--accent");
 
   for (const amount of [min, max, 0]) {
     ctx.beginPath();
-    ctx.strokeStyle = amount === 0 ? "#829a85" : "#dce7da";
+    ctx.strokeStyle = theme.getPropertyValue(amount === 0 ? "--muted" : "--border");
     ctx.moveTo(0, y(amount));
     ctx.lineTo(width, y(amount));
     ctx.stroke();
@@ -49,14 +52,14 @@ function drawPlot(canvas: HTMLCanvasElement, values: ChartBucket[], kind: "bar" 
     values.forEach(({ amountMinor }, index) => {
       if (amountMinor === null) return;
       const point = y(amountMinor);
-      ctx.fillStyle = amountMinor < 0 ? "#984936" : "#3e7750";
+      ctx.fillStyle = amountMinor < 0 ? refundColor : seriesColor;
       ctx.fillRect((index + 0.5) * step - barWidth / 2, Math.min(point, baseline),
         barWidth, Math.max(1, Math.abs(point - baseline)));
     });
     return;
   }
 
-  ctx.strokeStyle = "#326747";
+  ctx.strokeStyle = seriesColor;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   let previousPoint = false;
@@ -76,7 +79,7 @@ function drawPlot(canvas: HTMLCanvasElement, values: ChartBucket[], kind: "bar" 
   values.forEach(({ amountMinor }, index) => {
     if (amountMinor === null) return;
     ctx.beginPath();
-    ctx.fillStyle = amountMinor < 0 ? "#984936" : "#326747";
+    ctx.fillStyle = amountMinor < 0 ? refundColor : seriesColor;
     ctx.arc((index + 0.5) * step, y(amountMinor), radius, 0, Math.PI * 2);
     ctx.fill();
   });

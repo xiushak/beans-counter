@@ -19,7 +19,7 @@ async function OwnerCharts() {
 
   return (
     <>
-      <WorkspaceNav />
+      <WorkspaceNav current="/charts" />
       <ChartBuilder workspace={workspace} />
     </>
   );

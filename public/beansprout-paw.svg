@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Beansprout's paw</title>
+  <rect width="100" height="100" rx="26" fill="#383133"/>
+  <g transform="translate(26.5 43) rotate(-25)">
+    <ellipse rx="9.6" ry="12.8" fill="#fffdf8"/>
+    <ellipse rx="7.25" ry="10" fill="#805346"/>
+  </g>
+  <g transform="translate(41.5 29.5) rotate(-9)">
+    <ellipse rx="9.6" ry="12.8" fill="#fffdf8"/>
+    <ellipse rx="7.25" ry="10" fill="#805346"/>
+  </g>
+  <g transform="translate(58.5 29.5) rotate(9)">
+    <ellipse rx="9.6" ry="12.8" fill="#fffdf8"/>
+    <ellipse rx="7.25" ry="10" fill="#ef9bae"/>
+  </g>
+  <g transform="translate(73.5 43) rotate(25)">
+    <ellipse rx="9.6" ry="12.8" fill="#fffdf8"/>
+    <ellipse rx="7.25" ry="10" fill="#805346"/>
+    <path fill="#ef9bae" d="M2.6-9.34A7.25 10 0 0 1 2.6 9.34C5.8 3.5 3.7-5.1 2.6-9.34Z"/>
+  </g>
+  <path fill="#805346" stroke="#fffdf8" stroke-width="5.6" stroke-linejoin="round" d="M50 51C55 51 57 56 61 60C67 65 71 72 66 76C62 81 56 78 50 78C44 78 38 81 34 76C29 72 33 65 39 60C43 56 45 51 50 51Z"/>
+</svg>

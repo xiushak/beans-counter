@@ -1,0 +1,119 @@
+.portrait {
+  position: relative;
+  align-self: end;
+  display: grid;
+  justify-items: center;
+  isolation: isolate;
+}
+
+.portrait::before {
+  position: absolute;
+  z-index: -1;
+  inset-block-end: 0.8rem;
+  width: 90%;
+  max-width: 12rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #e9c9b5;
+  box-shadow: 0 0 0 0.38rem #f5e3d6;
+  content: "";
+}
+
+.button {
+  position: relative;
+  display: block;
+  width: min(100%, 12.8rem);
+  margin-block-start: 0.55rem;
+  margin-block-end: -0.37rem;
+  border-radius: 45% 45% 0.75rem 0.75rem;
+  cursor: pointer;
+}
+
+.art {
+  position: relative;
+  display: block;
+  aspect-ratio: 448 / 502;
+}
+
+.upright {
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom center;
+  transition: transform 180ms ease-out;
+}
+
+.upright img,
+.flop {
+  width: 100%;
+  height: auto;
+}
+
+.button:hover .upright,
+.button:focus-visible .upright {
+  transform: rotate(-2deg);
+}
+
+.upright[data-petted="true"] {
+  animation: lean-in 1.25s ease-in-out;
+}
+
+.flop {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  transform-origin: bottom center;
+  animation: flop-in 400ms ease-out;
+}
+
+.purr {
+  position: absolute;
+  inset-block-start: 18%;
+  inset-inline-start: -0.7rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem 0.7rem 0.2rem;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  pointer-events: none;
+  animation: purr 1.45s ease-out both;
+}
+
+.purr[data-flopped="true"] {
+  inset-block-start: 40%;
+}
+
+@keyframes lean-in {
+  35%, 65% { transform: translateY(-2%) rotate(-5deg); }
+}
+
+@keyframes flop-in {
+  from { opacity: 0; transform: translateY(-0.6rem) rotate(-8deg); }
+}
+
+@keyframes purr {
+  0%, 100% { opacity: 0; transform: translateY(0.25rem); }
+  15%, 80% { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 34rem) {
+  .portrait::before {
+    inset-block-end: 0.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upright,
+  .button:hover .upright,
+  .button:focus-visible .upright {
+    transform: none;
+    transition: none;
+  }
+
+  .upright[data-petted="true"],
+  .flop,
+  .purr {
+    animation: none;
+  }
+}

@@ -34,7 +34,7 @@ async function OwnerSettings() {
 
   return (
     <>
-      <WorkspaceNav />
+      <WorkspaceNav current="/settings" />
       <main className="dashboard-frame dashboard">
         <div className="dashboard__intro"><h1>Settings</h1></div>
         <section className="report-panel grid gap-3">

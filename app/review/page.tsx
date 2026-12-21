@@ -13,7 +13,7 @@ async function OwnerReview() {
   if (!queue) redirect("/sign-in");
   return (
     <>
-      <WorkspaceNav />
+      <WorkspaceNav current="/review" />
       <main className="dashboard-frame dashboard">
         <div className="dashboard__intro"><h1>Transaction review</h1></div>
         <ReviewPanel queue={queue} />
