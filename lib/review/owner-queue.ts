@@ -1,5 +1,9 @@
 import "server-only";
 
+import { readTransactionDeletions } from "@/lib/transactions/deletion-workbook";
+import { indexTransactionsById, parseTransactions } from "@/lib/transactions/data";
+import { transactionFixture } from "@/lib/transactions/fixtures";
+import { readLiveTransactionIndex } from "@/lib/transactions/service";
 import { getWorkbookWriteAccess } from "@/lib/workbook/access";
 import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
@@ -8,6 +12,7 @@ import { attachReviewDecisions, buildReviewQueue, reviewDecisionRange, reviewHea
 import { MERCHANT_RULES_RANGE, readMerchantRules } from "./merchant-rules";
 
 import { readCategoryOptions } from "./owner-categories";
+import { attachReviewTransactions } from "./transactions";
 
 const REVIEW_RANGES = ["'Transaction Review'!A6:H4500", "'Transaction Review'!AA7:AH4500"];
 
@@ -15,20 +20,24 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
   const source = await getOwnerWorkbookSource();
   if (source.kind === "signed-out") return null;
   if (source.kind === "fixture") {
-    return buildReviewQueue([
+    const transactions = indexTransactionsById(parseTransactions(transactionFixture), true);
+    const queue = buildReviewQueue([
       reviewHeader,
-      [46353, "Sample bookstore", 12.4, "Charge alert", "Uncategorized", "fixture-review-0001"],
-      [46350, "Sample market", -6.75, "Pending credit", "Pending refund", "fixture-review-0002"],
+      [46341, "Weekend Cafe", 50, "Unverified", "Check posting", "sample-3"],
+      [46348, "Neighborhood Market", -9, "Pending refund", "Pending refund", "sample-5"],
     ], [], "fixture");
+    return { ...queue, items: attachReviewTransactions(queue.items, transactions) };
   }
   if (source.kind === "sheets") {
     try {
-      const [result, journal, writeAccess, ruleData, categories] = await Promise.all([
+      const [result, journal, writeAccess, ruleData, categories, transactions, deletions] = await Promise.all([
         readReportRanges(REVIEW_RANGES, source.accessToken),
         readReportRanges([reviewDecisionRange], source.accessToken),
         getWorkbookWriteAccess(source.owner),
         readReportRanges([MERCHANT_RULES_RANGE, "'Change History'!A1"], source.accessToken).catch(() => null),
         readCategoryOptions(source.accessToken),
+        readLiveTransactionIndex(source.accessToken),
+        readTransactionDeletions(source.accessToken),
       ]);
       if (result.ok) {
         const [rows, evidence] = result.ranges;
@@ -40,7 +49,8 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
           rules, categories, canAdd: Boolean(writeAccess) && ruleData?.ok === true &&
             ruleData.ranges[1][0]?.[0] === "Operation ID",
         } : undefined;
-        return { ...current, ruleEditor, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
+        const items = attachReviewTransactions(current.items, transactions, deletions);
+        return { ...current, items, ruleEditor, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
       }
     } catch {
       // An unreadable queue must not present as a successful empty result.

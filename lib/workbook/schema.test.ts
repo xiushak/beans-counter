@@ -133,3 +133,30 @@ test("one-off categories require a stable email ID and guard clearing with a sav
   assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, category: "", subcategory: "" } }), null);
   assert(parseWorkbookEdit({ ...edit, payload: { ...payload, category: "", subcategory: "", expectedRevision: requestId } }));
 });
+
+test("reimbursement edits validate cents and retain revisions when cleared", () => {
+  const expectedBalance = { originalMinor: 5_000, expectedMinor: 3_000, receivedMinor: 500 };
+  const payload = { transactionId: "abc123abc123", expectedMinor: 2_500, receivedMinor: 3_000, expectedRevision: "",
+    expectedBalance, expectedLinkedBalance: expectedBalance };
+  const edit = { requestId, type: "transaction.reimbursement.set", payload };
+  assert.deepEqual(parseWorkbookEdit(edit), edit);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, receivedMinor: 2.5 } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, expectedBalance: undefined } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, expectedLinkedBalance: { ...expectedBalance, extra: 1 } } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, expectedMinor: null } }), null);
+  const cleared = { ...edit, payload: { ...payload, expectedMinor: null, receivedMinor: 0, expectedRevision: recordId } };
+  assert.deepEqual(parseWorkbookEdit(cleared), cleared);
+});
+
+test("deletion can start without a revision, but restoration requires one", () => {
+  const expected = { date: "2026-12-01", merchant: "Sample store", amountMinor: 5000 };
+  const payload = { transactionId: "abc123abc123", deleted: true, expectedRevision: "", expected };
+  const edit = { requestId, type: "transaction.deletion.set", payload };
+  assert.deepEqual(parseWorkbookEdit(edit), edit);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, transactionId: "2026-11:5" } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, deleted: false } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, expected: undefined } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, expected: { ...expected, amountMinor: 1.5 } } }), null);
+  const restore = { ...edit, payload: { transactionId: payload.transactionId, deleted: false, expectedRevision: recordId } };
+  assert.deepEqual(parseWorkbookEdit(restore), restore);
+});

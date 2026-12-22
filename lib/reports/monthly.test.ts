@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { transactionFixture } from "../transactions/fixtures";
 import { monthlyReportFixture } from "./fixtures";
 import { buildMonthlyReport, filterMonthlyNet, loadMonthlyReport } from "./monthly";
 
@@ -107,4 +108,81 @@ test("filters signed net contributions by category and combines blank and uncate
   assert.deepEqual(filterMonthlyNet(rows, "Groceries"), { rows: [groceries, refund], amountMinor: 1500 });
   assert.equal(filterMonthlyNet(rows, "Uncategorized").amountMinor, 1000);
   assert.deepEqual(filterMonthlyNet(rows, "Dining"), { rows: [], amountMinor: 0 });
+});
+
+test("report details use a unique verified source without overwriting split categories", () => {
+  const [gross, net] = copyFixture();
+  const canonical = transactionFixture.map((row) => [...row] as unknown[]);
+  const id = "abc123abc123";
+  const email = `https://mail.google.com/mail/u/0/#all/${id}`;
+  canonical[7][11] = id;
+  canonical[7][13] = email;
+  gross[0][8] = "Gmail source";
+  gross[7][1] = canonical[7][1];
+  gross[7][8] = email;
+  for (const [index, subcategory] of [[7, "Produce"], [8, "Supplies"]] as const) {
+    net[index][7] = subcategory;
+    net[index][9] = id;
+    net[index][11] = email;
+  }
+
+  const report = buildMonthlyReport([gross, net, canonical], "2026-11", undefined, "sheets");
+  assert(report.status === "ready");
+  const charge = report.contributions.gross.at(-1);
+  const split = report.contributions.net.slice(-2);
+  assert.ok(charge?.transactionKey);
+  assert.equal(charge.timeEt, "15:50:24");
+  assert.equal(charge.cardLabel, "Sample Everyday Card ending in 1122");
+  assert.equal(charge.status, "Posted");
+  assert.equal(charge.type, "Charge");
+  assert.ok(split.every((row) => row.cardLabel === charge.cardLabel && row.status === "Posted" && row.type === "Charge"));
+  assert.deepEqual(split.map((row) => [row.category, row.subcategory]), [
+    ["Groceries", "Produce"], ["Household", "Supplies"],
+  ]);
+  assert.ok(split.every((row) => row.transactionKey === charge.transactionKey && row.timeEt === charge.timeEt));
+
+  const duplicate = buildMonthlyReport([gross, net, [...canonical, canonical[7]]], "2026-11", undefined, "sheets");
+  assert(duplicate.status === "ready");
+  assert.equal(duplicate.contributions.gross.at(-1)?.transactionKey, undefined);
+  assert.ok(duplicate.contributions.net.slice(-2).every((row) => row.transactionKey === undefined));
+});
+
+test("gross auxiliary cells and invalid optional subcategories leave totals available", () => {
+  const [gross, net] = copyFixture();
+  gross[0][7] = "Status";
+  gross[1][7] = "Purchase alert";
+  gross[2][7] = "#N/A";
+  gross.push(["", "", "", "", "", "", "", "Auxiliary status"]);
+  net[1][7] = "#N/A";
+  const report = buildMonthlyReport([gross, net], "2026-11");
+  assert(report.status === "ready");
+  assert.equal(report.grossCardChargesMinor, 20_000);
+  assert.equal(report.netBudgetSpendingMinor, 19_500);
+  assert.equal(report.contributions.gross[0].status, "Purchase alert");
+  assert.equal(report.contributions.gross[1].status, undefined);
+});
+
+test("a report row with a conflicting source ID stays in totals without linking to the wrong transaction", () => {
+  const [gross, net] = copyFixture();
+  net.push([...net[1]]);
+  net.at(-1)![2] = "Other merchant";
+  const report = buildMonthlyReport([gross, net], "2026-11");
+  assert(report.status === "ready");
+  assert.equal(report.netBudgetSpendingMinor, 22_000);
+  const other = report.contributions.net.find((row) => row.label === "Other merchant");
+  assert.ok(other);
+  assert.equal(other.transactionKey, undefined);
+  assert.equal(other.timeEt, undefined);
+});
+
+test("only a full-amount, uniquely linked contribution inherits missing subcategory metadata", () => {
+  const [gross, net] = copyFixture();
+  net[2][7] = "Explicit";
+  const canonical = transactionFixture.map((row) => [...row] as unknown[]);
+  canonical[7][9] = "Does not apply to split";
+  const report = buildMonthlyReport([gross, net, canonical], "2026-11");
+  assert(report.status === "ready");
+  const rows = report.contributions.net;
+  assert.deepEqual(rows.filter((row) => row.label === "Corner Bookshop").map((row) => row.subcategory), ["Books", "Explicit"]);
+  assert.ok(rows.slice(-2).every((row) => row.subcategory === undefined));
 });

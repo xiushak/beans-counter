@@ -15,13 +15,18 @@ export function isCategoryTransactionId(value: unknown): value is string {
 }
 
 export function hasCategoryEmail(id: unknown, email: unknown): id is string {
-  if (!isCategoryTransactionId(id) || typeof email !== "string") return false;
+  return isCategoryTransactionId(id) && transactionIdFromEmail(email) === id;
+}
+
+export function transactionIdFromEmail(email: unknown): string | undefined {
+  if (typeof email !== "string") return undefined;
   try {
     const url = new URL(email);
-    return url.origin === "https://mail.google.com" && !url.username && !url.password &&
-      gmailPath.test(url.pathname) && (url.hash === `#all/${id}` || url.hash === `#inbox/${id}`);
+    if (url.origin !== "https://mail.google.com" || url.username || url.password || !gmailPath.test(url.pathname)) return undefined;
+    const id = /^#(?:all|inbox)\/(.+)$/.exec(url.hash)?.[1];
+    return isCategoryTransactionId(id) ? id : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 

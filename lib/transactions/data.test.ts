@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import {
-  CANONICAL_HEADER, filterTransactions, findTransaction, hasAmbiguousSource, parseTransactionFilters, parseTransactions, parseWorkbookLocator,
+  CANONICAL_HEADER, filterTransactions, findTransaction, hasAmbiguousSource, indexTransactionsById,
+  parseTransactionFilters, parseTransactions, parseWorkbookLocator,
   recordIdColumn, resolveRegisteredMonth, safeGmailLink, sourceIdentity, validateEditSnapshot,
 } from "./data";
 import { transactionFixture } from "./fixtures";
@@ -66,6 +67,21 @@ test("identical source snapshots are distinct when read and ambiguous when edite
   const items = parseTransactions([header, row, duplicateAtDifferentLocation]);
   assert.notEqual(items[0].summary.key, items[1].summary.key);
   assert.equal(hasAmbiguousSource(items[0], items), true);
+});
+
+test("a conflicting Gmail alias invalidates both transaction IDs regardless of row order", () => {
+  const [header, row, other] = transactionFixture;
+  const originalId = "12abcdef12345678";
+  const conflictingId = "12abcdef12345679";
+  const gmail = `https://mail.google.com/mail/u/0/#inbox/${originalId}`;
+  const original = [...row.slice(0, 11), originalId, "", gmail];
+  const conflicting = [...other.slice(0, 11), conflictingId, "", ` ${gmail} `];
+  assert.equal(indexTransactionsById(parseTransactions([header, original])).get(originalId)?.cells, original);
+  for (const rows of [[original, conflicting], [conflicting, original]]) {
+    const index = indexTransactionsById(parseTransactions([header, ...rows]));
+    assert.equal(index.get(originalId), null);
+    assert.equal(index.get(conflictingId), null);
+  }
 });
 
 test("canonical editing requires the configured workbook, registered month, UUID, and matching source", () => {

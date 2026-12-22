@@ -10,3 +10,7 @@ export function displayAmount(amountMinor: number): string {
 export function displayDay(day: string): string {
   return DAY.format(new Date(`${day}T00:00:00Z`));
 }
+
+export function displayCard(card: string, ending?: string): string {
+  return ending ? `${card} ending in ${ending}` : card;
+}

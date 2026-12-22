@@ -364,7 +364,7 @@ body {
 }
 
 .dashboard__details {
-  grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   margin-block-start: 1.1rem;
 }
@@ -445,6 +445,23 @@ body {
   letter-spacing: -0.035em;
 }
 
+.report-panel__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  margin-block-end: 0.85rem;
+}
+
+.report-panel__link {
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .report-panel__description {
   margin-block: 0.3rem 0.95rem;
 }
@@ -461,7 +478,8 @@ body {
 
 .card-subtotals {
   display: grid;
-  gap: 0.95rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.95rem 1.5rem;
 }
 
 .card-subtotals__item {
@@ -481,8 +499,7 @@ body {
 }
 
 .card-subtotals__item dd,
-.contributions__total,
-.contributions__table td:last-child {
+.contributions__total {
   font-variant-numeric: tabular-nums;
 }
 
@@ -561,56 +578,6 @@ body {
 
 .contributions > .panel-empty {
   padding: 0.8rem 0.45rem;
-}
-
-.contributions__table {
-  width: 100%;
-  margin-block: 0.26rem 0.5rem;
-  border-collapse: collapse;
-  text-align: start;
-}
-
-.contributions__table th,
-.contributions__table td {
-  padding: 0.55rem 0.45rem;
-  border-bottom: 1px solid var(--border);
-  text-align: start;
-  vertical-align: top;
-}
-
-.contributions__table th {
-  font-weight: 610;
-}
-
-.contributions__table thead th {
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-
-.contributions__table tbody {
-  font-size: 0.875rem;
-}
-
-.contributions__table tbody th {
-  overflow-wrap: anywhere;
-}
-
-.contributions__table td:nth-child(2) {
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.contributions__table th:last-child,
-.contributions__table td:last-child {
-  text-align: end;
-  white-space: nowrap;
-}
-
-.contributions__category {
-  display: block;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 450;
 }
 
 .review-empty {
@@ -695,10 +662,6 @@ body {
   .dashboard__intro {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .dashboard__details {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .metric-card,

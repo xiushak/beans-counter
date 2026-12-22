@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { transactionIdFromEmail } from "./category-overrides";
 import { isUuid } from "../workbook/schema";
 import { isIsoDay, isMonth } from "../reports/date-filters";
 import { isSheetErrorText } from "../sheets/cells";
@@ -19,7 +20,7 @@ export const CANONICAL_HEADER = [
 const MILLISECONDS_PER_DAY = 86_400_000;
 const SHEETS_UNIX_EPOCH = 25_569;
 const PAGE_SIZE = 30;
-const FILTER_KEYS = ["q", "month", "from", "to", "card", "category", "page"] as const;
+const FILTER_KEYS = ["q", "month", "from", "to", "card", "category", "page", "deleted"] as const;
 const IDENTITY_COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14] as const;
 
 type RangeRows = readonly (readonly unknown[])[];
@@ -29,7 +30,6 @@ export type ParsedTransaction = {
   cells: readonly unknown[];
   sourceIndex: number;
   memo?: string;
-  timeEt?: string;
 };
 
 export function isTransactionKey(key: string): boolean {
@@ -45,11 +45,12 @@ export function parseTransactionFilters(params: URLSearchParams): TransactionFil
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   const page = params.get("page") ?? "1";
-  if (q.length > 150 || card.length > 150 || category.length > MAX_CATEGORY_LENGTH ||
+  const deleted = params.get("deleted");
+  if ((deleted !== null && deleted !== "1") || q.length > 150 || card.length > 150 || category.length > MAX_CATEGORY_LENGTH ||
     (month && !isMonth(month)) || (from && !isIsoDay(from)) || (to && !isIsoDay(to)) ||
     (from && to && from > to) || !/^[1-9]\d{0,3}$/.test(page)) return null;
 
-  return { q, month, from, to, card, category, page: Number(page) };
+  return { q, month, from, to, card, category, page: Number(page), ...(deleted === "1" ? { deleted } : {}) };
 }
 
 function assertHeader(rows: RangeRows, expected: readonly string[]) {
@@ -71,7 +72,7 @@ function transactionDate(value: unknown): string {
   return new Date((value - SHEETS_UNIX_EPOCH) * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
 }
 
-function transactionTime(value: unknown): string | undefined {
+export function transactionTime(value: unknown): string | undefined {
   if (typeof value !== "number") return textCell(value);
   if (!Number.isFinite(value) || value < 0 || value >= 1) throw new Error("Invalid transaction time");
 
@@ -148,6 +149,7 @@ export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
       summary: {
         key,
         date: transactionDate(cells[0]),
+        timeEt: transactionTime(cells[1]),
         card: textCell(cells[2])?.trim() || "Unknown card",
         cardEnding: cardEnding(cells[3]),
         merchant: textCell(cells[4]) || "Unknown merchant",
@@ -161,35 +163,57 @@ export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
       cells,
       sourceIndex: index,
       memo: textCell(cells[15]),
-      timeEt: transactionTime(cells[1]),
     }];
   });
 }
 
-export function filterTransactions(transactions: readonly ParsedTransaction[], filters: TransactionFilters) {
+export function indexTransactionsById(transactions: readonly ParsedTransaction[], fixture = false) {
+  const byId = new Map<string, ParsedTransaction | null>();
+  for (const transaction of transactions) {
+    const id = transaction.cells[11];
+    const emailId = fixture ? undefined : transactionIdFromEmail(transaction.cells[13]);
+    if (emailId && emailId !== id) byId.set(emailId, null);
+    if (typeof id !== "string" || !id) continue;
+    byId.set(id, (fixture || id === emailId) && !byId.has(id) ? transaction : null);
+  }
+  return byId;
+}
+
+export function filterTransactionRows<T extends { summary?: TransactionSummary; memo?: string; transactionId?: string }>(
+  transactions: readonly T[], filters: TransactionFilters,
+) {
   const q = filters.q.toLowerCase();
-  const matches = transactions.filter(({ summary, memo }) => {
+  const matches = transactions.filter(({ summary, memo, transactionId }) => {
+    if (!summary) {
+      return !filters.month && !filters.from && !filters.to && !filters.card && !filters.category &&
+        (!q || transactionId?.includes(q));
+    }
     if (filters.month && !summary.date.startsWith(filters.month)) return false;
     if ((filters.from && summary.date < filters.from) || (filters.to && summary.date > filters.to)) return false;
     if ((filters.card && summary.card !== filters.card) || (filters.category && summary.category !== filters.category)) {
       return false;
     }
     return !q || [summary.merchant, summary.card, summary.cardEnding, summary.type, summary.status,
-      summary.category, summary.subcategory, summary.tags, memo].some((value) => value?.toLowerCase().includes(q));
-  }).sort((a, b) => b.summary.date.localeCompare(a.summary.date));
+      summary.category, summary.subcategory, summary.tags, memo, transactionId].some((value) => value?.toLowerCase().includes(q));
+  }).sort((a, b) => (b.summary?.date ?? "").localeCompare(a.summary?.date ?? ""));
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const page = Math.min(filters.page, pageCount);
   const start = (page - 1) * PAGE_SIZE;
   const facets = (values: (string | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))].sort();
 
   return {
-    items: matches.slice(start, start + PAGE_SIZE).map(({ summary }) => summary),
+    rows: matches.slice(start, start + PAGE_SIZE),
     total: matches.length,
     page,
     pageCount,
-    cards: facets(transactions.map(({ summary }) => summary.card)),
-    categories: facets(transactions.map(({ summary }) => summary.category)),
+    cards: facets(transactions.map(({ summary }) => summary?.card)),
+    categories: facets(transactions.map(({ summary }) => summary?.category)),
   };
+}
+
+export function filterTransactions(transactions: readonly ParsedTransaction[], filters: TransactionFilters) {
+  const { rows, ...pagination } = filterTransactionRows(transactions, filters);
+  return { ...pagination, items: rows.map(({ summary }) => summary) };
 }
 
 export function parseWorkbookLocator(value: unknown, workbookId: string) {

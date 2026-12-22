@@ -1,13 +1,13 @@
+import { displayCard } from "../format";
 import { isSheetErrorText } from "../sheets/cells";
+import { grossReportEmailId } from "../transactions/deletion";
+import { GROSS_REPORT_HEADER, NET_REPORT_HEADER, matchesGrossTransaction, matchesNetTransaction } from "../transactions/report-identity";
+import { indexTransactionsById, parseTransactions, transactionTime, type ParsedTransaction } from "../transactions/data";
+import { transactionFixture } from "../transactions/fixtures";
 import { monthlyReportFixture } from "./fixtures";
 import { isReportMonth, type CardSubtotal, type MonthlyReport, type ReportContribution } from "./types";
 
 export const REPORT_RANGES = ["'Budget Data'!A5:G4000", "'Budget Data'!S5:AE4000"];
-const GROSS_HEADER = ["Date", "Time", "Card", "Ending", "Merchant", "Type", "Amount"];
-const NET_HEADER = [
-  "Date", "Card", "Merchant", "Type", "Amount", "Status", "Category",
-  "Subcategory", "Tags", "Transaction ID", "Monthly row URL", "Gmail URL", "Budget spending",
-];
 const SHEETS_UNIX_EPOCH = 25_569;
 const MILLISECONDS_PER_DAY = 86_400_000;
 const WORKBOOK_MONTH = new Intl.DateTimeFormat("en-US", {
@@ -39,7 +39,7 @@ function readRows(range: SheetsRange | undefined, header: readonly string[]) {
   }
 
   return range.slice(1).flatMap((cells, index) => {
-    if (cells.every((value) => value == null || value === "")) return [];
+    if (cells.slice(0, header.length).every((value) => value == null || value === "")) return [];
     return [{ cells, date: reportDate(cells[0]), index }];
   });
 }
@@ -51,6 +51,10 @@ function cellText(value: unknown): string {
   }
 
   return value;
+}
+
+function optionalText(value: unknown): string | undefined {
+  return typeof value === "string" && !isSheetErrorText(value) ? value.trim() || undefined : undefined;
 }
 
 function cardEnding(value: unknown): string {
@@ -89,14 +93,39 @@ export function filterMonthlyNet(rows: ReportContribution[], category: string) {
   return { rows: matches, amountMinor: matches.reduce((total, row) => sumMinor(total, row.amountMinor), 0) };
 }
 
+function reportTransactionIndex(ranges: readonly SheetsRange[], source: MonthlyReport["source"]) {
+  const canonical = ranges[2] ?? (source === "fixture" ? transactionFixture : undefined);
+  if (!canonical) return new Map<string, ParsedTransaction | null>();
+  try {
+    return indexTransactionsById(parseTransactions(canonical), source === "fixture");
+  } catch {
+    // A malformed detail range does not make the financial report unavailable.
+    return new Map<string, ParsedTransaction | null>();
+  }
+}
+
+function optionalReportTime(value: unknown) {
+  try {
+    return transactionTime(value);
+  } catch {
+    return undefined;
+  }
+}
+
 export function buildMonthlyReport(
   ranges: readonly SheetsRange[],
   requestedMonth?: string,
   now = new Date(),
   source: MonthlyReport["source"] = "fixture",
 ): MonthlyReport {
-  const grossRows = readRows(ranges[0], GROSS_HEADER);
-  const netRows = readRows(ranges[1], NET_HEADER);
+  const grossRows = readRows(ranges[0], GROSS_REPORT_HEADER);
+  const netRows = readRows(ranges[1], NET_REPORT_HEADER);
+  const transactions = reportTransactionIndex(ranges, source);
+  const netRowsById = new Map<string, number>();
+  for (const { cells } of netRows) {
+    const id = cells[9];
+    if (typeof id === "string") netRowsById.set(id, (netRowsById.get(id) ?? 0) + 1);
+  }
   const dates = [...grossRows, ...netRows].map((row) => row.date);
   const availableMonths = [...new Set(dates.map((date) => date.slice(0, 7)))].sort().reverse();
   const latestClosedMonth = workbookMonth(now, 1);
@@ -105,6 +134,8 @@ export function buildMonthlyReport(
   if (!isReportMonth(month)) throw new Error("Invalid report month");
 
   const subtotals = new Map<string, CardSubtotal>();
+  const grossStatusColumn = ranges[0]?.[0]?.[7];
+  const hasGrossStatus = grossStatusColumn === "Status" || grossStatusColumn === "Alert status";
   const gross = grossRows.filter((row) => row.date.startsWith(month)).flatMap(({ cells, date, index }) => {
     const card = cellText(cells[2]).trim();
     const type = cellText(cells[5]).trim();
@@ -113,14 +144,23 @@ export function buildMonthlyReport(
     const amountMinor = amountInMinorUnits(cells[6]);
     const ending = cardEnding(cells[3]);
     const key = JSON.stringify([card, ending]);
+    const cardLabel = displayCard(card, ending);
     const subtotal = subtotals.get(key);
     subtotals.set(key, {
       key,
-      label: ending ? `${card} ending in ${ending}` : card,
+      label: cardLabel,
       amountMinor: sumMinor(subtotal?.amountMinor ?? 0, amountMinor),
     });
 
-    return [{ key: `gross-${index}`, date, card: key, label: cellText(cells[4]) || card, amountMinor }];
+    const id = grossReportEmailId(cells, ranges[0]?.[0]);
+    const candidate = id ? transactions.get(id) : undefined;
+    const detail = candidate && matchesGrossTransaction(cells, candidate.cells) ? candidate.summary : undefined;
+    return [{
+      key: `gross-${index}`, date, card: key, cardLabel, label: cellText(cells[4]) || card, amountMinor, type,
+      timeEt: detail?.timeEt ?? optionalReportTime(cells[1]),
+      status: (hasGrossStatus ? optionalText(cells[7]) : undefined) ?? detail?.status,
+      ...(detail ? { transactionKey: detail.key, category: detail.category, subcategory: detail.subcategory } : {}),
+    }];
   });
 
   const net = netRows.filter((row) => row.date.startsWith(month)).flatMap(({ cells, date, index }) => {
@@ -129,12 +169,25 @@ export function buildMonthlyReport(
     if (amountMinor === 0) return [];
 
     const card = cellText(cells[1]).trim();
+    const id = cells[9];
+    const candidate = typeof id === "string" ? transactions.get(id) : undefined;
+    const detail = candidate && matchesNetTransaction(cells, candidate.cells, source === "fixture") ? candidate.summary : undefined;
+    const category = cellText(cells[6]) || undefined;
+    const subcategory = optionalText(cells[7]);
+    // An exact full-amount source can supply missing display metadata. Keep allocation categories as authored.
+    const isFullSource = detail && typeof id === "string" && netRowsById.get(id) === 1 &&
+      cells[4] === candidate?.cells[6] && category?.trim() === detail.category;
     return [{
       key: `net-${index}`,
       date,
       label: cellText(cells[2]) || card || "Unlabeled transaction",
       card: card || undefined,
-      category: cellText(cells[6]) || undefined,
+      cardLabel: card ? displayCard(card, detail?.cardEnding) : undefined,
+      type: optionalText(cells[3]),
+      status: optionalText(cells[5]),
+      category,
+      subcategory: subcategory || (isFullSource ? detail.subcategory : undefined),
+      ...(detail ? { transactionKey: detail.key, timeEt: detail.timeEt } : {}),
       amountMinor,
     }];
   });
@@ -175,8 +228,8 @@ export async function loadMonthlyReport(month?: string, accessToken?: string): P
   try {
     if (source === "fixture") return buildMonthlyReport(monthlyReportFixture, selectedMonth, now);
     if (source === "sheets" && accessToken) {
-      const { readReportRanges } = await import("../sheets/client");
-      const result = await readReportRanges(REPORT_RANGES, accessToken);
+      const { readDeletionAwareReportRanges } = await import("../transactions/deletion-workbook");
+      const result = await readDeletionAwareReportRanges(accessToken, REPORT_RANGES);
       if (!result.ok) {
         // Report only a fixed category. Google error payloads can include private request details.
         console.warn("[reports] Sheets read failed", result.reason);

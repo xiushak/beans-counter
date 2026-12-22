@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import Form from "next/form";
+import Link from "next/link";
+import { displayAmount } from "@/lib/format";
 import { filterMonthlyNet, netCategory } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "./beansprout-portrait";
+import { ContributionList } from "./contribution-list";
 import { ReportMonth } from "./report-month";
 import type {
   CardSubtotal,
   MonthlyReport,
-  ReportContribution,
   ReportUnavailableReason,
 } from "@/lib/reports/types";
 
@@ -32,21 +34,12 @@ const dayFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-const amountFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
-
 function formatMonth(month: string) {
   return monthFormatter.format(new Date(`${month}-01T00:00:00Z`));
 }
 
 function formatDay(day: string) {
   return dayFormatter.format(new Date(`${day}T00:00:00Z`));
-}
-
-function formatAmount(amountMinor: number) {
-  return amountFormatter.format(amountMinor / 100);
 }
 
 function ReportFilters({ month, availableMonths, category, categories }: Pick<MonthlyReport, "month" | "availableMonths"> & {
@@ -90,7 +83,7 @@ function MetricCard({ title, amountMinor, explanation, emphasis = false }: {
   return (
     <article className={emphasis ? "metric-card metric-card--emphasis" : "metric-card"}>
       <h2>{title}</h2>
-      <p className="metric-card__amount">{formatAmount(amountMinor)}</p>
+      <p className="metric-card__amount">{displayAmount(amountMinor)}</p>
       <p className="metric-card__description">{explanation}</p>
     </article>
   );
@@ -108,7 +101,7 @@ function CardSubtotals({ cards, grossMinor }: { cards: CardSubtotal[]; grossMino
           {cards.map((card) => (
             <div className="card-subtotals__item" key={card.key}>
               <dt>{card.label}</dt>
-              <dd>{formatAmount(card.amountMinor)}</dd>
+              <dd>{displayAmount(card.amountMinor)}</dd>
               {grossMinor > 0 && card.amountMinor >= 0 && (
                 <dd className="card-subtotals__meter-cell" aria-hidden="true">
                   <meter
@@ -127,46 +120,14 @@ function CardSubtotals({ cards, grossMinor }: { cards: CardSubtotal[]; grossMino
   );
 }
 
-function ContributionList({ title, rows, amountMinor, initialOpen = false }: {
-  title: string;
-  rows: ReportContribution[];
-  amountMinor: number;
-  initialOpen?: boolean;
-}) {
+function BreakdownHeading({ month }: { month: string }) {
   return (
-    <details className="contributions" open={initialOpen}>
-      <summary className="contributions__summary">
-        <span className="contributions__name">{title}</span>
-        <span className="contributions__total">{formatAmount(amountMinor)}</span>
-        <span className="contributions__chevron" aria-hidden="true" />
-      </summary>
-      {rows.length === 0 ? (
-        <p className="panel-empty">No contributing transactions.</p>
-      ) : (
-        <table className="contributions__table">
-          <caption className="sr-only">Transactions contributing to {title.toLowerCase()}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Transaction</th>
-              <th scope="col">Date</th>
-              <th scope="col">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.key}>
-                <th scope="row">
-                  {row.label}
-                  {row.category && <span className="contributions__category">{row.category}</span>}
-                </th>
-                <td><time dateTime={row.date}>{formatDay(row.date)}</time></td>
-                <td>{formatAmount(row.amountMinor)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </details>
+    <div className="report-panel__heading">
+      <h2 id="contributions-heading">Transaction breakdown</h2>
+      <Link className="report-panel__link" href={`/transactions?month=${month}`} prefetch={false}>
+        Browse month’s transactions
+      </Link>
+    </div>
   );
 }
 
@@ -217,10 +178,10 @@ export function Dashboard({ report, category = "", sessionControl }: {
               amountMinor={filtered.amountMinor}
               explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
             />
-            <section className="report-panel category-breakdown" aria-labelledby="category-breakdown-heading">
-              <h2 id="category-breakdown-heading">Transaction breakdown</h2>
+            <section className="report-panel category-breakdown" aria-labelledby="contributions-heading">
+              <BreakdownHeading month={report.month} />
               {filtered.rows.length ? (
-                <ContributionList title={category} rows={filtered.rows} amountMinor={filtered.amountMinor} initialOpen />
+                <ContributionList title={category} rows={filtered.rows} amountMinor={filtered.amountMinor} initialOpen net />
               ) : <p className="panel-empty">No net spending in this category for this month.</p>}
             </section>
           </>
@@ -228,32 +189,33 @@ export function Dashboard({ report, category = "", sessionControl }: {
           <>
             <div className="dashboard__metrics">
               <MetricCard
+                title="Net budget spending"
+                amountMinor={report.netBudgetSpendingMinor}
+                explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
+              />
+              <MetricCard
                 emphasis
                 title="Gross card charges"
                 amountMinor={report.grossCardChargesMinor}
                 explanation="Card purchases before refunds, including unverified charge alerts."
               />
-              <MetricCard
-                title="Net budget spending"
-                amountMinor={report.netBudgetSpendingMinor}
-                explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
-              />
             </div>
             <div className="dashboard__details">
               <CardSubtotals cards={report.grossByCard} grossMinor={report.grossCardChargesMinor} />
               <section className="report-panel" aria-labelledby="contributions-heading">
-                <h2 id="contributions-heading">Transaction breakdown</h2>
-                <p className="report-panel__description">See which amounts contribute to each total.</p>
-                <ContributionList
-                  title="Gross card charges"
-                  rows={report.contributions.gross}
-                  amountMinor={report.grossCardChargesMinor}
-                  initialOpen
-                />
+                <BreakdownHeading month={report.month} />
                 <ContributionList
                   title="Net budget spending"
                   rows={report.contributions.net}
                   amountMinor={report.netBudgetSpendingMinor}
+                  initialOpen={report.contributions.net.length > 0}
+                  net
+                />
+                <ContributionList
+                  title="Gross card charges"
+                  rows={report.contributions.gross}
+                  amountMinor={report.grossCardChargesMinor}
+                  initialOpen={report.contributions.net.length === 0}
                 />
               </section>
             </div>

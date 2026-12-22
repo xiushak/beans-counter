@@ -4,8 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
+import { TransactionOptions } from "@/components/transactions/transaction-dialog";
+import { TransactionCategory, TransactionTimestamp } from "@/components/transactions/transaction-metadata";
 import { isDecision, reviewSnapshot, type DecisionKind, type ReviewItem, type ReviewQueue } from "@/lib/review/queue";
-import { isCategoryTransactionId } from "@/lib/transactions/category-overrides";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 import type { WorkbookEdit } from "@/lib/workbook/schema";
 import { MerchantRuleEditor } from "./merchant-rule-editor";
@@ -161,7 +162,16 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
           {items.map(({ item, itemKey, key, draft, hasPending }) => (
             <details key={key} className="contributions">
               <summary className="contributions__summary">
-                <span className="break-words">{item.merchant || "Unlabeled transaction"}<small className="block font-normal">{item.date} · {item.reason || "Review needed"}{item.recordedDecision && ` · ${item.recordedDecision.decision} recorded`}</small></span>
+                <span className="break-words">
+                  {item.merchant || "Unlabeled transaction"}
+                  <small className="block font-normal">
+                    <TransactionTimestamp date={item.date} timeEt={item.transaction?.timeEt} /> · {item.reason || "Review needed"}
+                    {item.recordedDecision && ` · ${item.recordedDecision.decision} recorded`}
+                  </small>
+                  {item.transaction && <small className="block font-normal">
+                    <TransactionCategory category={item.transaction.category} subcategory={item.transaction.subcategory} />
+                  </small>}
+                </span>
                 <span>{money.format(item.amountMinor / 100)}</span><span aria-hidden="true" className="contributions__chevron" />
               </summary>
               <div className="px-3 py-4 grid gap-3 text-sm">
@@ -174,11 +184,12 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                   <p className="flex flex-wrap gap-x-4">
                     {item.sourceUrl && <a className="underline" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">Open workbook row</a>}
                     {item.emailUrl && <a className="underline" href={item.emailUrl} target="_blank" rel="noopener noreferrer">Open source in Gmail</a>}
-                    {isCategoryTransactionId(item.transactionId) &&
-                      <Link className="underline" href={`/transactions/email-${item.transactionId}#one-off-category`} prefetch={false}>Categorize this transaction</Link>}
                     {!item.sourceUrl && !item.emailUrl && "No verified source links available."}
                   </p>
                 </div>
+                {item.transaction && <div className="flex justify-end">
+                  <TransactionOptions transactionKey={item.transaction.key} merchant={item.merchant} />
+                </div>}
                 {queue.ruleEditor?.canAdd && item.merchant.trim() && <button type="button" className="account-action justify-self-start"
                   onClick={() => {
                     setRuleDraft((draft) => ({ merchant: item.merchant, version: draft.version + 1 }));

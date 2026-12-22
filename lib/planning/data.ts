@@ -1,3 +1,8 @@
+import {
+  isReimbursementAmount, resolveReimbursement, type ReimbursementFigures, type ReimbursementOverride,
+} from "../transactions/reimbursement-data";
+import type { TransactionSummary } from "../transactions/types";
+
 type SheetRow = readonly unknown[];
 type SheetRows = readonly SheetRow[];
 
@@ -81,21 +86,102 @@ export function readSubscriptions([schedule, recurring]: readonly SheetRows[]) {
   return { bills, detected };
 }
 
-export function readReimbursements([reimbursements, allocations]: readonly SheetRows[]) {
-  const charges = dataRows(reimbursements, REIMBURSEMENT_HEADERS).flatMap((row, index) => {
-    const id = text(row[0]);
-    if (!id) return [];
+function readReimbursementRow(row: SheetRow) {
+  try {
+    const originalMinor = money(row[3]);
+    const expectedMinor = money(row[4]);
+    const receivedMinor = money(row[5]);
+    const owedMinor = money(row[6]);
+    const netMinor = money(row[8]);
+    for (const amount of [originalMinor, expectedMinor, receivedMinor]) {
+      if (amount !== null && !isReimbursementAmount(amount)) {
+        return null;
+      }
+    }
+    return {
+      balance: { originalMinor, expectedMinor, receivedMinor, owedMinor, netMinor, status: text(row[9]) },
+      date: date(row[1]),
+      merchant: text(row[2]),
+    };
+  } catch {
+    return null;
+  }
+}
+
+type WorkbookReimbursement = {
+  date: string | null;
+  merchant: string;
+  balances: (ReimbursementFigures | null)[];
+};
+
+export function readReimbursementCharges(reimbursements: SheetRows) {
+  const charges = new Map<string, WorkbookReimbursement>();
+  for (const row of dataRows(reimbursements, REIMBURSEMENT_HEADERS)) {
+    const transactionId = text(row[0]);
+    if (!transactionId) continue;
+    const parsed = readReimbursementRow(row);
+    const existing = charges.get(transactionId);
+    if (existing) {
+      existing.balances.push(parsed?.balance ?? null);
+    } else {
+      charges.set(transactionId, {
+        date: parsed?.date ?? null, merchant: parsed?.merchant ?? "", balances: [parsed?.balance ?? null],
+      });
+    }
+  }
+  return charges;
+}
+
+type VerifiedCharge = Pick<TransactionSummary, "date" | "timeEt" | "merchant" | "amountMinor" | "category" | "subcategory">;
+
+type ReimbursementView = {
+  overrides: ReadonlyMap<string, ReimbursementOverride>;
+  verifiedCharges: ReadonlyMap<string, VerifiedCharge> | undefined;
+  isDeleted: (transactionId: string) => boolean;
+};
+
+export function readReimbursements([reimbursements, allocations]: readonly SheetRows[], view?: ReimbursementView) {
+  if (view && !view.verifiedCharges && [...view.overrides].some(([id, override]) =>
+    override.expectedMinor !== null && !view.isDeleted(id))) {
+    throw new Error("Active reimbursement overrides require verified charges.");
+  }
+  const workbookCharges = readReimbursementCharges(reimbursements);
+  const transactionIds = new Set([...workbookCharges.keys(), ...(view?.overrides.keys() ?? [])]);
+  const charges = [...transactionIds].flatMap((transactionId) => {
+    if (view?.isDeleted(transactionId)) return [];
+    const workbook = workbookCharges.get(transactionId);
+    const canonical = view?.verifiedCharges?.get(transactionId);
+    const resolved = resolveReimbursement({
+      originalMinor: canonical?.amountMinor, workbook: workbook?.balances ?? [],
+      override: view?.overrides.get(transactionId),
+    });
+    if (!workbook && !resolved.balance) return [];
+    const verified = resolved.issue === "workbook" ? undefined : canonical;
     return [{
-      key: index, date: date(row[1]), merchant: text(row[2]), original: money(row[3]),
-      expected: money(row[4]), received: money(row[5]), owed: money(row[6]), net: money(row[8]), status: text(row[9]),
+      key: `${workbook ? "workbook" : "manual"}:${transactionId}`,
+      transactionId,
+      date: verified?.date ?? workbook?.date ?? null,
+      merchant: verified?.merchant ?? workbook?.merchant ?? "",
+      timeEt: verified?.timeEt,
+      category: verified?.category,
+      subcategory: verified?.subcategory,
+      original: resolved.balance?.originalMinor ?? null,
+      expected: resolved.balance?.expectedMinor ?? null,
+      received: resolved.balance?.receivedMinor ?? null,
+      owed: resolved.balance?.owedMinor ?? null,
+      net: resolved.balance?.netMinor ?? null,
+      status: resolved.balance?.status ?? "",
+      issue: resolved.issue,
+      manuallyTracked: resolved.source === "manual",
+      transactionKey: verified ? `email-${transactionId}` : undefined,
     }];
   }).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 
   const splits = dataRows(allocations, SPLIT_HEADERS).flatMap((row, index) => {
     const transactionId = text(row[0]);
-    if (!transactionId) return [];
+    if (!transactionId || view?.isDeleted(transactionId)) return [];
     return [{
-      key: index, transactionId, amount: money(row[1]), category: text(row[2]),
+      key: `split:${index}`, transactionId, amount: money(row[1]), category: text(row[2]),
       subcategory: text(row[3]), tag: text(row[4]), status: text(row[5]),
     }];
   });

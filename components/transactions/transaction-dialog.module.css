@@ -1,0 +1,142 @@
+.iconButton {
+  display: inline-grid;
+  flex: none;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  place-items: center;
+  border-radius: 0.55rem;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.iconButton:hover {
+  background: var(--surface-soft);
+}
+
+.iconButton:focus-visible, .deleteButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0.13rem;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: min(47rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: min(53rem, calc(100dvh - 2rem));
+  margin: auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.1rem;
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 1.25rem 4rem rgb(48 42 40 / 22%);
+}
+
+.dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.dialog::backdrop {
+  background: rgb(48 42 40 / 42%);
+}
+
+.dialogHeader, .dialogBody {
+  padding: clamp(0.95rem, 3vw, 1.45rem);
+}
+
+.dialogHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.9rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.dialogHeader h2 {
+  overflow-wrap: anywhere;
+  font: 550 clamp(1.65rem, 5vw, 2.35rem) / 1.08 var(--display-font);
+  letter-spacing: -0.035em;
+}
+
+.dialogHeader p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.7rem;
+  margin-block-start: 0.45rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dialogHeader p strong {
+  color: var(--accent);
+  font-size: 1.08rem;
+}
+
+.dialogBody {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.workspace {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.workspace > button {
+  justify-self: start;
+}
+
+.deletion, .confirm, .loadError {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: start;
+}
+
+.confirm, .loadError {
+  width: 100%;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface-soft);
+  overflow-wrap: anywhere;
+}
+
+.loadError:has(+ .workspace) {
+  margin-block-end: 0.85rem;
+}
+
+.deleteButton {
+  min-height: 2.6rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.5rem;
+  color: #8a342c;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.deleteButton:hover {
+  background: var(--surface-soft);
+}
+
+.confirmDelete {
+  background: #8a342c;
+  color: white;
+}
+
+.confirmDelete:hover {
+  background: #6f2922;
+}
+
+.deleteButton:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
