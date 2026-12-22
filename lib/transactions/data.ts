@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { hasCategoryEmail } from "./category-overrides";
 import { isUuid } from "../workbook/schema";
 import { isIsoDay, isMonth } from "../reports/date-filters";
 import { isSheetErrorText } from "../sheets/cells";
@@ -19,7 +20,7 @@ export const CANONICAL_HEADER = [
 const MILLISECONDS_PER_DAY = 86_400_000;
 const SHEETS_UNIX_EPOCH = 25_569;
 const PAGE_SIZE = 30;
-const FILTER_KEYS = ["q", "month", "from", "to", "card", "category", "page"] as const;
+const FILTER_KEYS = ["q", "month", "from", "to", "card", "category", "page", "deleted"] as const;
 const IDENTITY_COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14] as const;
 
 type RangeRows = readonly (readonly unknown[])[];
@@ -29,7 +30,6 @@ export type ParsedTransaction = {
   cells: readonly unknown[];
   sourceIndex: number;
   memo?: string;
-  timeEt?: string;
 };
 
 export function isTransactionKey(key: string): boolean {
@@ -45,11 +45,12 @@ export function parseTransactionFilters(params: URLSearchParams): TransactionFil
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   const page = params.get("page") ?? "1";
-  if (q.length > 150 || card.length > 150 || category.length > MAX_CATEGORY_LENGTH ||
+  const deleted = params.get("deleted");
+  if ((deleted !== null && deleted !== "1") || q.length > 150 || card.length > 150 || category.length > MAX_CATEGORY_LENGTH ||
     (month && !isMonth(month)) || (from && !isIsoDay(from)) || (to && !isIsoDay(to)) ||
     (from && to && from > to) || !/^[1-9]\d{0,3}$/.test(page)) return null;
 
-  return { q, month, from, to, card, category, page: Number(page) };
+  return { q, month, from, to, card, category, page: Number(page), ...(deleted === "1" ? { deleted } : {}) };
 }
 
 function assertHeader(rows: RangeRows, expected: readonly string[]) {
@@ -71,7 +72,7 @@ function transactionDate(value: unknown): string {
   return new Date((value - SHEETS_UNIX_EPOCH) * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
 }
 
-function transactionTime(value: unknown): string | undefined {
+export function transactionTime(value: unknown): string | undefined {
   if (typeof value !== "number") return textCell(value);
   if (!Number.isFinite(value) || value < 0 || value >= 1) throw new Error("Invalid transaction time");
 
@@ -148,6 +149,7 @@ export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
       summary: {
         key,
         date: transactionDate(cells[0]),
+        timeEt: transactionTime(cells[1]),
         card: textCell(cells[2])?.trim() || "Unknown card",
         cardEnding: cardEnding(cells[3]),
         merchant: textCell(cells[4]) || "Unknown merchant",
@@ -161,9 +163,19 @@ export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
       cells,
       sourceIndex: index,
       memo: textCell(cells[15]),
-      timeEt: transactionTime(cells[1]),
     }];
   });
+}
+
+export function indexTransactionsById(transactions: readonly ParsedTransaction[], fixture = false) {
+  const byId = new Map<string, ParsedTransaction | null>();
+  for (const transaction of transactions) {
+    const id = transaction.cells[11];
+    if (typeof id !== "string" || !id) continue;
+    const verified = fixture || hasCategoryEmail(id, transaction.cells[13]);
+    byId.set(id, verified && !byId.has(id) ? transaction : null);
+  }
+  return byId;
 }
 
 export function filterTransactions(transactions: readonly ParsedTransaction[], filters: TransactionFilters) {

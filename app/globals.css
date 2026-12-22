@@ -597,9 +597,9 @@ body {
 
 .contributions__table td:nth-child(2) {
   color: var(--muted);
-  white-space: nowrap;
 }
 
+.contributions__table .contributions__amount,
 .contributions__table th:last-child,
 .contributions__table td:last-child {
   text-align: end;

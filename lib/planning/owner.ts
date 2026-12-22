@@ -2,6 +2,12 @@ import "server-only";
 
 import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
+import { parseTransactions, TRANSACTION_RANGE } from "@/lib/transactions/data";
+import { isTransactionDeleted } from "@/lib/transactions/deletion";
+import { readTransactionDeletions } from "@/lib/transactions/deletion-workbook";
+import { readReimbursementTracker, verifiedReimbursementCharges } from "@/lib/transactions/reimbursements";
+import { reimbursementBalancesRange } from "@/lib/transactions/reimbursement-data";
+import { workbookTabs } from "@/lib/workbook/sheets";
 import {
   readReimbursements, readSubscriptions, RECURRING_HEADERS, REIMBURSEMENT_HEADERS, SCHEDULE_HEADERS, SPLIT_HEADERS,
 } from "./data";
@@ -36,14 +42,39 @@ export function getSubscriptionsForOwner() {
   );
 }
 
-export function getReimbursementsForOwner() {
-  return loadForOwner(
-    ["'Reimbursements'!A6:K1000", "'Transaction Review'!R6:W4500"],
-    readReimbursements,
-    [
+export async function getReimbursementsForOwner() {
+  const source = await getOwnerWorkbookSource();
+  if (source.kind === "signed-out") return { status: "signed-out" } as const;
+  if (source.kind === "fixture") {
+    return { status: "ready", source: "fixture", data: readReimbursements([
       [REIMBURSEMENT_HEADERS, ["sample-charge", 46350, "Sample shared dinner", 80, 40, 25, 15, 40, 55, "Partial"]],
       [SPLIT_HEADERS, ["sample-charge", 45, "Dining", "Restaurants", "", "Ready"],
         ["sample-charge", 35, "Entertainment", "Events", "", "Ready"]],
-    ],
-  );
+    ]) } as const;
+  }
+  const id = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
+  if (source.kind !== "sheets" || !id) return { status: "unavailable" } as const;
+
+  try {
+    const access = { id, token: source.accessToken };
+    const [tabs, result] = await Promise.all([
+      workbookTabs(access),
+      readReportRanges([reimbursementBalancesRange, "'Transaction Review'!R6:W4500", TRANSACTION_RANGE], source.accessToken),
+    ]);
+    if (result.ok) {
+      const [balances, allocations, transactions] = result.ranges;
+      const [tracker, deletions] = await Promise.all([
+        readReimbursementTracker(access, tabs), readTransactionDeletions(source.accessToken, tabs),
+      ]);
+      const data = readReimbursements([balances, allocations], {
+        overrides: tracker.overrides,
+        verifiedCharges: verifiedReimbursementCharges(parseTransactions(transactions)),
+        isDeleted: (transactionId) => isTransactionDeleted(deletions, transactionId),
+      });
+      return { status: "ready", source: "sheets", data } as const;
+    }
+  } catch {
+    // Never show old balances as if they incorporated unreadable tracking inputs.
+  }
+  return { status: "unavailable" } as const;
 }

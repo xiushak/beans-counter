@@ -7,14 +7,19 @@ import {
   recordIdColumn, recordIdHeader, resolveRegisteredMonth, sourceIdentity, TRANSACTION_HEADER,
 } from "@/lib/transactions/data";
 import { isMonth } from "@/lib/reports/date-filters";
+import { isTransactionDeleted } from "@/lib/transactions/deletion";
+import { planTransactionDeletion, readTransactionDeletions, transactionDeletionTabDefinition } from "@/lib/transactions/deletion-workbook";
+import { reimbursementTabDefinition } from "@/lib/transactions/reimbursement-data";
+import { planReimbursementEdit } from "@/lib/transactions/reimbursements";
 import {
   categoryFormulaRange, categoryIdentityRange, categoryOverrideHeaders, categoryOverrideRange, categoryOverrideTab,
-  hasCategoryOverrideFormula, hasUniqueCategoryIdentity, readCategoryOverride, wrapCategoryFormula,
+  hasCategoryOverrideFormula, hasUniqueCategoryIdentity, readCategoryOverride, transactionIdFromEmail, wrapCategoryFormula,
 } from "@/lib/transactions/category-overrides";
 import {
   CATEGORY_ADDITIONS_END, CATEGORY_ADDITIONS_RANGE, CATEGORY_ADDITIONS_START, CATEGORY_RULE_OPTIONS_RANGE,
   categoryAdditionHeaders, categoryRuleOptions, merchantRuleKey, MERCHANT_RULES_RANGE, merchantRuleHeaders,
 } from "@/lib/review/merchant-rules";
+import { auditHeaderRange, auditHeaders } from "./history";
 import { isUuid, type EditReceipt, type WorkbookEdit } from "./schema";
 import type { WorkbookWriteAccess } from "./access";
 import {
@@ -22,14 +27,13 @@ import {
   WorkbookWriteError, type SheetRequest, type WorkbookTab,
 } from "./sheets";
 
-const auditHeaders = [
-  "Operation ID", "Operation SHA-256", "Type", "Applied At", "Actor", "State", "Result", "Target", "Before", "After",
-];
 const layoutHeaders = ["Revision", "Charts"];
 const tabDefinitions = [
   { title: "Change History", headers: auditHeaders, rowCount: 5002 },
   { title: "Dashboard Config", headers: layoutHeaders, rowCount: 2 },
   { title: "Review Decisions", headers: reviewDecisionHeader, rowCount: 5002 },
+  reimbursementTabDefinition,
+  transactionDeletionTabDefinition,
 ];
 const editMarkerColumnNumber = 29;
 const categoryChoicesColumn = 14;
@@ -139,6 +143,12 @@ export function assignMissingRecordIds(access: WorkbookWriteAccess) {
   });
 }
 
+async function requireActiveTransaction(access: WorkbookWriteAccess, tabs: WorkbookTab[], transactionId?: string) {
+  if (transactionId && isTransactionDeleted(await readTransactionDeletions(access.token, tabs), transactionId)) {
+    throw new WorkbookWriteError("Restore this transaction before making changes.", 409);
+  }
+}
+
 async function correctTransaction(access: WorkbookWriteAccess, tabs: WorkbookTab[],
   payload: Extract<WorkbookEdit, { type: "transaction.correct" }>["payload"]): Promise<Mutation> {
   const month = tab(tabs, payload.sheet);
@@ -169,6 +179,7 @@ async function correctTransaction(access: WorkbookWriteAccess, tabs: WorkbookTab
       typeof cells[0]?.userEnteredValue?.numberValue !== "number") {
     throw new WorkbookWriteError("The transaction moved or changed. Reopen it before saving.", 409);
   }
+  await requireActiveTransaction(access, tabs, transactionIdFromEmail(effectiveValue(cells[8])));
   if (marker !== "" && marker !== "Edited") throw new WorkbookWriteError("The transaction edit marker is unexpected.", 422);
 
   const requests: SheetRequest[] = [];
@@ -304,6 +315,7 @@ async function setTransactionCategory(
   { requestId, payload }: Extract<WorkbookEdit, { type: "transaction.category.set" }>,
 ): Promise<Mutation> {
   const { transactionId, category, subcategory, expectedRevision } = payload;
+  await requireActiveTransaction(access, tabs, transactionId);
   const budget = tab(tabs, "Budget Data");
   const overrides = tabs.find(({ title }) => title === categoryOverrideTab);
   const [[identities], [formulaCell], [settings, additions], [overrideRows]] = await Promise.all([
@@ -400,6 +412,8 @@ async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: 
   const { requestId } = edit;
   if (edit.type === "transaction.correct") return correctTransaction(access, tabs, edit.payload);
   if (edit.type === "transaction.category.set") return setTransactionCategory(access, tabs, edit);
+  if (edit.type === "transaction.reimbursement.set") return planReimbursementEdit(access, tabs, edit);
+  if (edit.type === "transaction.deletion.set") return planTransactionDeletion(access, tabs, edit);
   if (edit.type === "category.add") return addCategory(access, tabs, edit.payload);
   if (edit.type === "merchant.rule.add") return addMerchantRule(access, tabs, edit.payload);
   if (edit.type === "dashboard.save") {
@@ -425,6 +439,7 @@ async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: 
     throw new WorkbookWriteError("The review journal needs maintenance before adding another decision.", 422);
   }
   const { transactionId, expected, expectedLatestOperationId, decision, note } = edit.payload;
+  await requireActiveTransaction(access, tabs, transactionId);
   const item = queue.items.find((item) => item.canPropose && item.transactionId === transactionId);
   if (!item || !matchesReviewSnapshot(item, expected)) {
     throw new WorkbookWriteError("The review item changed. Refresh the queue before saving.", 409);
@@ -442,7 +457,7 @@ export function writeWorkbookEdit(access: WorkbookWriteAccess, edit: WorkbookEdi
   return withWorkbookWrite(access, async () => {
     const tabs = await workbookTabs(access);
     const history = tab(tabs, "Change History");
-    await verifyHeaders(access, "'Change History'!A1:J1", auditHeaders);
+    await verifyHeaders(access, auditHeaderRange, auditHeaders);
     const [rows] = await readSheetValues(access, ["'Change History'!A2:G5002"]);
     const digest = createHash("sha256").update(JSON.stringify(edit)).digest("hex");
     const matches = rows.filter(([id]) => id === edit.requestId);

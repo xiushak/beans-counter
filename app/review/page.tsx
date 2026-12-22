@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { TransactionDialogProvider } from "@/components/transactions/transaction-dialog";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { getOwnerReviewQueue } from "@/lib/review/owner-queue";
 import { ReviewPanel } from "./review-panel";
@@ -16,7 +17,9 @@ async function OwnerReview() {
       <WorkspaceNav current="/review" />
       <main className="dashboard-frame dashboard">
         <div className="dashboard__intro"><h1>Transaction review</h1></div>
-        <ReviewPanel queue={queue} />
+        <TransactionDialogProvider>
+          <ReviewPanel queue={queue} />
+        </TransactionDialogProvider>
       </main>
     </>
   );

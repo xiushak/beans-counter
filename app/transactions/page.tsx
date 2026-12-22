@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { TransactionDialogProvider, TransactionOptions } from "@/components/transactions/transaction-dialog";
+import { TransactionCategory, TransactionTimestamp } from "@/components/transactions/transaction-metadata";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { getTransactionsForOwner } from "@/lib/transactions/service";
 import type { TransactionFilters } from "@/lib/transactions/types";
-import { displayAmount, displayDay } from "@/lib/format";
+import { displayAmount } from "@/lib/format";
 import styles from "./transactions.module.css";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -39,11 +41,24 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
   const result = await getTransactionsForOwner(params);
   if (result.kind === "signed-out") redirect("/sign-in");
 
+  const deleted = result.kind === "list" && result.filters.deleted === "1";
+  const clearHref = deleted ? "/transactions?deleted=1" : "/transactions";
+  const otherView = result.kind === "list"
+    ? listHref({ ...result.filters, deleted: deleted ? undefined : "1" }, 1)
+    : "/transactions?deleted=1";
+
   return (
-    <>
+    <TransactionDialogProvider>
       <WorkspaceNav current="/transactions" />
       <main className={styles.page}>
-        <h1>Transactions</h1>
+        <header className={styles.detailHeading}>
+          <h1>{deleted ? "Deleted transactions" : "Transactions"}</h1>
+          {result.kind === "list" && result.list.source === "sheets" && (
+            <Link className={styles.textLink} href={otherView} prefetch={false}>
+              {deleted ? "Active transactions" : "Deleted transactions"}
+            </Link>
+          )}
+        </header>
         {result.kind === "invalid" && <div className={styles.panel} role="alert">
           <p>The filters are invalid. Check the dates or start a new search.</p>
           <Link className={styles.textLink} href="/transactions">Clear filters</Link>
@@ -58,6 +73,7 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
               <input type="search" name="q" maxLength={150} defaultValue={result.filters.q} placeholder="Merchant, memo, or tag" />
             </label>
             {result.filters.month && <input type="hidden" name="month" value={result.filters.month} />}
+            {deleted && <input type="hidden" name="deleted" value="1" />}
             <label>From <input type="date" name="from" defaultValue={result.filters.from} /></label>
             <label>To <input type="date" name="to" defaultValue={result.filters.to} /></label>
             <label>Card
@@ -74,7 +90,7 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
             </label>
             <div className={styles.actions}>
               <button className={styles.primary} type="submit">Apply filters</button>
-              <Link className={styles.textLink} href="/transactions">Clear filters</Link>
+              <Link className={styles.textLink} href={clearHref}>Clear filters</Link>
             </div>
           </form>
           <section aria-label="Transaction results" className={styles.panel}>
@@ -83,21 +99,22 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
               {result.filters.month && <p className={styles.muted}>Month: {result.filters.month}</p>}
             </div>
             {result.list.items.length ? <ul className={styles.results}>
-              {result.list.items.map((transaction) => <li key={transaction.key}>
+              {result.list.items.map((transaction) => <li key={transaction.key} className={styles.resultRow}>
                 <Link className={styles.resultLink} href={`/transactions/${transaction.key}`} prefetch={false}>
                   <div className={styles.resultMain}>
                     <strong>{transaction.merchant}</strong>
                     <span>{transaction.card}{transaction.cardEnding && ` ending in ${transaction.cardEnding}`}</span>
                   </div>
                   <div className={styles.resultSecondary}>
-                    <span>{transaction.category ?? "Uncategorized"}</span>
-                    <time dateTime={transaction.date}>{displayDay(transaction.date)}</time>
+                    <TransactionCategory category={transaction.category} subcategory={transaction.subcategory} />
+                    <TransactionTimestamp date={transaction.date} timeEt={transaction.timeEt} />
                   </div>
                   <div className={styles.resultAmount}>
                     <strong>{displayAmount(transaction.amountMinor)}</strong>
                     <span>{transaction.status ?? transaction.type}</span>
                   </div>
                 </Link>
+                <TransactionOptions transactionKey={transaction.key} merchant={transaction.merchant} />
               </li>)}
             </ul> : <p className={styles.muted}>No transactions match these filters.</p>}
             {result.list.pageCount > 1 && <nav aria-label="Transaction pages" className={styles.pagination}>
@@ -108,6 +125,6 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
           </section>
         </>}
       </main>
-    </>
+    </TransactionDialogProvider>
   );
 }

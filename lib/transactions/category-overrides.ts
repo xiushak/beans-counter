@@ -25,6 +25,12 @@ export function hasCategoryEmail(id: unknown, email: unknown): id is string {
   }
 }
 
+export function transactionIdFromEmail(email: unknown) {
+  if (typeof email !== "string") return undefined;
+  const id = email.slice(email.lastIndexOf("/") + 1);
+  return hasCategoryEmail(id, email) ? id : undefined;
+}
+
 type Rows = readonly (readonly unknown[])[];
 
 export function hasUniqueCategoryIdentity(rows: Rows, id: string): boolean {

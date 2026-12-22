@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
+import { TransactionDialogProvider } from "@/components/transactions/transaction-dialog";
 import { Dashboard } from "@/components/dashboard/dashboard";
 import { reconnectGoogleSheets, signOutOwner } from "@/lib/auth/actions";
 import { MAX_CATEGORY_LENGTH } from "@/lib/transactions/types";
@@ -45,21 +46,23 @@ async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) 
   }
 
   return (
-    <Dashboard
-      report={result.report}
-      category={selectedCategory}
-      sessionControl={
-        <div className="flex flex-wrap gap-2">
-          {result.canReconnectSheets && result.report.status === "unavailable" ? (
-            <form action={reconnectGoogleSheets}>
-              <button className="account-action" type="submit">Reconnect Google Sheets</button>
+    <TransactionDialogProvider>
+      <Dashboard
+        report={result.report}
+        category={selectedCategory}
+        sessionControl={
+          <div className="flex flex-wrap gap-2">
+            {result.canReconnectSheets && result.report.status === "unavailable" ? (
+              <form action={reconnectGoogleSheets}>
+                <button className="account-action" type="submit">Reconnect Google Sheets</button>
+              </form>
+            ) : null}
+            <form action={signOutOwner}>
+              <button className="account-action" type="submit">Sign out</button>
             </form>
-          ) : null}
-          <form action={signOutOwner}>
-            <button className="account-action" type="submit">Sign out</button>
-          </form>
-        </div>
-      }
-    />
+          </div>
+        }
+      />
+    </TransactionDialogProvider>
   );
 }

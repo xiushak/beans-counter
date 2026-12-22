@@ -1,7 +1,8 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import type { WorkbookWriteAccess } from "./access";
+export type WorkbookReadAccess = { id: string; token: string };
+export type WorkbookWriteAccess = WorkbookReadAccess & { actor: string };
 
 type GridCell = {
   userEnteredValue?: { stringValue?: string; numberValue?: number; boolValue?: boolean; formulaValue?: string };
@@ -27,7 +28,7 @@ export class WorkbookWriteError extends Error {
   }
 }
 
-async function call(access: WorkbookWriteAccess, suffix: string, query?: URLSearchParams, requests?: SheetRequest[]) {
+async function call(access: WorkbookReadAccess, suffix: string, query?: URLSearchParams, requests?: SheetRequest[]) {
   const url = new URL("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(access.id) + suffix);
   if (query) url.search = query.toString();
   return fetch(url, {
@@ -42,13 +43,13 @@ async function call(access: WorkbookWriteAccess, suffix: string, query?: URLSear
   });
 }
 
-async function read(access: WorkbookWriteAccess, suffix: string, query: URLSearchParams) {
+async function read(access: WorkbookReadAccess, suffix: string, query: URLSearchParams) {
   const response = await call(access, suffix, query);
   if (!response.ok) throw new WorkbookWriteError("The workbook could not be read.", 503);
   return response.json();
 }
 
-export async function workbookTabs(access: WorkbookWriteAccess): Promise<WorkbookTab[]> {
+export async function workbookTabs(access: WorkbookReadAccess): Promise<WorkbookTab[]> {
   const result = await read(access, "", new URLSearchParams({
     fields: "sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))",
   }));
@@ -56,7 +57,7 @@ export async function workbookTabs(access: WorkbookWriteAccess): Promise<Workboo
   return result.sheets.map(({ properties }: { properties: WorkbookTab }) => properties);
 }
 
-export async function readSheetValues(access: WorkbookWriteAccess, ranges: string[], valueRenderOption: "UNFORMATTED_VALUE" | "FORMULA" = "UNFORMATTED_VALUE"): Promise<unknown[][][]> {
+export async function readSheetValues(access: WorkbookReadAccess, ranges: string[], valueRenderOption: "UNFORMATTED_VALUE" | "FORMULA" = "UNFORMATTED_VALUE"): Promise<unknown[][][]> {
   if (!ranges.length) return [];
   const params = new URLSearchParams({ valueRenderOption, dateTimeRenderOption: "SERIAL_NUMBER" });
   for (const range of ranges) params.append("ranges", range);
@@ -105,14 +106,16 @@ export function effectiveValue(cell: GridCell | undefined) {
   return cell?.effectiveValue?.numberValue ?? cell?.effectiveValue?.stringValue ?? cell?.effectiveValue?.boolValue;
 }
 
-function literalRow(values: readonly (string | boolean)[]) {
+function literalRow(values: readonly (string | boolean | number)[]) {
   return { values: values.map((value) => {
     if (value === "") return {};
-    return { userEnteredValue: typeof value === "boolean" ? { boolValue: value } : { stringValue: value } };
+    if (typeof value === "number") return { userEnteredValue: { numberValue: value } };
+    if (typeof value === "boolean") return { userEnteredValue: { boolValue: value } };
+    return { userEnteredValue: { stringValue: value } };
   }) };
 }
 
-export function updateRow(sheetId: number, row: number, column: number, values: readonly (string | boolean)[]): SheetRequest {
+export function updateRow(sheetId: number, row: number, column: number, values: readonly (string | boolean | number)[]): SheetRequest {
   return { updateCells: {
     start: { sheetId, rowIndex: row - 1, columnIndex: column - 1 },
     rows: [literalRow(values)], fields: "userEnteredValue",

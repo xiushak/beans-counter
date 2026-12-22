@@ -1,4 +1,6 @@
 import type { RuleCategory } from "../review/merchant-rules";
+import type { TransactionDeletion } from "./deletion";
+import type { TransactionReimbursement } from "./reimbursement-data";
 import type { CategoryOverride } from "./category-overrides";
 
 export const MAX_CATEGORY_LENGTH = 250;
@@ -8,6 +10,7 @@ export type TransactionSource = "fixture" | "sheets";
 export type TransactionSummary = {
   key: string;
   date: string;
+  timeEt?: string;
   card: string;
   cardEnding?: string;
   merchant: string;
@@ -31,8 +34,9 @@ export type TransactionCategoryEditor =
   | { kind: "unidentified" | "unavailable" | "connect" };
 
 export type TransactionDetail = TransactionSummary & {
-  timeEt?: string;
   categoryEditor?: TransactionCategoryEditor;
+  reimbursement?: TransactionReimbursement;
+  deletion?: TransactionDeletion;
   memo?: string;
   sources: { label: string; href: string }[];
   editor?: {
@@ -45,6 +49,7 @@ export type TransactionDetail = TransactionSummary & {
 };
 
 export type TransactionFilters = {
+  deleted?: "1";
   q: string;
   month: string;
   from: string;

@@ -37,9 +37,13 @@ Enable the Google Drive and Google Picker APIs in the sign-in client’s Cloud p
 
 Under **Settings**, select the configured workbook in Google Picker and enable editing with the same Google account. After first setup, choose **Reconnect an already selected workbook** if Google needs a new authorization. Beans Counter uses a retained refresh token to renew access during a signed-in session.
 
-**Prepare edit tabs** creates the audit, review, and chart tabs. Chart layouts and review decisions save directly. In **Transaction review**, an exact merchant rule can set the category and optional subcategory for past and future matches. The workbook's existing rule table applies the rule.
+**Prepare edit tabs** creates the audit, review, chart, transaction reimbursement, and transaction deletion tabs. Chart layouts and review decisions save directly. In **Transaction review**, an exact merchant rule can set the category and optional subcategory for past and future matches. The workbook's existing rule table applies the rule.
 
 Keep `BUDGET_RECORD_ID_COLUMN` unset in production until a test on a private workbook copy confirms that the Gmail importer preserves the association between transactions and columns AB and AC during late arrivals and month rollover. When transaction row editing is enabled with `BUDGET_RECORD_ID_COLUMN=AB`, column AB holds a literal UUID and AC records `Edited` on corrections. Change History records the before and after values in the same save. Run **Assign missing transaction IDs** to backfill new monthly rows if needed. Move complete rows if manually sorting, and coordinate direct structural changes with web saves.
+
+The transaction dialog uses existing workbook reimbursement balances until you save a manual amount. Manual amounts go into the `Transaction Reimbursements` tab and drive the app’s **Reimbursements** totals. Monthly net spending comes from the workbook’s report formulas. The dialog displays the original merchant, transaction date, and ET time as read-only fields while importer behavior for those corrections remains unverified.
+
+**Delete transaction** records a reversible exclusion in the `Transaction Deletions` tab created by **Prepare edit tabs**. The app enables deletion only when the canonical transaction has a unique Gmail ID, the gross report has a matching source row with a verified Gmail link in `Budget Data!I`, and the net report carries that transaction ID. The expected header is `Gmail source`, `Gmail URL`, or `Email`. If that link cannot be verified, the deletion control is disabled. Open **Deleted transactions** on the Transactions page to restore a source transaction. Deletion stores a flag alongside the original workbook rows and reimbursement records.
 
 The owner-installed Gmail import and its schedule are managed in their original Apps Script project.
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readReimbursementOverrides, reimbursementTabDefinition } from "../transactions/reimbursement-data";
 import {
   readReimbursements, readSubscriptions, RECURRING_HEADERS, REIMBURSEMENT_HEADERS, SCHEDULE_HEADERS, SPLIT_HEADERS,
 } from "./data";
@@ -58,4 +59,59 @@ test("keeps an empty workbook separate from invalid ranges or formula results", 
     [REIMBURSEMENT_HEADERS, ["test-a", 46370, "Sample", 40, "", "#REF!"]],
     [SPLIT_HEADERS],
   ]));
+});
+
+test("shows manually tracked reimbursements once and keeps deleted charges out of active balances", () => {
+  const [existing, added, deleted, unverified] = ["abc123abc123", "abc123abc124", "abc123abc125", "abc123abc126"];
+  const verifiedCharges = new Map([existing, added, deleted].map((id) => [id, {
+    date: "2026-11-30", merchant: "Sample merchant", amountMinor: 5000,
+  }]));
+  const overrides = readReimbursementOverrides([
+    reimbursementTabDefinition.headers,
+    [existing, 3000, 2500, "saved-existing"],
+    [added, 2000, 0, "saved-added"],
+    [deleted, 1500, 500, "saved-deleted"],
+    [unverified, 1500, 0, "saved-unverified"],
+  ]);
+  const result = readReimbursements([
+    [REIMBURSEMENT_HEADERS, [existing, 46356, "Sample merchant", 50, 35, 20, 15, 15, 30, "Partial"],
+      [deleted, 46356, "Deleted charge", 50, 15, 5, 10, 35, 45, "Partial"]],
+    [SPLIT_HEADERS, [existing, 35], [deleted, 10]],
+  ], { overrides, verifiedCharges, isDeleted: (id) => id === deleted });
+
+  assert.equal(result.charges.length, 2);
+  assert.deepEqual(result.charges.map(({ transactionId, expected, received, owed, net, manuallyTracked }) =>
+    ({ transactionId, expected, received, owed, net, manuallyTracked })), [
+    { transactionId: existing, expected: 3000, received: 2500, owed: 500, net: 2500, manuallyTracked: true },
+    { transactionId: added, expected: 2000, received: 0, owed: 2000, net: 5000, manuallyTracked: true },
+  ]);
+  assert.deepEqual(result.totals, { received: 2500, owed: 2500 });
+  assert.deepEqual(result.splits.map(({ transactionId }) => transactionId), [existing]);
+});
+
+test("cleared manual tracking recovers the workbook balance and keeps its revision", () => {
+  const id = "abc123abc123";
+  const overrides = readReimbursementOverrides([
+    reimbursementTabDefinition.headers,
+    [id, "", 0, "cleared-revision"],
+  ]);
+  assert.equal(overrides.get(id)?.revision, "cleared-revision");
+  const { charges } = readReimbursements([
+    [REIMBURSEMENT_HEADERS, [id, 46356, "Sample merchant", 50, 35, 20, 15, 15, 30, "Partial"]],
+    [SPLIT_HEADERS],
+  ], {
+    overrides, isDeleted: () => false,
+    verifiedCharges: new Map([[id, { date: "2026-11-30", merchant: "Sample merchant", amountMinor: 5000 }]]),
+  });
+  assert.equal(charges[0].received, 2000);
+  assert.equal(charges[0].manuallyTracked, false);
+});
+
+test("rejects noninteger, formula and duplicated reimbursement inputs", () => {
+  const id = "abc123abc123";
+  const headers = reimbursementTabDefinition.headers;
+  for (const row of [[id, 1.5, 0, "rev"], [id, "=1+2", 0, "rev"], [id, "", 100, "rev"]]) {
+    assert.throws(() => readReimbursementOverrides([headers, row]), /Invalid or duplicate reimbursement override/);
+  }
+  assert.throws(() => readReimbursementOverrides([headers, [id, 200, 0, "prev"], [id, 300, 0, "rev"]]));
 });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { transactionFixture } from "../transactions/fixtures";
 import { monthlyReportFixture } from "./fixtures";
 import { buildMonthlyReport, filterMonthlyNet, loadMonthlyReport } from "./monthly";
 
@@ -107,4 +108,37 @@ test("filters signed net contributions by category and combines blank and uncate
   assert.deepEqual(filterMonthlyNet(rows, "Groceries"), { rows: [groceries, refund], amountMinor: 1500 });
   assert.equal(filterMonthlyNet(rows, "Uncategorized").amountMinor, 1000);
   assert.deepEqual(filterMonthlyNet(rows, "Dining"), { rows: [], amountMinor: 0 });
+});
+
+test("report details use a unique verified source without overwriting split categories", () => {
+  const [gross, net] = copyFixture();
+  const canonical = transactionFixture.map((row) => [...row] as unknown[]);
+  const id = "abc123abc123";
+  const email = `https://mail.google.com/mail/u/0/#all/${id}`;
+  canonical[7][11] = id;
+  canonical[7][13] = email;
+  gross[0][8] = "Gmail source";
+  gross[7][1] = canonical[7][1];
+  gross[7][8] = email;
+  for (const [index, subcategory] of [[7, "Produce"], [8, "Supplies"]] as const) {
+    net[index][7] = subcategory;
+    net[index][9] = id;
+    net[index][11] = email;
+  }
+
+  const report = buildMonthlyReport([gross, net, canonical], "2026-11", undefined, "sheets");
+  assert(report.status === "ready");
+  const charge = report.contributions.gross.at(-1);
+  const split = report.contributions.net.slice(-2);
+  assert.ok(charge?.transactionKey);
+  assert.equal(charge.timeEt, "15:50:24");
+  assert.deepEqual(split.map((row) => [row.category, row.subcategory]), [
+    ["Groceries", "Produce"], ["Household", "Supplies"],
+  ]);
+  assert.ok(split.every((row) => row.transactionKey === charge.transactionKey && row.timeEt === charge.timeEt));
+
+  const duplicate = buildMonthlyReport([gross, net, [...canonical, canonical[7]]], "2026-11", undefined, "sheets");
+  assert(duplicate.status === "ready");
+  assert.equal(duplicate.contributions.gross.at(-1)?.transactionKey, undefined);
+  assert.ok(duplicate.contributions.net.slice(-2).every((row) => row.transactionKey === undefined));
 });

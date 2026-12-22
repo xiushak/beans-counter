@@ -133,3 +133,23 @@ test("one-off categories require a stable email ID and guard clearing with a sav
   assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, category: "", subcategory: "" } }), null);
   assert(parseWorkbookEdit({ ...edit, payload: { ...payload, category: "", subcategory: "", expectedRevision: requestId } }));
 });
+
+test("reimbursement edits validate cents and retain revisions when cleared", () => {
+  const payload = { transactionId: "abc123abc123", expectedMinor: 2_500, receivedMinor: 3_000, expectedRevision: "" };
+  const edit = { requestId, type: "transaction.reimbursement.set", payload };
+  assert.deepEqual(parseWorkbookEdit(edit), edit);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, receivedMinor: 2.5 } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, expectedMinor: null } }), null);
+  const cleared = { ...edit, payload: { ...payload, expectedMinor: null, receivedMinor: 0, expectedRevision: recordId } };
+  assert.deepEqual(parseWorkbookEdit(cleared), cleared);
+});
+
+test("deletion can start without a revision, but restoration requires one", () => {
+  const payload = { transactionId: "abc123abc123", deleted: true, expectedRevision: "" };
+  const edit = { requestId, type: "transaction.deletion.set", payload };
+  assert.deepEqual(parseWorkbookEdit(edit), edit);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, transactionId: "2026-11:5" } }), null);
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, deleted: false } }), null);
+  const restore = { ...edit, payload: { ...payload, deleted: false, expectedRevision: recordId } };
+  assert.deepEqual(parseWorkbookEdit(restore), restore);
+});

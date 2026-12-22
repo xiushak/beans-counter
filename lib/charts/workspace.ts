@@ -4,6 +4,7 @@ import { isUuid, parseChartConfigs } from "@/lib/workbook/schema";
 import { getWorkbookWriteAccess } from "@/lib/workbook/access";
 import { monthlyReportFixture } from "@/lib/reports/fixtures";
 import { REPORT_RANGES } from "@/lib/reports/monthly";
+import { readDeletionAwareReportRanges } from "@/lib/transactions/deletion-workbook";
 import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
 import type { ChartConfig } from "./config";
@@ -55,8 +56,8 @@ export async function getChartWorkspaceForOwner(): Promise<ChartWorkspace | null
   if (source.kind === "sheets") {
     // A missing layout tab must not fail the chart data read.
     const [dataset, layout, canWrite] = await Promise.all([
-      readReportRanges(REPORT_RANGES, source.accessToken)
-        .then((result) => result.ok ? buildChartDataset(result.ranges, now, "sheets") : null)
+      readDeletionAwareReportRanges(source.accessToken, REPORT_RANGES)
+        .then((result) => result.ok ? buildChartDataset(result.ranges.slice(0, 2), now, "sheets") : null)
         .catch(() => null),
       readLayout(source.accessToken),
       getWorkbookWriteAccess(source.owner).then(Boolean),

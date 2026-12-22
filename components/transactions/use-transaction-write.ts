@@ -1,0 +1,42 @@
+import { useRef, useState } from "react";
+import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
+import type { WorkbookEdit } from "@/lib/workbook/schema";
+import type { TransactionSaveFeedback } from "./save-status";
+
+type TransactionEditKind = Extract<WorkbookEdit["type"], `transaction.${string}`>;
+type TransactionWrite = {
+  [Kind in TransactionEditKind]: Omit<Extract<WorkbookEdit, { type: Kind }>, "requestId">;
+}[TransactionEditKind];
+
+export function useTransactionWrite() {
+  const lastRequest = useRef<{ fingerprint: string; id: string } | null>(null);
+  const submitting = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<TransactionSaveFeedback | null>(null);
+
+  async function write(edit: TransactionWrite, successMessage: string) {
+    if (submitting.current) return null;
+    const fingerprint = JSON.stringify(edit);
+    if (lastRequest.current?.fingerprint !== fingerprint) {
+      lastRequest.current = { fingerprint, id: crypto.randomUUID() };
+    }
+
+    submitting.current = true;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const receipt = await saveWorkbookEdit({ ...edit, requestId: lastRequest.current.id });
+      lastRequest.current = null;
+      setFeedback({ message: successMessage, receiptId: receipt.id });
+      return receipt;
+    } catch (error) {
+      setFeedback({ message: error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same change." });
+      return null;
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  return { write, busy, feedback, setFeedback };
+}

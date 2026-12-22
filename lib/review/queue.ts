@@ -19,6 +19,7 @@ export type ReviewItem = ReviewSnapshot & {
   recordedDecision?: RecordedDecision;
   latestDecisionOperationId?: string;
   transactionId: string;
+  transactionKey?: string;
   date: string;
   canPropose: boolean;
   sourceUrl?: string;

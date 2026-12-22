@@ -1,4 +1,8 @@
 import { isSheetErrorText } from "../sheets/cells";
+import { hasCategoryEmail } from "../transactions/category-overrides";
+import { grossReportEmailId } from "../transactions/deletion";
+import { indexTransactionsById, parseTransactions, transactionTime, type ParsedTransaction } from "../transactions/data";
+import { transactionFixture } from "../transactions/fixtures";
 import { monthlyReportFixture } from "./fixtures";
 import { isReportMonth, type CardSubtotal, type MonthlyReport, type ReportContribution } from "./types";
 
@@ -89,6 +93,25 @@ export function filterMonthlyNet(rows: ReportContribution[], category: string) {
   return { rows: matches, amountMinor: matches.reduce((total, row) => sumMinor(total, row.amountMinor), 0) };
 }
 
+function reportTransactionIndex(ranges: readonly SheetsRange[], source: MonthlyReport["source"]) {
+  const canonical = ranges[2] ?? (source === "fixture" ? transactionFixture : undefined);
+  if (!canonical) return new Map<string, ParsedTransaction | null>();
+  try {
+    return indexTransactionsById(parseTransactions(canonical), source === "fixture");
+  } catch {
+    // A malformed detail range does not make the financial report unavailable.
+    return new Map<string, ParsedTransaction | null>();
+  }
+}
+
+function optionalReportTime(value: unknown) {
+  try {
+    return transactionTime(value);
+  } catch {
+    return undefined;
+  }
+}
+
 export function buildMonthlyReport(
   ranges: readonly SheetsRange[],
   requestedMonth?: string,
@@ -97,6 +120,7 @@ export function buildMonthlyReport(
 ): MonthlyReport {
   const grossRows = readRows(ranges[0], GROSS_HEADER);
   const netRows = readRows(ranges[1], NET_HEADER);
+  const transactions = reportTransactionIndex(ranges, source);
   const dates = [...grossRows, ...netRows].map((row) => row.date);
   const availableMonths = [...new Set(dates.map((date) => date.slice(0, 7)))].sort().reverse();
   const latestClosedMonth = workbookMonth(now, 1);
@@ -120,7 +144,18 @@ export function buildMonthlyReport(
       amountMinor: sumMinor(subtotal?.amountMinor ?? 0, amountMinor),
     });
 
-    return [{ key: `gross-${index}`, date, card: key, label: cellText(cells[4]) || card, amountMinor }];
+    const id = grossReportEmailId(cells, ranges[0]?.[0]);
+    const detail = id ? transactions.get(id) : undefined;
+    return [{
+      key: `gross-${index}`, date, card: key, label: cellText(cells[4]) || card, amountMinor,
+      timeEt: optionalReportTime(cells[1]),
+      ...(detail && cells.slice(0, 7).every((value, column) => (value ?? "") === (detail.cells[column] ?? "")) ? {
+        transactionKey: detail.summary.key,
+        category: detail.summary.category,
+        subcategory: detail.summary.subcategory,
+        timeEt: detail.summary.timeEt,
+      } : {}),
+    }];
   });
 
   const net = netRows.filter((row) => row.date.startsWith(month)).flatMap(({ cells, date, index }) => {
@@ -129,12 +164,18 @@ export function buildMonthlyReport(
     if (amountMinor === 0) return [];
 
     const card = cellText(cells[1]).trim();
+    const id = cells[9];
+    const email = cells[11];
+    const detail = typeof id === "string" &&
+      (source === "fixture" || !email || hasCategoryEmail(id, email)) ? transactions.get(id) : undefined;
     return [{
       key: `net-${index}`,
       date,
       label: cellText(cells[2]) || card || "Unlabeled transaction",
       card: card || undefined,
       category: cellText(cells[6]) || undefined,
+      subcategory: cellText(cells[7]) || undefined,
+      ...(detail?.summary.date === date ? { transactionKey: detail.summary.key, timeEt: detail.summary.timeEt } : {}),
       amountMinor,
     }];
   });
@@ -175,8 +216,8 @@ export async function loadMonthlyReport(month?: string, accessToken?: string): P
   try {
     if (source === "fixture") return buildMonthlyReport(monthlyReportFixture, selectedMonth, now);
     if (source === "sheets" && accessToken) {
-      const { readReportRanges } = await import("../sheets/client");
-      const result = await readReportRanges(REPORT_RANGES, accessToken);
+      const { readDeletionAwareReportRanges } = await import("../transactions/deletion-workbook");
+      const result = await readDeletionAwareReportRanges(accessToken, REPORT_RANGES);
       if (!result.ok) {
         // Report only a fixed category. Google error payloads can include private request details.
         console.warn("[reports] Sheets read failed", result.reason);

@@ -4,8 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
+import { TransactionOptions } from "@/components/transactions/transaction-dialog";
 import { isDecision, reviewSnapshot, type DecisionKind, type ReviewItem, type ReviewQueue } from "@/lib/review/queue";
-import { isCategoryTransactionId } from "@/lib/transactions/category-overrides";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 import type { WorkbookEdit } from "@/lib/workbook/schema";
 import { MerchantRuleEditor } from "./merchant-rule-editor";
@@ -174,11 +174,12 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                   <p className="flex flex-wrap gap-x-4">
                     {item.sourceUrl && <a className="underline" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">Open workbook row</a>}
                     {item.emailUrl && <a className="underline" href={item.emailUrl} target="_blank" rel="noopener noreferrer">Open source in Gmail</a>}
-                    {isCategoryTransactionId(item.transactionId) &&
-                      <Link className="underline" href={`/transactions/email-${item.transactionId}#one-off-category`} prefetch={false}>Categorize this transaction</Link>}
                     {!item.sourceUrl && !item.emailUrl && "No verified source links available."}
                   </p>
                 </div>
+                {item.transactionKey && <div className="flex justify-end">
+                  <TransactionOptions transactionKey={item.transactionKey} merchant={item.merchant} />
+                </div>}
                 {queue.ruleEditor?.canAdd && item.merchant.trim() && <button type="button" className="account-action justify-self-start"
                   onClick={() => {
                     setRuleDraft((draft) => ({ merchant: item.merchant, version: draft.version + 1 }));

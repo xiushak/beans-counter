@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import Form from "next/form";
+import { TransactionOptions } from "@/components/transactions/transaction-dialog";
+import { TransactionCategory, TransactionTimestamp } from "@/components/transactions/transaction-metadata";
 import { filterMonthlyNet, netCategory } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "./beansprout-portrait";
@@ -133,6 +135,7 @@ function ContributionList({ title, rows, amountMinor, initialOpen = false }: {
   amountMinor: number;
   initialOpen?: boolean;
 }) {
+  const hasDetails = rows.some(({ transactionKey }) => transactionKey);
   return (
     <details className="contributions" open={initialOpen}>
       <summary className="contributions__summary">
@@ -149,7 +152,8 @@ function ContributionList({ title, rows, amountMinor, initialOpen = false }: {
             <tr>
               <th scope="col">Transaction</th>
               <th scope="col">Date</th>
-              <th scope="col">Amount</th>
+              <th scope="col" className="contributions__amount">Amount</th>
+              {hasDetails && <th scope="col"><span className="sr-only">Details</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -157,10 +161,13 @@ function ContributionList({ title, rows, amountMinor, initialOpen = false }: {
               <tr key={row.key}>
                 <th scope="row">
                   {row.label}
-                  {row.category && <span className="contributions__category">{row.category}</span>}
+                  {(row.category || row.subcategory) && <span className="contributions__category">
+                    <TransactionCategory category={row.category} subcategory={row.subcategory} />
+                  </span>}
                 </th>
-                <td><time dateTime={row.date}>{formatDay(row.date)}</time></td>
-                <td>{formatAmount(row.amountMinor)}</td>
+                <td><TransactionTimestamp date={row.date} timeEt={row.timeEt} /></td>
+                <td className="contributions__amount">{formatAmount(row.amountMinor)}</td>
+                {hasDetails && <td>{row.transactionKey && <TransactionOptions transactionKey={row.transactionKey} merchant={row.label} />}</td>}
               </tr>
             ))}
           </tbody>

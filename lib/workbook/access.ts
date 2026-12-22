@@ -3,7 +3,9 @@ import "server-only";
 import { getOwnerSheetsAccess } from "@/lib/auth/session";
 import { classifySheetsFailure } from "@/lib/sheets/read-failure";
 
-export type WorkbookWriteAccess = { id: string; token: string; actor: string };
+import type { WorkbookWriteAccess } from "./sheets";
+
+export type { WorkbookWriteAccess } from "./sheets";
 type WorkbookWriteAccessResult =
   | { kind: "granted"; access: WorkbookWriteAccess }
   | { kind: "denied" }

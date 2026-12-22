@@ -1,8 +1,11 @@
 export type ReportContribution = {
   key: string;
   date: string;
+  timeEt?: string;
+  transactionKey?: string;
   label: string;
   category?: string;
+  subcategory?: string;
   card?: string;
   amountMinor: number;
 };
