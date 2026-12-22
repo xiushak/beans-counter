@@ -141,7 +141,8 @@
   border-radius: 0.2rem;
 }
 
-.resultLink:hover {
+.resultRow:hover,
+.resultRow:focus-within {
   background: var(--surface-soft);
 }
 

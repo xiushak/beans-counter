@@ -7,7 +7,7 @@ import { TransactionCategory, TransactionTimestamp } from "@/components/transact
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { getTransactionsForOwner } from "@/lib/transactions/service";
 import type { TransactionFilters, TransactionSummary } from "@/lib/transactions/types";
-import { displayAmount } from "@/lib/format";
+import { displayAmount, displayCard } from "@/lib/format";
 import styles from "./transactions.module.css";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -29,7 +29,7 @@ function TransactionResultLink({ transaction }: { transaction: TransactionSummar
   return <Link className={styles.resultLink} href={`/transactions/${transaction.key}`} prefetch={false}>
     <div className={styles.resultMain}>
       <strong>{transaction.merchant}</strong>
-      <span>{transaction.card}{transaction.cardEnding && ` ending in ${transaction.cardEnding}`}</span>
+      <span>{displayCard(transaction.card, transaction.cardEnding)}</span>
     </div>
     <div className={styles.resultSecondary}>
       <TransactionCategory category={transaction.category} subcategory={transaction.subcategory} />

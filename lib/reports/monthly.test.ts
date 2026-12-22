@@ -132,6 +132,10 @@ test("report details use a unique verified source without overwriting split cate
   const split = report.contributions.net.slice(-2);
   assert.ok(charge?.transactionKey);
   assert.equal(charge.timeEt, "15:50:24");
+  assert.equal(charge.cardLabel, "Sample Everyday Card ending in 1122");
+  assert.equal(charge.status, "Posted");
+  assert.equal(charge.type, "Charge");
+  assert.ok(split.every((row) => row.cardLabel === charge.cardLabel && row.status === "Posted" && row.type === "Charge"));
   assert.deepEqual(split.map((row) => [row.category, row.subcategory]), [
     ["Groceries", "Produce"], ["Household", "Supplies"],
   ]);
@@ -145,12 +149,17 @@ test("report details use a unique verified source without overwriting split cate
 
 test("gross auxiliary cells and invalid optional subcategories leave totals available", () => {
   const [gross, net] = copyFixture();
+  gross[0][7] = "Status";
+  gross[1][7] = "Purchase alert";
+  gross[2][7] = "#N/A";
   gross.push(["", "", "", "", "", "", "", "Auxiliary status"]);
   net[1][7] = "#N/A";
   const report = buildMonthlyReport([gross, net], "2026-11");
   assert(report.status === "ready");
   assert.equal(report.grossCardChargesMinor, 20_000);
   assert.equal(report.netBudgetSpendingMinor, 19_500);
+  assert.equal(report.contributions.gross[0].status, "Purchase alert");
+  assert.equal(report.contributions.gross[1].status, undefined);
 });
 
 test("a report row with a conflicting source ID stays in totals without linking to the wrong transaction", () => {

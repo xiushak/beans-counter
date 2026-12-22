@@ -1,3 +1,4 @@
+import { displayCard } from "../format";
 import { isSheetErrorText } from "../sheets/cells";
 import { grossReportEmailId } from "../transactions/deletion";
 import { GROSS_REPORT_HEADER, NET_REPORT_HEADER, matchesGrossTransaction, matchesNetTransaction } from "../transactions/report-identity";
@@ -50,6 +51,10 @@ function cellText(value: unknown): string {
   }
 
   return value;
+}
+
+function optionalText(value: unknown): string | undefined {
+  return typeof value === "string" && !isSheetErrorText(value) ? value.trim() || undefined : undefined;
 }
 
 function cardEnding(value: unknown): string {
@@ -129,6 +134,8 @@ export function buildMonthlyReport(
   if (!isReportMonth(month)) throw new Error("Invalid report month");
 
   const subtotals = new Map<string, CardSubtotal>();
+  const grossStatusColumn = ranges[0]?.[0]?.[7];
+  const hasGrossStatus = grossStatusColumn === "Status" || grossStatusColumn === "Alert status";
   const gross = grossRows.filter((row) => row.date.startsWith(month)).flatMap(({ cells, date, index }) => {
     const card = cellText(cells[2]).trim();
     const type = cellText(cells[5]).trim();
@@ -137,24 +144,22 @@ export function buildMonthlyReport(
     const amountMinor = amountInMinorUnits(cells[6]);
     const ending = cardEnding(cells[3]);
     const key = JSON.stringify([card, ending]);
+    const cardLabel = displayCard(card, ending);
     const subtotal = subtotals.get(key);
     subtotals.set(key, {
       key,
-      label: ending ? `${card} ending in ${ending}` : card,
+      label: cardLabel,
       amountMinor: sumMinor(subtotal?.amountMinor ?? 0, amountMinor),
     });
 
     const id = grossReportEmailId(cells, ranges[0]?.[0]);
-    const detail = id ? transactions.get(id) : undefined;
+    const candidate = id ? transactions.get(id) : undefined;
+    const detail = candidate && matchesGrossTransaction(cells, candidate.cells) ? candidate.summary : undefined;
     return [{
-      key: `gross-${index}`, date, card: key, label: cellText(cells[4]) || card, amountMinor,
-      timeEt: optionalReportTime(cells[1]),
-      ...(detail && matchesGrossTransaction(cells, detail.cells) ? {
-        transactionKey: detail.summary.key,
-        category: detail.summary.category,
-        subcategory: detail.summary.subcategory,
-        timeEt: detail.summary.timeEt,
-      } : {}),
+      key: `gross-${index}`, date, card: key, cardLabel, label: cellText(cells[4]) || card, amountMinor, type,
+      timeEt: detail?.timeEt ?? optionalReportTime(cells[1]),
+      status: (hasGrossStatus ? optionalText(cells[7]) : undefined) ?? detail?.status,
+      ...(detail ? { transactionKey: detail.key, category: detail.category, subcategory: detail.subcategory } : {}),
     }];
   });
 
@@ -168,7 +173,7 @@ export function buildMonthlyReport(
     const candidate = typeof id === "string" ? transactions.get(id) : undefined;
     const detail = candidate && matchesNetTransaction(cells, candidate.cells, source === "fixture") ? candidate.summary : undefined;
     const category = cellText(cells[6]) || undefined;
-    const subcategory = typeof cells[7] === "string" && !isSheetErrorText(cells[7]) ? cells[7].trim() : "";
+    const subcategory = optionalText(cells[7]);
     // An exact full-amount source can supply missing display metadata. Keep allocation categories as authored.
     const isFullSource = detail && typeof id === "string" && netRowsById.get(id) === 1 &&
       cells[4] === candidate?.cells[6] && category?.trim() === detail.category;
@@ -177,6 +182,9 @@ export function buildMonthlyReport(
       date,
       label: cellText(cells[2]) || card || "Unlabeled transaction",
       card: card || undefined,
+      cardLabel: card ? displayCard(card, detail?.cardEnding) : undefined,
+      type: optionalText(cells[3]),
+      status: optionalText(cells[5]),
       category,
       subcategory: subcategory || (isFullSource ? detail.subcategory : undefined),
       ...(detail ? { transactionKey: detail.key, timeEt: detail.timeEt } : {}),

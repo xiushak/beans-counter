@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { displayCard } from "@/lib/format";
 import type { TransactionDetail } from "@/lib/transactions/types";
 import styles from "@/app/transactions/transactions.module.css";
 import dialogStyles from "./transaction-dialog.module.css";
@@ -46,7 +47,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
       <section className={styles.panel} aria-label="Transaction details">
         <dl className={styles.details}>
           {showTimestamp && <div><dt>Date and time</dt><dd><TransactionTimestamp date={transaction.date} timeEt={transaction.timeEt} /></dd></div>}
-          <div><dt>Card</dt><dd>{transaction.card}{transaction.cardEnding && ` ending in ${transaction.cardEnding}`}</dd></div>
+          <div><dt>Card</dt><dd>{displayCard(transaction.card, transaction.cardEnding)}</dd></div>
           <div><dt>Type</dt><dd>{transaction.type}</dd></div>
           <div><dt>Status</dt><dd>{transaction.status ?? "Unspecified"}</dd></div>
           <div><dt>Category</dt><dd><TransactionCategory category={transaction.category} subcategory={transaction.subcategory} /></dd></div>

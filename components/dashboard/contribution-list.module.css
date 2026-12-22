@@ -1,0 +1,97 @@
+.count {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.table {
+  width: 100%;
+  margin-block: 0.3rem 0.65rem;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.table th,
+.table td {
+  padding: 0.65rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.table thead th {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.table tbody th {
+  width: 27%;
+  font-weight: 650;
+}
+
+.table tbody td:not(.amount) {
+  color: var(--muted);
+}
+
+.table tbody tr:hover,
+.table tbody tr:focus-within {
+  background: var(--surface-soft);
+}
+
+.table .amount {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.table tbody .amount {
+  font-weight: 650;
+}
+
+.table .action {
+  width: 1%;
+  padding-block: 0.2rem;
+  padding-inline: 0 0.15rem;
+  text-align: end;
+}
+
+.secondary,
+.mobile {
+  color: var(--muted);
+  font-size: 0.77rem;
+  font-weight: 450;
+  line-height: 1.4;
+}
+
+.secondary {
+  display: block;
+  margin-block-start: 0.17rem;
+}
+
+.mobile {
+  display: none;
+}
+
+@media (max-width: 49rem) {
+  .table th,
+  .table td {
+    padding-inline: 0.4rem;
+  }
+
+  .table tbody th {
+    width: auto;
+  }
+
+  .table .desktop {
+    display: none;
+  }
+
+  .mobile {
+    display: grid;
+    gap: 0.12rem;
+    margin-block-start: 0.27rem;
+  }
+}

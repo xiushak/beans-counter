@@ -7,6 +7,9 @@ export type ReportContribution = {
   category?: string;
   subcategory?: string;
   card?: string;
+  cardLabel?: string;
+  type?: string;
+  status?: string;
   amountMinor: number;
 };
 
