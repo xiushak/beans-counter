@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 import Form from "next/form";
 import Link from "next/link";
 import { displayAmount } from "@/lib/format";
-import { filterMonthlyNet, netCategory } from "@/lib/reports/monthly";
+import { categoryTotals, filterMonthlyNet, netCategory } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "./beansprout-portrait";
 import { ContributionList } from "./contribution-list";
+import { SpendingBreakdown } from "./spending-breakdown";
 import { ReportMonth } from "./report-month";
 import type {
-  CardSubtotal,
   MonthlyReport,
   ReportUnavailableReason,
 } from "@/lib/reports/types";
@@ -86,37 +86,6 @@ function MetricCard({ title, amountMinor, explanation, emphasis = false }: {
       <p className="metric-card__amount">{displayAmount(amountMinor)}</p>
       <p className="metric-card__description">{explanation}</p>
     </article>
-  );
-}
-
-function CardSubtotals({ cards, grossMinor }: { cards: CardSubtotal[]; grossMinor: number }) {
-  return (
-    <section className="report-panel" aria-labelledby="card-subtotals-heading">
-      <h2 id="card-subtotals-heading">Card subtotals</h2>
-      <p className="report-panel__description">Gross charges by card</p>
-      {cards.length === 0 ? (
-        <p className="panel-empty">No card charges for this month.</p>
-      ) : (
-        <dl className="card-subtotals">
-          {cards.map((card) => (
-            <div className="card-subtotals__item" key={card.key}>
-              <dt>{card.label}</dt>
-              <dd>{displayAmount(card.amountMinor)}</dd>
-              {grossMinor > 0 && card.amountMinor >= 0 && (
-                <dd className="card-subtotals__meter-cell" aria-hidden="true">
-                  <meter
-                    className="card-subtotals__meter"
-                    min={0}
-                    max={grossMinor}
-                    value={Math.min(card.amountMinor, grossMinor)}
-                  />
-                </dd>
-              )}
-            </div>
-          ))}
-        </dl>
-      )}
-    </section>
   );
 }
 
@@ -201,7 +170,22 @@ export function Dashboard({ report, category = "", sessionControl }: {
               />
             </div>
             <div className="dashboard__details">
-              <CardSubtotals cards={report.grossByCard} grossMinor={report.grossCardChargesMinor} />
+              <SpendingBreakdown
+                id="card-subtotals-heading"
+                title="Card subtotals"
+                description="Gross charges by card"
+                emptyMessage="No card charges for this month."
+                items={report.grossByCard}
+                totalMinor={report.grossCardChargesMinor}
+              />
+              <SpendingBreakdown
+                id="category-subtotals-heading"
+                title="Spending by category"
+                description="Net budget spending by category"
+                emptyMessage="No net spending for this month."
+                items={categoryTotals(netRows)}
+                totalMinor={report.netBudgetSpendingMinor}
+              />
               <section className="report-panel" aria-labelledby="contributions-heading">
                 <BreakdownHeading month={report.month} />
                 <ContributionList

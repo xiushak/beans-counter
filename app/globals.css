@@ -387,7 +387,7 @@ body {
   overflow: hidden;
   border-color: var(--charcoal);
   background:
-    repeating-radial-gradient(ellipse at 100% -65%, transparent 0 1.6rem, rgb(255 247 237 / 7%) 1.65rem 2.25rem) right / 48% 100% no-repeat,
+    repeating-radial-gradient(ellipse at 100% -65%, transparent 0 2rem, rgb(255 247 237 / 7%) 1.65rem 2.25rem) 100% no-repeat,
     var(--charcoal);
   color: #fff9f1;
 }
@@ -476,58 +476,66 @@ body {
   color: var(--foreground);
 }
 
-.card-subtotals {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 0.95rem 1.5rem;
-}
-
-.card-subtotals__item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.3rem 0.65rem;
-}
-
-.card-subtotals__item dt,
-.card-subtotals__item dd {
-  font-size: 0.875rem;
-  font-weight: 640;
-}
-
-.card-subtotals__item dt {
-  overflow-wrap: anywhere;
-}
-
-.card-subtotals__item dd,
-.contributions__total {
-  font-variant-numeric: tabular-nums;
-}
-
-.card-subtotals__meter-cell {
-  grid-column: 1 / -1;
-}
-
-.card-subtotals__meter {
-  display: block;
-  width: 100%;
-  height: 0.55rem;
-  accent-color: var(--accent);
-}
-
-.card-subtotals__meter::-webkit-meter-bar {
-  border: 0;
+.spending-breakdown__bar {
+  display: flex;
+  height: 0.5rem;
+  overflow: hidden;
+  margin-block-end: 0.85rem;
   border-radius: 1rem;
   background: var(--surface-hover);
 }
 
-.card-subtotals__meter::-webkit-meter-optimum-value {
-  border-radius: inherit;
-  background: var(--accent);
+.spending-breakdown__segment {
+  flex: none;
+  height: 100%;
 }
 
-.card-subtotals__meter::-moz-meter-bar {
-  border-radius: 1rem;
-  background: var(--accent);
+.spending-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1.5rem;
+}
+
+.spending-breakdown__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.65rem;
+  min-width: 0;
+}
+
+.spending-breakdown__item dt,
+.spending-breakdown__item dd {
+  font-size: 0.875rem;
+  font-weight: 640;
+}
+
+.spending-breakdown__item dt {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.spending-breakdown__swatch {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+
+.spending-breakdown__item dd,
+.contributions__total {
+  font-variant-numeric: tabular-nums;
+}
+
+.spending-breakdown__percentage {
+  margin-inline-start: 0.5rem;
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .contributions + .contributions {

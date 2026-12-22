@@ -88,6 +88,19 @@ export function netCategory(row: ReportContribution): string {
   return row.category?.trim() || "Uncategorized";
 }
 
+export function categoryTotals(rows: readonly ReportContribution[]) {
+  const totals = new Map<string, { key: string; label: string; amountMinor: number }>();
+  for (const row of rows) {
+    const category = netCategory(row);
+    totals.set(category, {
+      key: category,
+      label: category,
+      amountMinor: sumMinor(totals.get(category)?.amountMinor ?? 0, row.amountMinor),
+    });
+  }
+  return [...totals.values()].sort((a, b) => b.amountMinor - a.amountMinor || a.label.localeCompare(b.label));
+}
+
 export function filterMonthlyNet(rows: ReportContribution[], category: string) {
   const matches = rows.filter((row) => netCategory(row) === category);
   return { rows: matches, amountMinor: matches.reduce((total, row) => sumMinor(total, row.amountMinor), 0) };
