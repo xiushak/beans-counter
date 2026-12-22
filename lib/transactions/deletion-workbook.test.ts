@@ -22,10 +22,13 @@ const identityRanges = [grossReportWithEmailRange, netTransactionReportRange];
 
 function mockSheets(t: TestContext, handler: (query: URLSearchParams) => Response) {
   const oldId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
+  const oldEnvironment = process.env.VERCEL_ENV;
   process.env.GOOGLE_SHEETS_SPREADSHEET_ID = access.id;
+  delete process.env.VERCEL_ENV;
   t.after(() => {
     if (oldId === undefined) delete process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
     else process.env.GOOGLE_SHEETS_SPREADSHEET_ID = oldId;
+    if (oldEnvironment !== undefined) process.env.VERCEL_ENV = oldEnvironment;
   });
   const calls: string[][] = [];
   t.mock.method(globalThis, "fetch", async (input: URL) => {

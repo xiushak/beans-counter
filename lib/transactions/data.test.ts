@@ -75,7 +75,7 @@ test("a conflicting Gmail alias invalidates both transaction IDs regardless of r
   const conflictingId = "12abcdef12345679";
   const gmail = `https://mail.google.com/mail/u/0/#inbox/${originalId}`;
   const original = [...row.slice(0, 11), originalId, "", gmail];
-  const conflicting = [...other.slice(0, 11), conflictingId, "", gmail];
+  const conflicting = [...other.slice(0, 11), conflictingId, "", ` ${gmail} `];
   assert.equal(indexTransactionsById(parseTransactions([header, original])).get(originalId)?.cells, original);
   for (const rows of [[original, conflicting], [conflicting, original]]) {
     const index = indexTransactionsById(parseTransactions([header, ...rows]));
