@@ -1,3 +1,57 @@
+# Beans Counter coding guide
+
+## Start here
+
+This is a private Next.js App Router budgeting app backed by Google Sheets. Read `README.md` for setup, authorization, and workbook requirements; use `.env.example` for configuration names. Fixture mode still requires the configured owner's session. Use `package.json` for current versions and commands.
+
+Use the map below to find the feature's UI and data service before changing shared components. Keep this guide current when moving entry points or changing data flows. Keep project guidance outside the generated Next.js blocks below.
+
+## Feature map
+
+| Feature | UI entry points | Data and behavior |
+| --- | --- | --- |
+| Monthly dashboard | `app/page.tsx`, `components/dashboard/dashboard.tsx`, `components/dashboard/contribution-list.tsx` | `lib/reports/owner-report.ts`, `lib/reports/monthly.ts`, `lib/reports/date-filters.ts` |
+| Review queue | `app/review/page.tsx`, `app/review/review-panel.tsx` | `lib/review/owner-queue.ts`, `lib/review/queue.ts`, `lib/review/transactions.ts` |
+| Merchant rules | `app/review/merchant-rule-editor.tsx` | `lib/review/merchant-rules.ts` |
+| Transaction list and standalone detail | `app/transactions/page.tsx`, `app/transactions/[key]/page.tsx` | `lib/transactions/service.ts`, `lib/transactions/data.ts`, `lib/transactions/types.ts` |
+| Shared transaction dialog | `components/transactions/transaction-dialog.tsx`, `components/transactions/transaction-workspace.tsx` | Detail lookup through `app/api/v1/transactions/[key]/route.ts` |
+| Category assignment and creation | `components/transactions/transaction-category-form.tsx`, `components/category-selection.tsx`, `components/category-form.tsx` | `lib/transactions/category-overrides.ts`, `lib/review/owner-categories.ts`, `lib/review/merchant-rules.ts` |
+| Transaction corrections | `components/transactions/transaction-editor.tsx` | `lib/transactions/draft.ts`, `lib/transactions/data.ts` |
+| Transaction reimbursements | `components/transactions/transaction-reimbursement-form.tsx` | `lib/transactions/reimbursements.ts`, `lib/transactions/reimbursement-data.ts` |
+| Delete and restore | `components/transactions/transaction-deletion.tsx`, `components/transactions/restore-deleted-transaction.tsx` | `lib/transactions/deletion.ts`, `lib/transactions/deletion-workbook.ts`, `lib/transactions/report-identity.ts` |
+| Charts | `app/charts/page.tsx`, `components/charts/chart-builder.tsx`, `components/charts/chart-plot.tsx` | `lib/charts/workspace.ts`, `lib/charts/dataset.ts`, `lib/charts/series.ts`, `lib/charts/config.ts` |
+| Subscriptions and reimbursement overview | `app/subscriptions/page.tsx`, `app/reimbursements/page.tsx`, `components/planning.tsx` | `lib/planning/owner.ts`, `lib/planning/data.ts` |
+| Settings and workbook setup | `app/settings/page.tsx`, `app/settings/actions.ts`, `app/settings/workbook-picker.tsx` | `lib/workbook/access.ts`, `lib/workbook/write.ts` |
+| Sign-in and owner access | `app/sign-in/page.tsx`, `app/api/auth/[...nextauth]/route.ts` | `lib/auth/config.ts`, `lib/auth/session.ts`, `lib/auth/sheets-grant.ts`, `lib/auth/sheets-oauth.ts` |
+| Navigation, layout, styling | `components/workspace-nav.tsx`, `app/layout.tsx`, `app/globals.css` | Feature-local `*.module.css`; shared transaction form styles in `app/transactions/transactions.module.css` |
+
+## Follow the data
+
+- Reads start with `lib/reports/owner-source.ts`, which chooses signed-out, fixture, Sheets, or unavailable state. Owner-facing services load data; parsers and transformations generally live in the adjacent `data.ts`, `monthly.ts`, or `queue.ts` files.
+- `lib/sheets/client.ts` handles bounded report reads. `lib/workbook/sheets.ts` provides workbook metadata, grid reads, and mutation primitives. Sheet headers and range constants live with the relevant feature; search for the tab name or `RANGE` before adding a new read.
+- Interactive saves flow from the form through `lib/workbook/save.ts` to `app/api/v1/workbook/route.ts`, then `lib/workbook/schema.ts` validation and `lib/workbook/write.ts` mutation dispatch. `lib/workbook/history.ts` handles audit history. Workbook setup also uses server actions in `app/settings/actions.ts`.
+- Shared transaction write state and conflict feedback live in `components/transactions/use-transaction-write.ts`, `components/transactions/save-status.tsx`, and `lib/transactions/draft.ts`. Preserve request IDs on retries, revision checks, and receipt validation when changing saves.
+- Thin read API routes live under `app/api/v1/`; trace them to their services rather than duplicating data logic in a route or page.
+
+## Transaction and review details
+
+- `TransactionDialogProvider` owns the modal; `TransactionOptions` opens it; `TransactionWorkspace` renders the shared editors. Check all callers before changing these components: Review, dashboard contributions, and transaction views share them.
+- Review's **Categorize** control belongs inside the expanded item, directly below **Create rule for this merchant**. It uses the same assignment and category/subcategory creation forms as transaction details.
+- `attachReviewTransactions` in `lib/review/transactions.ts` attaches verified display metadata. Its absence must not silently hide categorization: `reviewTransactionKey` in `lib/review/queue.ts` also supports a valid email-ID lookup, resolved by `getTransactionForOwner` in `lib/transactions/service.ts`.
+- Missing references or unavailable category editors should show an explanation. Preserve identity checks at lookup/save time; opening a dialog is not evidence that a transaction is writable.
+- Category creation (`category.add`), a transaction's category override (`transaction.category.set`), and merchant rules (`merchant.rule.add`) are separate operations. Creating a category selects it in the form; **Save category** assigns it to the transaction.
+- Review decisions are proposals, not category changes or automatic removal from the queue. Gross charges and net spending are distinct report definitions; preserve that distinction when changing totals.
+
+## Checks and quick searches
+
+- `npm run dev`: local development. Use synthetic fixtures for development; setup and live-workbook verification are described in `README.md`.
+- `npm run typecheck`: generates Next.js route types, then runs TypeScript.
+- `npm run lint`: ESLint. For a focused change, pass the affected files to `npx --no-install eslint`.
+- `npm test`: runs `scripts/test.mjs`, which compiles and discovers `lib/<directory>/*.test.ts` and executes them with Node's test runner. It does not discover component/browser tests or forward file-filter arguments.
+- `npm run build`: production build check. Use checks appropriate to the change; documentation-only updates need path/link and diff checks, not a full application build.
+- `rg --files app components lib`: find feature files. `rg -n 'TransactionOptions|TransactionWorkspace' app components`: find shared editor callers. `rg -n 'transaction.category.set|category.add|merchant.rule.add' app components lib`: trace category writes.
+- Fixtures are in `lib/reports/fixtures.ts`, `lib/transactions/fixtures.ts`, and inline in some owner services. Keep tests synthetic; do not copy live workbook data or credentials into fixtures or documentation.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
