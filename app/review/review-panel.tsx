@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { TransactionOptions } from "@/components/transactions/transaction-dialog";
 import { TransactionCategory, TransactionTimestamp } from "@/components/transactions/transaction-metadata";
-import { isDecision, reviewSnapshot, type DecisionKind, type ReviewItem, type ReviewQueue } from "@/lib/review/queue";
+import { isDecision, reviewSnapshot, reviewTransactionKey, type DecisionKind, type ReviewItem, type ReviewQueue } from "@/lib/review/queue";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 import type { WorkbookEdit } from "@/lib/workbook/schema";
 import { MerchantRuleEditor } from "./merchant-rule-editor";
@@ -56,7 +56,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
     keyCounts.set(itemKey, occurrence + 1);
     const draft = drafts[itemKey] ?? emptyDraft;
     const hasPending = Object.keys(draft.pending).length > 0;
-    return { item, itemKey, key: JSON.stringify([itemKey, occurrence]), draft, hasPending };
+    return { item, itemKey, key: JSON.stringify([itemKey, occurrence]), draft, hasPending, transactionKey: reviewTransactionKey(item) };
   }).filter(({ item, hasPending }) => (!hasJournal || view === "all" ||
     (view === "recorded" ? Boolean(item.recordedDecision) : !item.recordedDecision || hasPending)) &&
     (!activeReason || item.reason === activeReason) && (!searchText || item.merchant.toLowerCase().includes(searchText)));
@@ -159,7 +159,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
         )}
         <p role="status" className="mb-3 text-sm">{submitting !== null ? "Submitting decision…" : message}</p>
         {items.length ? <div className="grid gap-3">
-          {items.map(({ item, itemKey, key, draft, hasPending }) => (
+          {items.map(({ item, itemKey, key, draft, hasPending, transactionKey }) => (
             <details key={key} className="contributions">
               <summary className="contributions__summary">
                 <span className="break-words">
@@ -187,14 +187,20 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                     {!item.sourceUrl && !item.emailUrl && "No verified source links available."}
                   </p>
                 </div>
-                {item.transaction && <div className="flex justify-end">
-                  <TransactionOptions transactionKey={item.transaction.key} merchant={item.merchant} />
-                </div>}
                 {queue.ruleEditor?.canAdd && item.merchant.trim() && <button type="button" className="account-action justify-self-start"
                   onClick={() => {
                     setRuleDraft((draft) => ({ merchant: item.merchant, version: draft.version + 1 }));
                     document.getElementById("merchant-rules")?.scrollIntoView();
                   }}>Create rule for this merchant</button>}
+                <div className="grid justify-items-start gap-1">
+                  {transactionKey ? <>
+                    <TransactionOptions transactionKey={transactionKey} merchant={item.merchant} label="Categorize" />
+                    <p>Assign a category or subcategory, or create a new one in transaction details.</p>
+                  </> : <>
+                    <button type="button" className="account-action" disabled>Categorize</button>
+                    <p>This review item has no usable transaction reference. Check its workbook row before categorizing.</p>
+                  </>}
+                </div>
                 {canRecord && (!item.canPropose ? <p className="panel-empty">This item needs a unique transaction ID before it can be reviewed here.</p> :
                   <form className="grid gap-2 max-w-lg" onSubmit={(event) => void record(event, item, itemKey, draft)}>
                     <p>Record a proposal for follow-up. The workbook transaction stays in the queue until its review condition clears.</p>

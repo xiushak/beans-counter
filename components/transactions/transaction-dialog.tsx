@@ -66,15 +66,15 @@ export function TransactionDialogProvider({ children }: { children: ReactNode })
   );
 }
 
-export function TransactionOptions({ transactionKey, merchant }: { transactionKey: string; merchant: string }) {
+export function TransactionOptions({ transactionKey, merchant, label }: { transactionKey: string; merchant: string; label?: string }) {
   const openTransaction = useContext(TransactionDialogContext);
   if (!openTransaction) throw new Error("Transaction options require a transaction dialog provider.");
 
   return (
-    <button className={styles.iconButton} type="button" aria-haspopup="dialog"
-      aria-label={`Open transaction details for ${merchant || "this transaction"}`}
+    <button className={label ? "account-action" : styles.iconButton} type="button" aria-haspopup="dialog"
+      aria-label={`${label || "Open transaction details"} for ${merchant || "this transaction"}`}
       onClick={(event) => openTransaction({ transactionKey, merchant, trigger: event.currentTarget })}>
-      <span aria-hidden="true">⋯</span>
+      {label || <span aria-hidden="true">⋯</span>}
     </button>
   );
 }

@@ -1,12 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { attachReviewDecisions, buildReviewQueue, reviewDecisionHeader, reviewHeader } from "./queue";
+import { attachReviewDecisions, buildReviewQueue, reviewDecisionHeader, reviewHeader, reviewTransactionKey } from "./queue";
 
 const item = [45675, "Sample shop", 3.25, "Charge alert", "Uncategorized", "test-review-id"];
 const sheetId = "test-sheet";
 const internalLink = "https://docs.google.com/spreadsheets/d/test-sheet/edit#gid=123&range=B11";
 const mailLink = "https://mail.google.com/mail/u/0/#all/test-review-id";
 const queue = (rows: unknown[][], helpers: unknown[][] = []) => buildReviewQueue([reviewHeader, ...rows], helpers, "sheets", sheetId);
+
+test("review categorization can resolve a transaction by email ID without display metadata", () => {
+  const [review] = queue([[...item.slice(0, 5), "abc123abc123"]]).items;
+  assert.equal(reviewTransactionKey(review), "email-abc123abc123");
+  assert.equal(reviewTransactionKey({ ...review, transaction: { key: "canonical-key" } }), "canonical-key");
+});
+
+test("review categorization does not invent lookups for missing or invalid email IDs", () => {
+  for (const transactionId of ["", "test-review-id", "abc123/abc123", "ABC123ABC123"]) {
+    const [review] = queue([[...item.slice(0, 5), transactionId]]).items;
+    assert.equal(reviewTransactionKey(review), undefined);
+  }
+});
 
 test("empty formula sentinel and blank formula rows represent an empty queue", () => {
   assert.deepEqual(queue([["No transactions need review"], [null, "", "", "", "", "", "Open source row"]]).items, []);

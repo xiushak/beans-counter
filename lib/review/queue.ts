@@ -1,4 +1,5 @@
 import type { TransactionSummary } from "../transactions/types";
+import { isCategoryTransactionId } from "../transactions/category-overrides";
 import type { MerchantRule, RuleCategory } from "./merchant-rules";
 
 export const reviewHeader = ["Date", "Merchant", "Amount (USD)", "Alert status", "Review reason", "Transaction ID", "Monthly tab", "Email"];
@@ -28,6 +29,10 @@ export type ReviewItem = ReviewSnapshot & {
   emailUrl?: string;
 };
 export type QueueSource = "fixture" | "sheets";
+export function reviewTransactionKey(item: ReviewItem): string | undefined {
+  return item.transaction?.key ?? (isCategoryTransactionId(item.transactionId) ? `email-${item.transactionId}` : undefined);
+}
+
 export type ReviewQueue = { source: QueueSource; status: "ready" | "unavailable"; decisionHistory: "available" | "unavailable"; items: ReviewItem[]; canRecord?: boolean;
   ruleEditor?: { categories: RuleCategory[]; rules: MerchantRule[]; canAdd: boolean };
 };

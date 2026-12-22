@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState } from "react";
 import { displayCard } from "@/lib/format";
 import type { TransactionDetail } from "@/lib/transactions/types";
@@ -65,6 +66,19 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
           <h2>Category</h2>
           <TransactionCategoryForm editor={categorySnapshot} available={Boolean(editableCategory)} category={transaction.category}
             subcategory={transaction.subcategory} onSaved={refresh} onReload={reload} />
+        </section>
+      )}
+      {!deletion?.deleted && !categorySnapshot && (
+        <section id="one-off-category" className={styles.panel} aria-label="Category">
+          <h2>Category</h2>
+          {transaction.categoryEditor?.kind === "connect" ? (
+            <p><Link className="underline" href="/settings" prefetch={false}>Set up workbook editing</Link> to assign or create categories.</p>
+          ) : transaction.categoryEditor?.kind === "unidentified" ? (
+            <p>This transaction needs a unique email reference before its category can be changed.</p>
+          ) : <>
+            <p role="status">Category editing is unavailable for this transaction.</p>
+            <button className="account-action" type="button" onClick={reload}>Reload category details</button>
+          </>}
         </section>
       )}
       {reimbursement && (editableReimbursement || reimbursement.issue || reimbursement.source !== "none") && (
