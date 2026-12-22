@@ -12,16 +12,38 @@ export const reimbursementBalancesRange = "'Reimbursements'!A6:K1000";
 export type ReimbursementEditPayload = {
   transactionId: string;
   expectedRevision: string;
+  expectedBalance: ReimbursementBalanceSnapshot;
+  expectedLinkedBalance: ReimbursementBalanceSnapshot | null;
   expectedMinor: number | null;
   receivedMinor: number;
 };
 
-export type TransactionReimbursement = {
-  transactionId: string;
-  revision: string;
+type ReimbursementInputs = {
   expectedMinor: number | null;
   receivedMinor: number | null;
+};
+
+export type ReimbursementBalanceSnapshot = ReimbursementInputs & {
+  originalMinor: number;
+};
+
+export type ReimbursementFigures = ReimbursementInputs & {
+  originalMinor: number | null;
+  owedMinor: number | null;
+  netMinor: number | null;
+  status: string;
+};
+
+export type TransactionReimbursement = ReimbursementBalanceSnapshot & {
+  transactionId: string;
+  revision: string;
+  owedMinor: number | null;
+  netMinor: number | null;
+  linkedBalance: ReimbursementFigures | null;
+  source: "manual" | "workbook" | "none";
   canEdit: boolean;
+  canClear: boolean;
+  issue?: "manual" | "workbook";
 };
 
 export type ReimbursementOverride = {
@@ -34,6 +56,32 @@ export type ReimbursementOverride = {
 export function isReimbursementAmount(value: unknown): value is number {
   // Sheets preserves at most 15 significant digits in a numeric cell.
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 999_999_999_999_999;
+}
+
+export function isReimbursementBalanceSnapshot(value: unknown): value is ReimbursementBalanceSnapshot {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const fields = value as Record<string, unknown>;
+  if (Object.keys(fields).length !== 3) return false;
+  const { originalMinor, expectedMinor, receivedMinor } = fields;
+  return isReimbursementAmount(originalMinor) && originalMinor > 0 &&
+    (expectedMinor === null || isReimbursementAmount(expectedMinor)) &&
+    (receivedMinor === null || isReimbursementAmount(receivedMinor));
+}
+
+export function reimbursementSnapshot(figures: ReimbursementInputs | null, originalMinor: number): ReimbursementBalanceSnapshot {
+  return {
+    originalMinor,
+    expectedMinor: figures?.expectedMinor ?? null,
+    receivedMinor: figures?.receivedMinor ?? null,
+  };
+}
+
+export function sameReimbursementSnapshot(
+  first: ReimbursementBalanceSnapshot | null,
+  second: ReimbursementBalanceSnapshot | null,
+) {
+  return first?.originalMinor === second?.originalMinor &&
+    first?.expectedMinor === second?.expectedMinor && first?.receivedMinor === second?.receivedMinor;
 }
 
 export function validReimbursementAmounts(expected: unknown, received: unknown): boolean {
@@ -71,4 +119,92 @@ export function reimbursementBalance(original: number, expected: number, receive
     net: original - received,
     status: received === 0 ? "Expected" : received < expected ? "Partial" : "Received",
   };
+}
+
+// All three consumers resolve the same effective amounts. A null workbook entry represents a malformed row.
+export function resolveReimbursement({
+  originalMinor, workbook, override, writable = false,
+}: {
+  originalMinor?: number;
+  workbook: readonly (ReimbursementFigures | null)[];
+  override?: ReimbursementOverride;
+  writable?: boolean;
+}) {
+  const linkedBalance = workbook.length === 1 ? workbook[0] : null;
+  const expectedMinor = override?.expectedMinor ?? null;
+  const receivedMinor = override?.receivedMinor ?? 0;
+  const hasManual = expectedMinor !== null;
+  const workbookConflict = workbook.length > 0 &&
+    (!linkedBalance || (originalMinor !== undefined && linkedBalance.originalMinor !== originalMinor));
+  const manualConflict = hasManual && (originalMinor === undefined ||
+    expectedMinor > originalMinor || receivedMinor > originalMinor);
+  const canWrite = writable && originalMinor !== undefined && !workbookConflict;
+  const workbookOutsideManualBounds = originalMinor !== undefined &&
+    ((linkedBalance?.expectedMinor ?? 0) > originalMinor || (linkedBalance?.receivedMinor ?? 0) > originalMinor);
+  const canEdit = canWrite && !manualConflict && (hasManual || !workbookOutsideManualBounds);
+  const canClear = canWrite && hasManual;
+  if (workbookConflict) {
+    return { source: "none", balance: null, linkedBalance: null, issue: "workbook", canEdit, canClear } as const;
+  }
+  if (hasManual && !manualConflict && originalMinor !== undefined) {
+    const { owed, net, status } = reimbursementBalance(originalMinor, expectedMinor, receivedMinor);
+    const balance = { originalMinor, expectedMinor, receivedMinor, owedMinor: owed, netMinor: net, status };
+    return { source: "manual", balance, linkedBalance, issue: undefined, canEdit, canClear } as const;
+  }
+  return {
+    source: linkedBalance ? "workbook" : "none",
+    balance: linkedBalance,
+    linkedBalance,
+    issue: manualConflict ? "manual" : undefined,
+    canEdit,
+    canClear,
+  } as const;
+}
+
+export function transactionReimbursement(
+  transactionId: string,
+  originalMinor: number,
+  workbook: readonly (ReimbursementFigures | null)[],
+  override: ReimbursementOverride | undefined,
+  writable: boolean,
+): TransactionReimbursement {
+  const { balance, ...resolved } = resolveReimbursement({ originalMinor, workbook, override, writable });
+  return {
+    ...resolved,
+    transactionId,
+    revision: override?.revision ?? "",
+    ...reimbursementSnapshot(balance, originalMinor),
+    owedMinor: balance?.owedMinor ?? null,
+    netMinor: balance?.netMinor ?? null,
+  };
+}
+
+export function planReimbursementChange(
+  originalMinor: number,
+  workbook: readonly (ReimbursementFigures | null)[],
+  current: ReimbursementOverride | undefined,
+  payload: ReimbursementEditPayload,
+) {
+  const resolved = resolveReimbursement({ originalMinor, workbook, override: current, writable: true });
+  if (resolved.issue === "workbook") {
+    return { error: "This charge’s workbook reimbursement balance could not be verified.", status: 409 } as const;
+  }
+  const before = reimbursementSnapshot(resolved.balance, originalMinor);
+  const linked = resolved.linkedBalance ? reimbursementSnapshot(resolved.linkedBalance, originalMinor) : null;
+  if ((current?.revision ?? "") !== payload.expectedRevision ||
+      !sameReimbursementSnapshot(before, payload.expectedBalance) ||
+      !sameReimbursementSnapshot(linked, payload.expectedLinkedBalance)) {
+    return { error: "The reimbursement changed. Reload it before saving.", status: 409 } as const;
+  }
+
+  const { expectedMinor, receivedMinor } = payload;
+  if (expectedMinor === null ? !resolved.canClear : !resolved.canEdit) {
+    return { error: "This reimbursement override cannot be changed. Reload it before saving.", status: 409 } as const;
+  }
+  if (!validReimbursementAmounts(expectedMinor, receivedMinor) ||
+      (expectedMinor ?? 0) > originalMinor || receivedMinor > originalMinor) {
+    return { error: "Reimbursement amounts must be within the original charge.", status: 422 } as const;
+  }
+  const after = expectedMinor === null ? linked : reimbursementSnapshot({ expectedMinor, receivedMinor }, originalMinor);
+  return { before: resolved.balance ? before : null, after };
 }

@@ -5,7 +5,8 @@ import { MAX_RULE_SUBCATEGORY_LENGTH } from "../review/merchant-rules";
 import { isDecision, type DecisionKind, type ReviewSnapshot } from "../review/queue";
 import { isSheetErrorText } from "../sheets/cells";
 import { isCategoryTransactionId, type CategorySelection } from "../transactions/category-overrides";
-import { isReimbursementAmount, validReimbursementAmounts, type ReimbursementEditPayload } from "../transactions/reimbursement-data";
+import { isReimbursementAmount, isReimbursementBalanceSnapshot, reimbursementSnapshot, validReimbursementAmounts, type ReimbursementEditPayload } from "../transactions/reimbursement-data";
+import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
 const editTypes = ["transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "category.add", "dashboard.save"] as const;
@@ -19,7 +20,9 @@ type WorkbookAction =
     } }
   | { type: "transaction.category.set"; payload: CategorySelection & { transactionId: string; expectedRevision: string } }
   | { type: "transaction.reimbursement.set"; payload: ReimbursementEditPayload }
-  | { type: "transaction.deletion.set"; payload: { transactionId: string; deleted: boolean; expectedRevision: string } }
+  | { type: "transaction.deletion.set"; payload: {
+      transactionId: string; expectedRevision: string;
+    } & ({ deleted: true; expected: TransactionDeletionSnapshot } | { deleted: false }) }
   | { type: "review.decide"; payload: {
       transactionId: string;
       expected: ReviewSnapshot;
@@ -117,19 +120,31 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       return { requestId, type, payload: { transactionId, category, subcategory, expectedRevision } };
     }
     case "transaction.reimbursement.set": {
-      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision"])) return null;
-      const { transactionId, expectedMinor, receivedMinor, expectedRevision } = payload;
+      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision", "expectedBalance", "expectedLinkedBalance"])) return null;
+      const { transactionId, expectedMinor, receivedMinor, expectedRevision, expectedBalance, expectedLinkedBalance } = payload;
       if (!isCategoryTransactionId(transactionId) || !(expectedRevision === "" || isUuid(expectedRevision)) ||
           !isReimbursementAmount(receivedMinor) || (expectedMinor !== null && !isReimbursementAmount(expectedMinor)) ||
-          !validReimbursementAmounts(expectedMinor, receivedMinor)) return null;
-      return { requestId, type, payload: { transactionId, expectedMinor, receivedMinor, expectedRevision } };
+          !validReimbursementAmounts(expectedMinor, receivedMinor) || !isReimbursementBalanceSnapshot(expectedBalance) ||
+          (expectedLinkedBalance !== null && !isReimbursementBalanceSnapshot(expectedLinkedBalance))) return null;
+      return { requestId, type, payload: {
+        transactionId, expectedMinor, receivedMinor, expectedRevision,
+        expectedBalance: reimbursementSnapshot(expectedBalance, expectedBalance.originalMinor),
+        expectedLinkedBalance: expectedLinkedBalance && reimbursementSnapshot(expectedLinkedBalance, expectedLinkedBalance.originalMinor),
+      } };
     }
     case "transaction.deletion.set": {
-      if (!permittedKeys(payload, ["transactionId", "deleted", "expectedRevision"])) return null;
-      const { transactionId, deleted, expectedRevision } = payload;
+      if (!permittedKeys(payload, ["transactionId", "deleted", "expectedRevision", "expected"])) return null;
+      const { transactionId, deleted, expectedRevision, expected } = payload;
       if (!isCategoryTransactionId(transactionId) || typeof deleted !== "boolean" ||
           !(isUuid(expectedRevision) || (expectedRevision === "" && deleted))) return null;
-      return { requestId, type, payload: { transactionId, deleted, expectedRevision } };
+      if (!deleted) {
+        return Object.hasOwn(payload, "expected") ? null : { requestId, type, payload: { transactionId, deleted, expectedRevision } };
+      }
+      if (!isObject(expected) || !permittedKeys(expected, ["date", "merchant", "amountMinor"])) return null;
+      const { date, merchant, amountMinor } = expected;
+      if (!isIsoDay(date) || !limitedText(merchant, 4096) || !merchant.trim() || isSheetErrorText(merchant) ||
+          typeof amountMinor !== "number" || !Number.isSafeInteger(amountMinor)) return null;
+      return { requestId, type, payload: { transactionId, deleted, expectedRevision, expected: { date, merchant, amountMinor } } };
     }
     case "category.add": {
       if (!permittedKeys(payload, ["name", "parent"])) return null;

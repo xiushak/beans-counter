@@ -1,17 +1,12 @@
 import { isSheetErrorText } from "../sheets/cells";
-import { hasCategoryEmail } from "../transactions/category-overrides";
 import { grossReportEmailId } from "../transactions/deletion";
+import { GROSS_REPORT_HEADER, NET_REPORT_HEADER, matchesGrossTransaction, matchesNetTransaction } from "../transactions/report-identity";
 import { indexTransactionsById, parseTransactions, transactionTime, type ParsedTransaction } from "../transactions/data";
 import { transactionFixture } from "../transactions/fixtures";
 import { monthlyReportFixture } from "./fixtures";
 import { isReportMonth, type CardSubtotal, type MonthlyReport, type ReportContribution } from "./types";
 
 export const REPORT_RANGES = ["'Budget Data'!A5:G4000", "'Budget Data'!S5:AE4000"];
-const GROSS_HEADER = ["Date", "Time", "Card", "Ending", "Merchant", "Type", "Amount"];
-const NET_HEADER = [
-  "Date", "Card", "Merchant", "Type", "Amount", "Status", "Category",
-  "Subcategory", "Tags", "Transaction ID", "Monthly row URL", "Gmail URL", "Budget spending",
-];
 const SHEETS_UNIX_EPOCH = 25_569;
 const MILLISECONDS_PER_DAY = 86_400_000;
 const WORKBOOK_MONTH = new Intl.DateTimeFormat("en-US", {
@@ -43,7 +38,7 @@ function readRows(range: SheetsRange | undefined, header: readonly string[]) {
   }
 
   return range.slice(1).flatMap((cells, index) => {
-    if (cells.every((value) => value == null || value === "")) return [];
+    if (cells.slice(0, header.length).every((value) => value == null || value === "")) return [];
     return [{ cells, date: reportDate(cells[0]), index }];
   });
 }
@@ -118,9 +113,14 @@ export function buildMonthlyReport(
   now = new Date(),
   source: MonthlyReport["source"] = "fixture",
 ): MonthlyReport {
-  const grossRows = readRows(ranges[0], GROSS_HEADER);
-  const netRows = readRows(ranges[1], NET_HEADER);
+  const grossRows = readRows(ranges[0], GROSS_REPORT_HEADER);
+  const netRows = readRows(ranges[1], NET_REPORT_HEADER);
   const transactions = reportTransactionIndex(ranges, source);
+  const netRowsById = new Map<string, number>();
+  for (const { cells } of netRows) {
+    const id = cells[9];
+    if (typeof id === "string") netRowsById.set(id, (netRowsById.get(id) ?? 0) + 1);
+  }
   const dates = [...grossRows, ...netRows].map((row) => row.date);
   const availableMonths = [...new Set(dates.map((date) => date.slice(0, 7)))].sort().reverse();
   const latestClosedMonth = workbookMonth(now, 1);
@@ -149,7 +149,7 @@ export function buildMonthlyReport(
     return [{
       key: `gross-${index}`, date, card: key, label: cellText(cells[4]) || card, amountMinor,
       timeEt: optionalReportTime(cells[1]),
-      ...(detail && cells.slice(0, 7).every((value, column) => (value ?? "") === (detail.cells[column] ?? "")) ? {
+      ...(detail && matchesGrossTransaction(cells, detail.cells) ? {
         transactionKey: detail.summary.key,
         category: detail.summary.category,
         subcategory: detail.summary.subcategory,
@@ -165,17 +165,21 @@ export function buildMonthlyReport(
 
     const card = cellText(cells[1]).trim();
     const id = cells[9];
-    const email = cells[11];
-    const detail = typeof id === "string" &&
-      (source === "fixture" || !email || hasCategoryEmail(id, email)) ? transactions.get(id) : undefined;
+    const candidate = typeof id === "string" ? transactions.get(id) : undefined;
+    const detail = candidate && matchesNetTransaction(cells, candidate.cells, source === "fixture") ? candidate.summary : undefined;
+    const category = cellText(cells[6]) || undefined;
+    const subcategory = typeof cells[7] === "string" && !isSheetErrorText(cells[7]) ? cells[7].trim() : "";
+    // An exact full-amount source can supply missing display metadata. Keep allocation categories as authored.
+    const isFullSource = detail && typeof id === "string" && netRowsById.get(id) === 1 &&
+      cells[4] === candidate?.cells[6] && category?.trim() === detail.category;
     return [{
       key: `net-${index}`,
       date,
       label: cellText(cells[2]) || card || "Unlabeled transaction",
       card: card || undefined,
-      category: cellText(cells[6]) || undefined,
-      subcategory: cellText(cells[7]) || undefined,
-      ...(detail?.summary.date === date ? { transactionKey: detail.summary.key, timeEt: detail.summary.timeEt } : {}),
+      category,
+      subcategory: subcategory || (isFullSource ? detail.subcategory : undefined),
+      ...(detail ? { transactionKey: detail.key, timeEt: detail.timeEt } : {}),
       amountMinor,
     }];
   });

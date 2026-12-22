@@ -11,19 +11,20 @@ import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type Parse
 import { isTransactionDeleted } from "./deletion";
 import { readTransactionDeletions } from "./deletion-workbook";
 import {
-  readReimbursementOverrides, reimbursementBalancesRange, reimbursementOverridesRange, reimbursementTabDefinition,
-  validReimbursementAmounts, type ReimbursementEditPayload, type ReimbursementOverride, type TransactionReimbursement,
+  isReimbursementAmount, planReimbursementChange, readReimbursementOverrides, reimbursementBalancesRange,
+  reimbursementOverridesRange, reimbursementTabDefinition, transactionReimbursement,
+  type ReimbursementEditPayload, type ReimbursementOverride, type TransactionReimbursement,
 } from "./reimbursement-data";
 import type { TransactionSummary } from "./types";
 
 function isCharge(transaction: TransactionSummary) {
-  return transaction.type === "Charge" && transaction.amountMinor > 0;
+  return transaction.type === "Charge" && isReimbursementAmount(transaction.amountMinor) && transaction.amountMinor > 0;
 }
 
 export function verifiedReimbursementCharges(transactions: readonly ParsedTransaction[]) {
   const charges = new Map<string, TransactionSummary>();
   for (const [id, transaction] of indexTransactionsById(transactions)) {
-    if (transaction && isCharge(transaction.summary)) charges.set(id, transaction.summary);
+    if (isCategoryTransactionId(id) && transaction && isCharge(transaction.summary)) charges.set(id, transaction.summary);
   }
   return charges;
 }
@@ -63,17 +64,9 @@ export async function getTransactionReimbursement(
 
     const { tab, overrides, nextRow } = await readReimbursementTracker(access, tabs);
     const override = overrides.get(transactionId);
-    const matches = readReimbursementCharges(balanceRows).filter((row) => row.transactionId === transactionId);
-    const existing = matches.length === 1 ? matches[0] : undefined;
-    const manual = override?.expectedMinor != null;
-    return {
-      transactionId,
-      revision: override?.revision ?? "",
-      expectedMinor: manual ? override.expectedMinor : existing?.expected ?? null,
-      receivedMinor: manual ? override.receivedMinor : existing?.received ?? null,
-      canEdit: canWrite && !!tab && (override?.row ?? nextRow) <= reimbursementTabDefinition.rowCount &&
-        matches.length < 2 && (!existing || existing.original === charge.amountMinor),
-    };
+    const workbook = readReimbursementCharges(balanceRows).get(transactionId)?.balances ?? [];
+    const writable = canWrite && !!tab && (override?.row ?? nextRow) <= reimbursementTabDefinition.rowCount;
+    return transactionReimbursement(transactionId, charge.amountMinor, workbook, override, writable);
   } catch {
     // Bad or unreadable reimbursement data does not make the transaction itself unreadable.
     return undefined;
@@ -85,7 +78,7 @@ export async function planReimbursementEdit(
   tabs: WorkbookTab[],
   { requestId, payload }: { requestId: string; payload: ReimbursementEditPayload },
 ) {
-  const { transactionId, expectedRevision, expectedMinor, receivedMinor } = payload;
+  const { transactionId, expectedMinor, receivedMinor } = payload;
   const [{ tab, overrides, nextRow }, [transactionRows, balanceRows], deletions] = await Promise.all([
     readReimbursementTracker(access, tabs).catch((error: unknown) => {
       if (error instanceof WorkbookWriteError) throw error;
@@ -101,27 +94,20 @@ export async function planReimbursementEdit(
 
   const charge = verifiedReimbursementCharges(parseTransactions(transactionRows)).get(transactionId);
   if (!charge) throw new WorkbookWriteError("This charge could not be verified uniquely.", 409);
-  const matches = readReimbursementCharges(balanceRows).filter((row) => row.transactionId === transactionId);
-  if (matches.length > 1 || (matches.length === 1 && matches[0].original !== charge.amountMinor)) {
-    throw new WorkbookWriteError("This charge’s workbook reimbursement balance could not be verified.", 409);
-  }
-  if (!validReimbursementAmounts(expectedMinor, receivedMinor) ||
-      (expectedMinor ?? 0) > charge.amountMinor || receivedMinor > charge.amountMinor) {
-    throw new WorkbookWriteError("Reimbursement amounts must be within the original charge.", 422);
-  }
-
   const existing = overrides.get(transactionId);
-  if ((existing?.revision ?? "") !== expectedRevision) {
-    throw new WorkbookWriteError("The reimbursement changed. Reload it before saving.", 409);
+  let workbook;
+  try {
+    workbook = readReimbursementCharges(balanceRows).get(transactionId)?.balances ?? [];
+  } catch {
+    throw new WorkbookWriteError("The workbook reimbursement balances could not be verified.", 422);
   }
+  const change = planReimbursementChange(charge.amountMinor, workbook, existing, payload);
+  if (change.error !== undefined) throw new WorkbookWriteError(change.error, change.status);
   const row = existing?.row ?? nextRow;
   if (row > reimbursementTabDefinition.rowCount) throw new WorkbookWriteError("The reimbursement tracking tab is full.", 422);
 
-  const before = existing?.expectedMinor != null
-    ? { expectedMinor: existing.expectedMinor, receivedMinor: existing.receivedMinor } : null;
-  const after = expectedMinor === null ? null : { expectedMinor, receivedMinor };
   return {
     requests: [updateRow(tab.sheetId, row, 1, [transactionId, expectedMinor ?? "", receivedMinor, requestId])],
-    audit: [transactionId, JSON.stringify(before), JSON.stringify(after)] as [string, string, string],
+    audit: [transactionId, JSON.stringify(change.before), JSON.stringify(change.after)] as [string, string, string],
   };
 }

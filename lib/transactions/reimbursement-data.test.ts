@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  planReimbursementChange, reimbursementSnapshot, transactionReimbursement, type ReimbursementEditPayload,
+  type ReimbursementFigures, type ReimbursementOverride,
+} from "./reimbursement-data";
+
+const id = "abc123abc123";
+const linked: ReimbursementFigures = {
+  originalMinor: 5000, expectedMinor: 3000, receivedMinor: 500, owedMinor: 2400, netMinor: 4400, status: "Partial",
+};
+const snapshot = reimbursementSnapshot(linked, 5000);
+const payload: ReimbursementEditPayload = {
+  transactionId: id, expectedRevision: "", expectedBalance: snapshot, expectedLinkedBalance: snapshot,
+  expectedMinor: 3500, receivedMinor: 500,
+};
+const manual: ReimbursementOverride = { row: 2, revision: "manual-revision", expectedMinor: 3500, receivedMinor: 500 };
+
+function clearing(visibleBalance: ReimbursementFigures, override: ReimbursementOverride, originalMinor: number): ReimbursementEditPayload {
+  return {
+    transactionId: id, expectedRevision: override.revision,
+    expectedBalance: reimbursementSnapshot(visibleBalance, originalMinor),
+    expectedLinkedBalance: reimbursementSnapshot(visibleBalance, originalMinor),
+    expectedMinor: null, receivedMinor: 0,
+  };
+}
+
+test("rejects an expected-only update after imported receipt or charge drift", () => {
+  assert.equal(planReimbursementChange(5000, [{ ...linked, receivedMinor: 2500 }], undefined, payload).status, 409);
+  assert.equal(planReimbursementChange(4500, [{ ...linked, originalMinor: 4500 }], undefined, payload).status, 409);
+  assert.equal(planReimbursementChange(5000, [linked], { ...manual, expectedMinor: null, receivedMinor: 0 }, payload).status, 409);
+  assert.deepEqual(planReimbursementChange(5000, [linked], undefined, payload), {
+    before: snapshot, after: { ...snapshot, expectedMinor: 3500 },
+  });
+});
+
+test("returns workbook derived values and permits clearing a stale override", () => {
+  const smaller = { ...linked, originalMinor: 3000, expectedMinor: 2000, owedMinor: 1400, netMinor: 2450 };
+  const detail = transactionReimbursement(id, 3000, [smaller], manual, true);
+  assert.equal(detail.issue, "manual");
+  assert.equal(detail.source, "workbook");
+  assert.equal(detail.owedMinor, 1400);
+  assert.equal(detail.netMinor, 2450);
+  assert.equal(detail.canEdit, false);
+  assert.equal(detail.canClear, true);
+  const clear = clearing(smaller, manual, 3000);
+  assert.equal(planReimbursementChange(3000, [smaller], manual, { ...clear, expectedMinor: 1500 }).status, 409);
+  assert.deepEqual(planReimbursementChange(3000, [smaller], manual, clear), {
+    before: reimbursementSnapshot(smaller, 3000), after: reimbursementSnapshot(smaller, 3000),
+  });
+});
+
+test("binds the linked fallback while clearing a valid manual override", () => {
+  const clear = { ...clearing(linked, manual, 5000), expectedBalance: reimbursementSnapshot(manual, 5000) };
+  assert.equal(planReimbursementChange(5000, [{ ...linked, receivedMinor: 2500 }], manual, clear).status, 409);
+  assert.equal(planReimbursementChange(5000, [], manual, clear).status, 409);
+  assert.deepEqual(planReimbursementChange(5000, [linked], manual, clear), {
+    before: reimbursementSnapshot(manual, 5000), after: snapshot,
+  });
+  assert.equal(planReimbursementChange(5000, [linked], undefined, { ...clearing(linked, manual, 5000), expectedRevision: "" }).status, 409);
+});
+
+test("blocks conflicting linked rows and preserves read-only workbook overpayments", () => {
+  for (const rows of [[linked, linked], [{ ...linked, originalMinor: 3500 }], [null]]) {
+    const detail = transactionReimbursement(id, 5000, rows, manual, true);
+    assert.equal(detail.issue, "workbook");
+    assert.equal(detail.expectedMinor, null);
+    assert.equal(detail.canEdit, false);
+    assert.equal(detail.canClear, false);
+    assert.equal(planReimbursementChange(5000, rows, undefined, payload).status, 409);
+  }
+  const overpaid = { ...linked, receivedMinor: 5500, owedMinor: 0, netMinor: -500 };
+  const detail = transactionReimbursement(id, 5000, [overpaid], undefined, true);
+  assert.equal(detail.source, "workbook");
+  assert.equal(detail.netMinor, -500);
+  assert.equal(detail.canEdit, false);
+  assert.equal(detail.canClear, false);
+});

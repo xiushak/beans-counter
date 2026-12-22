@@ -1,8 +1,9 @@
 "use client";
 
 import {
-  createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import { displayAmount } from "@/lib/format";
 import type { TransactionDetail } from "@/lib/transactions/types";
 import { TransactionTimestamp } from "./transaction-metadata";
@@ -12,13 +13,55 @@ import styles from "./transaction-dialog.module.css";
 type TransactionSelection = { transactionKey: string; merchant: string; trigger: HTMLButtonElement };
 const TransactionDialogContext = createContext<((selection: TransactionSelection) => void) | null>(null);
 
+function restoreFocus(trigger: HTMLButtonElement) {
+  if (trigger.isConnected) {
+    trigger.focus({ preventScroll: true });
+    return;
+  }
+  const main = document.querySelector("main");
+  if (!main) return;
+  if (!main.hasAttribute("tabindex")) {
+    main.setAttribute("tabindex", "-1");
+    main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+  }
+  main.focus({ preventScroll: true });
+}
+
 export function TransactionDialogProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [selection, openTransaction] = useState<TransactionSelection | null>(null);
+  const [refreshing, startTransition] = useTransition();
+  const lastTrigger = useRef<HTMLButtonElement>(null);
+
+  function showTransaction(selection: TransactionSelection) {
+    lastTrigger.current = null;
+    openTransaction(selection);
+  }
+
+  function refreshView() {
+    startTransition(() => router.refresh());
+  }
+
+  function closeTransaction(trigger: HTMLButtonElement) {
+    lastTrigger.current = trigger;
+    openTransaction(null);
+    requestAnimationFrame(() => {
+      if (lastTrigger.current === trigger) restoreFocus(trigger);
+    });
+  }
+
+  useEffect(() => {
+    const trigger = lastTrigger.current;
+    if (!selection && !refreshing && trigger && !trigger.isConnected && document.activeElement === document.body) {
+      restoreFocus(trigger);
+    }
+  }, [selection, refreshing]);
 
   return (
-    <TransactionDialogContext value={openTransaction}>
+    <TransactionDialogContext value={showTransaction}>
       {children}
-      {selection && <TransactionDialog key={selection.transactionKey} selection={selection} close={() => openTransaction(null)} />}
+      {selection && <TransactionDialog key={selection.transactionKey} selection={selection}
+        close={closeTransaction} refreshView={refreshView} />}
     </TransactionDialogContext>
   );
 }
@@ -36,18 +79,24 @@ export function TransactionOptions({ transactionKey, merchant }: { transactionKe
   );
 }
 
-function TransactionDialog({ selection, close }: { selection: TransactionSelection; close: () => void }) {
+function TransactionDialog({ selection, close, refreshView }: {
+  selection: TransactionSelection;
+  close: (trigger: HTMLButtonElement) => void;
+  refreshView: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<AbortController>(null);
+  const saved = useRef(false);
+  const closed = useRef(false);
   const [transaction, setTransaction] = useState<TransactionDetail | null>(null);
   const [error, setError] = useState("");
   const titleId = useId();
 
-  const load = useCallback(() => {
+  const load = useCallback((key: string) => {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
-    fetch(`/api/v1/transactions/${encodeURIComponent(selection.transactionKey)}`, {
+    fetch(`/api/v1/transactions/${encodeURIComponent(key)}`, {
       cache: "no-store", signal: controller.signal,
     })
       .then(async (response) => {
@@ -63,7 +112,7 @@ function TransactionDialog({ selection, close }: { selection: TransactionSelecti
           setError(failure instanceof Error ? failure.message : "Transaction details could not be loaded.");
         }
       });
-  }, [selection.transactionKey]);
+  }, []);
 
   useEffect(() => {
     const element = dialog.current;
@@ -78,25 +127,31 @@ function TransactionDialog({ selection, close }: { selection: TransactionSelecti
   }, []);
 
   useEffect(() => {
-    load();
+    load(selection.transactionKey);
     return () => pending.current?.abort();
-  }, [load]);
+  }, [load, selection.transactionKey]);
+
+  function reload() {
+    setError("");
+    load(transaction?.key ?? selection.transactionKey);
+  }
+
+  function refreshAfterSave() {
+    if (closed.current) {
+      refreshView();
+      return;
+    }
+    saved.current = true;
+    reload();
+  }
 
   function closeDialog() {
-    close();
-    requestAnimationFrame(() => {
-      if (selection.trigger.isConnected) {
-        selection.trigger.focus({ preventScroll: true });
-      } else {
-        const main = document.querySelector("main");
-        if (!main) return;
-        if (!main.hasAttribute("tabindex")) {
-          main.setAttribute("tabindex", "-1");
-          main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
-        }
-        main.focus({ preventScroll: true });
-      }
-    });
+    if (closed.current) return;
+    closed.current = true;
+    close(selection.trigger);
+    // The open workspace refreshes from its detail endpoint after each write.
+    // Refresh its surrounding list once when returning to it.
+    if (saved.current) refreshView();
   }
 
   return (
@@ -119,9 +174,10 @@ function TransactionDialog({ selection, close }: { selection: TransactionSelecti
       <div className={styles.dialogBody}>
         {error && <div className={styles.loadError}>
           <p role="status">{error}</p>
-          <button className="account-action" type="button" onClick={() => { setError(""); load(); }}>Retry</button>
+          <button className="account-action" type="button" onClick={reload}>Retry</button>
         </div>}
-        {transaction ? <TransactionWorkspace transaction={transaction} showTimestamp={false} onSaved={load} /> :
+        {transaction ? <TransactionWorkspace transaction={transaction} showTimestamp={false}
+          onSaved={refreshAfterSave} onReload={reload} /> :
           !error && <p role="status">Loading transaction…</p>}
       </div>
     </dialog>

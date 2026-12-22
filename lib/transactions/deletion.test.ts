@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildMonthlyReport } from "../reports/monthly";
 import { monthlyReportFixture } from "../reports/fixtures";
-import { TRANSACTION_HEADER } from "./data";
+import { parseTransactionFilters, parseTransactions, TRANSACTION_HEADER } from "./data";
 import {
-  canDeleteFromReports, filterDeletedReportRows, grossReportEmailId, isTransactionDeleted, parseTransactionDeletions,
+  canDeleteFromReports, filterDeletedReportRows, filterDeletedTransactions, grossReportEmailId, isTransactionDeleted,
+  matchesDeletionSnapshot, parseTransactionDeletions,
   transactionDeletionTabDefinition,
 } from "./deletion";
 
@@ -64,6 +65,58 @@ test("deletion is unavailable without a unique canonical email and matching gros
   assert.equal(canDeleteFromReports(gross, net, [...canonical, canonical[1]], first), false);
   assert.equal(canDeleteFromReports(gross, net, [...canonical.slice(0, 1), [...canonical[1].slice(0, 6), 30, ...canonical[1].slice(7)]], first), false);
   assert.equal(canDeleteFromReports(gross, [[...net[0]], [...net[1].slice(0, 11), gross[2][8], 10]], canonical, first), false);
+});
+
+test("unrelated net rows with a copied ID and blank Gmail fail deletion and filtering", () => {
+  const { gross, net, canonical } = reportRows();
+  const deleted = parseTransactionDeletions([deletionHeaders, [first, true, revision]]);
+  assert.ok(deleted);
+  for (const [column, value] of [[0, 46415], [1, "Other card"], [2, "Other merchant"], [3, "Credit"],
+    [10, "https://docs.google.com/spreadsheets/d/book/edit#gid=123&range=B9"], [11, gross[2][8]]] as const) {
+    const wrong = net.map((row) => [...row]);
+    wrong[2][column] = value;
+    assert.equal(canDeleteFromReports(gross, wrong, canonical, first), false, `column ${column}`);
+    assert.equal(filterDeletedReportRows(gross, wrong, canonical, deleted), null, `column ${column}`);
+  }
+  const validSplits = net.map((row) => [...row]);
+  validSplits[2][1] = ` ${validSplits[2][1]} `;
+  validSplits[2][4] = 15;
+  validSplits[2][6] = "Books";
+  assert.equal(canDeleteFromReports(gross, validSplits, canonical, first), true);
+  assert.ok(filterDeletedReportRows(gross, validSplits, canonical, deleted));
+});
+
+test("trash keeps tombstones when normalized rows vanish or lose their unique verified source", () => {
+  const { canonical } = reportRows();
+  const deleted = parseTransactionDeletions([deletionHeaders, [first, true, revision], [second, false, revision]]);
+  const filters = parseTransactionFilters(new URLSearchParams("deleted=1"));
+  assert.ok(deleted && filters);
+  const missingEmail = [...canonical[1]];
+  missingEmail[13] = "";
+  const competingEmail = [...canonical[2]];
+  competingEmail[13] = canonical[1][13];
+
+  for (const rows of [[], [canonical[0], missingEmail], [...canonical, canonical[1]], [...canonical, competingEmail]]) {
+    const transactions = rows.length ? parseTransactions(rows) : [];
+    const list = filterDeletedTransactions(deleted, transactions, filters, true);
+    assert.equal(list.total, 1);
+    assert.deepEqual(list.items, []);
+    assert.deepEqual(list.deletedItems.map(({ transactionId, revision, canRestore, summary }) =>
+      [transactionId, revision, canRestore, summary]), [[first, revision, true, undefined]]);
+  }
+
+  const list = filterDeletedTransactions(deleted, parseTransactions(canonical), filters, true);
+  assert.equal(list.deletedItems[0]?.summary?.merchant, "Corner Bookshop");
+  assert.equal(list.deletedItems[0]?.summary?.amountMinor, 2500);
+});
+
+test("delete confirmation compares the approved date, merchant, and amount in cents", () => {
+  const { canonical } = reportRows();
+  const expected = { date: "2026-11-26", merchant: "Corner Bookshop", amountMinor: 2500 };
+  assert.equal(matchesDeletionSnapshot(canonical[1], expected), true);
+  assert.equal(matchesDeletionSnapshot(canonical[1], { ...expected, date: "2026-11-27" }), false);
+  assert.equal(matchesDeletionSnapshot(canonical[1], { ...expected, merchant: "Somewhere Else" }), false);
+  assert.equal(matchesDeletionSnapshot(canonical[1], { ...expected, amountMinor: 2501 }), false);
 });
 
 test("deleted report rows reject ambiguous sources after a workbook schema change", () => {

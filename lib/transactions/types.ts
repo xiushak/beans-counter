@@ -1,5 +1,5 @@
 import type { RuleCategory } from "../review/merchant-rules";
-import type { TransactionDeletion } from "./deletion";
+import type { DeletedTransaction, TransactionDeletion } from "./deletion";
 import type { TransactionReimbursement } from "./reimbursement-data";
 import type { CategoryOverride } from "./category-overrides";
 
@@ -62,6 +62,7 @@ export type TransactionFilters = {
 export type TransactionList = {
   source: TransactionSource;
   items: TransactionSummary[];
+  deletedItems?: DeletedTransaction[];
   total: number;
   page: number;
   pageCount: number;

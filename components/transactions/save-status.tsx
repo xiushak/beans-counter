@@ -1,6 +1,6 @@
 import styles from "@/app/transactions/transactions.module.css";
 
-export type TransactionSaveFeedback = { message: string; receiptId?: string };
+export type TransactionSaveFeedback = { message: string; receiptId?: string; conflict?: boolean };
 
 export function TransactionSaveStatus({ feedback }: { feedback: TransactionSaveFeedback | null }) {
   const receiptId = feedback?.receiptId;

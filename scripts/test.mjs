@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,10 @@ if (!testFiles.length) throw new Error("No TypeScript test files found in lib.")
 
 const outputDirectory = mkdtempSync(join(tmpdir(), "beans-counter-tests-"));
 try {
+  // The test process is server-only. Next.js normally supplies this marker through its bundler.
+  const serverOnlyDirectory = join(outputDirectory, "node_modules", "server-only");
+  mkdirSync(serverOnlyDirectory, { recursive: true });
+  writeFileSync(join(serverOnlyDirectory, "index.js"), "");
   const compiler = fileURLToPath(import.meta.resolve("typescript/bin/tsc"));
   const compileStatus = runNode([
     compiler,

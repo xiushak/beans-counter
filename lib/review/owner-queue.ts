@@ -1,6 +1,5 @@
 import "server-only";
 
-import { isTransactionDeleted } from "@/lib/transactions/deletion";
 import { readTransactionDeletions } from "@/lib/transactions/deletion-workbook";
 import { indexTransactionsById, parseTransactions } from "@/lib/transactions/data";
 import { transactionFixture } from "@/lib/transactions/fixtures";
@@ -13,6 +12,7 @@ import { attachReviewDecisions, buildReviewQueue, reviewDecisionRange, reviewHea
 import { MERCHANT_RULES_RANGE, readMerchantRules } from "./merchant-rules";
 
 import { readCategoryOptions } from "./owner-categories";
+import { attachReviewTransactions } from "./transactions";
 
 const REVIEW_RANGES = ["'Transaction Review'!A6:H4500", "'Transaction Review'!AA7:AH4500"];
 
@@ -26,9 +26,7 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
       [46341, "Weekend Cafe", 50, "Unverified", "Check posting", "sample-3"],
       [46348, "Neighborhood Market", -9, "Pending refund", "Pending refund", "sample-5"],
     ], [], "fixture");
-    return { ...queue, items: queue.items.map((item) => ({
-      ...item, transactionKey: transactions.get(item.transactionId)?.summary.key,
-    })) };
+    return { ...queue, items: attachReviewTransactions(queue.items, transactions) };
   }
   if (source.kind === "sheets") {
     try {
@@ -51,11 +49,7 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
           rules, categories, canAdd: Boolean(writeAccess) && ruleData?.ok === true &&
             ruleData.ranges[1][0]?.[0] === "Operation ID",
         } : undefined;
-        const items = current.items.flatMap((item) => {
-          if (isTransactionDeleted(deletions, item.transactionId)) return [];
-          const transaction = transactions.get(item.transactionId);
-          return [{ ...item, transactionKey: transaction ? `email-${item.transactionId}` : undefined }];
-        });
+        const items = attachReviewTransactions(current.items, transactions, deletions);
         return { ...current, items, ruleEditor, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
       }
     } catch {

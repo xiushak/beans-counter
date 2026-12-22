@@ -19,6 +19,9 @@ async function OwnerTransaction({ params }: { params: Promise<{ key: string }> }
   const { key } = await params;
   const result = await getTransactionForOwner(key);
   if (result.kind === "signed-out") redirect("/sign-in");
+  if (result.kind === "detail" && result.transaction.key !== key) {
+    redirect(`/transactions/${encodeURIComponent(result.transaction.key)}`);
+  }
 
   return (
     <>

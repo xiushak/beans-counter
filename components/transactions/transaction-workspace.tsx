@@ -2,8 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { displayAmount } from "@/lib/format";
-import { reimbursementBalance } from "@/lib/transactions/reimbursement-data";
 import type { TransactionDetail } from "@/lib/transactions/types";
 import styles from "@/app/transactions/transactions.module.css";
 import dialogStyles from "./transaction-dialog.module.css";
@@ -11,11 +9,12 @@ import { TransactionCategoryForm } from "./transaction-category-form";
 import { TransactionDeletion } from "./transaction-deletion";
 import { TransactionEditor } from "./transaction-editor";
 import { TransactionCategory, TransactionTimestamp } from "./transaction-metadata";
-import { TransactionReimbursementForm } from "./transaction-reimbursement-form";
+import { ReimbursementAmounts, TransactionReimbursementForm } from "./transaction-reimbursement-form";
 
-export function TransactionWorkspace({ transaction, onSaved, showTimestamp = true }: {
+export function TransactionWorkspace({ transaction, onSaved, onReload, showTimestamp = true }: {
   transaction: TransactionDetail;
   onSaved?: () => void;
+  onReload?: () => void;
   showTimestamp?: boolean;
 }) {
   const router = useRouter();
@@ -28,15 +27,17 @@ export function TransactionWorkspace({ transaction, onSaved, showTimestamp = tru
     : transaction.deletion;
   const editableCategory = transaction.categoryEditor?.kind === "ready" ? transaction.categoryEditor : undefined;
   const { reimbursement, editor } = transaction;
-  const balance = reimbursement && reimbursementBalance(
-    transaction.amountMinor, reimbursement.expectedMinor ?? 0, reimbursement.receivedMinor ?? 0,
-  );
-  const editable = !deletion?.deleted && Boolean(editableCategory || editor || reimbursement?.canEdit || deletion?.canEdit);
-
-  function refresh() {
-    router.refresh();
-    onSaved?.();
-  }
+  const [lastCategory, setLastCategory] = useState(editableCategory);
+  const [lastEditor, setLastEditor] = useState(editor);
+  // A partial read can briefly omit a section. Its last snapshot retains the draft while saving is disabled.
+  if (editableCategory && editableCategory !== lastCategory) setLastCategory(editableCategory);
+  if (editor && editor !== lastEditor) setLastEditor(editor);
+  const categorySnapshot = editableCategory ?? lastCategory;
+  const editorSnapshot = editor ?? lastEditor;
+  const editableReimbursement = reimbursement?.canEdit || reimbursement?.canClear;
+  const editable = !deletion?.deleted && Boolean(editableCategory || editor || editableReimbursement || deletion?.canEdit);
+  const refresh = onSaved ?? router.refresh;
+  const reload = onReload ?? router.refresh;
 
   return (
     <div className={dialogStyles.workspace}>
@@ -58,41 +59,33 @@ export function TransactionWorkspace({ transaction, onSaved, showTimestamp = tru
           </li>)}
         </ul>}
       </section>
-      {!deletion?.deleted && editableCategory && (
+      {!deletion?.deleted && categorySnapshot && (
         <section id="one-off-category" className={styles.panel} aria-label="Category">
           <h2>Category</h2>
-          <TransactionCategoryForm editor={editableCategory} category={transaction.category}
-            subcategory={transaction.subcategory} onSaved={refresh} />
+          <TransactionCategoryForm editor={categorySnapshot} available={Boolean(editableCategory)} category={transaction.category}
+            subcategory={transaction.subcategory} onSaved={refresh} onReload={reload} />
         </section>
       )}
-      {reimbursement && balance && (reimbursement.canEdit || reimbursement.expectedMinor !== null || reimbursement.receivedMinor !== null) && (
+      {reimbursement && (editableReimbursement || reimbursement.issue || reimbursement.source !== "none") && (
         <section className={styles.panel} aria-label="Reimbursement">
           <h2>Reimbursement</h2>
-          {!deletion?.deleted && reimbursement.canEdit ? (
-            <TransactionReimbursementForm reimbursement={reimbursement} chargeMinor={transaction.amountMinor} onSaved={refresh} />
-          ) : (
-            <dl className={styles.details}>
-              {reimbursement.expectedMinor !== null && <div><dt>Expected back</dt><dd>{displayAmount(reimbursement.expectedMinor)}</dd></div>}
-              {reimbursement.receivedMinor !== null && <div><dt>Received</dt><dd>{displayAmount(reimbursement.receivedMinor)}</dd></div>}
-              {reimbursement.expectedMinor !== null && (
-                <div><dt>Still owed</dt><dd>{displayAmount(balance.owed)}</dd></div>
-              )}
-              {reimbursement.receivedMinor !== null && (
-                <div><dt>Net paid</dt><dd>{displayAmount(balance.net)}</dd></div>
-              )}
-            </dl>
-          )}
+          {!deletion?.deleted && editableReimbursement ? (
+            <TransactionReimbursementForm reimbursement={reimbursement} onSaved={refresh} onReload={reload} />
+          ) : <>
+            {reimbursement.issue && <p className={styles.muted}>The reimbursement balance could not be verified.</p>}
+            <ReimbursementAmounts reimbursement={reimbursement} />
+          </>}
         </section>
       )}
-      {!deletion?.deleted && editor && (
+      {!deletion?.deleted && editorSnapshot && (
         <section className={styles.panel} aria-label="Corrections">
           <h2>Corrections</h2>
-          {editor.edited && <p className={styles.muted}>Edited in Beans Counter</p>}
-          <TransactionEditor editor={editor} onSaved={refresh} />
+          {editorSnapshot.edited && <p className={styles.muted}>Edited in Beans Counter</p>}
+          <TransactionEditor editor={editorSnapshot} available={Boolean(editor)} onSaved={refresh} onReload={reload} />
         </section>
       )}
       {deletion ? (
-        <TransactionDeletion transaction={transaction} deletion={deletion} onSaved={(result) => {
+        <TransactionDeletion transaction={transaction} deletion={deletion} onReload={reload} onSaved={(result) => {
           setConfirmedDeletion({ previousRevision: transaction.deletion?.revision, result });
           refresh();
         }} />

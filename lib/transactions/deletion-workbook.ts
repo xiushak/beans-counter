@@ -1,27 +1,29 @@
 import "server-only";
 
 import { readReportRanges } from "../sheets/client";
+import type { WorkbookEdit } from "../workbook/schema";
 import {
-  readSheetValues, updateRow, WorkbookWriteError, workbookTabs,
+  readSheetValues, updateRow, WorkbookReadError, WorkbookWriteError, workbookTabs,
   type WorkbookReadAccess, type WorkbookTab, type WorkbookWriteAccess,
 } from "../workbook/sheets";
 import { isCategoryTransactionId } from "./category-overrides";
 import { TRANSACTION_RANGE } from "./data";
 import {
-  canDeleteFromReports, filterDeletedReportRows, grossReportWithEmailRange, hasDeletedTransactions, netTransactionReportRange, parseTransactionDeletions,
+  canDeleteFromReports, filterDeletedReportRows, findDeletionSource, grossReportWithEmailRange, hasDeletedTransactions,
+  matchesDeletionSnapshot, netTransactionReportRange, parseTransactionDeletions,
   transactionDeletionTabDefinition, type TransactionDeletion, type TransactionDeletions,
 } from "./deletion";
 
 export { transactionDeletionTabDefinition };
 
 const deletionRange = `'${transactionDeletionTabDefinition.title}'!A1:C${transactionDeletionTabDefinition.rowCount}`;
-const reportIdentityRanges = [grossReportWithEmailRange, netTransactionReportRange, TRANSACTION_RANGE];
+const reportIdentityRanges = [grossReportWithEmailRange, netTransactionReportRange];
 
-function findDeletionTab(tabs: WorkbookTab[]) {
+function findDeletionTab(tabs: readonly WorkbookTab[]) {
   return tabs.find(({ title }) => title === transactionDeletionTabDefinition.title);
 }
 
-async function readDeletionTable(access: WorkbookReadAccess, tabs: WorkbookTab[]): Promise<{
+async function readDeletionTable(access: WorkbookReadAccess, tabs: readonly WorkbookTab[]): Promise<{
   deletions: TransactionDeletions;
   nextRow?: number;
 }> {
@@ -38,10 +40,10 @@ async function readDeletionTable(access: WorkbookReadAccess, tabs: WorkbookTab[]
   return { deletions, nextRow: rows.length + 1 };
 }
 
-export async function readTransactionDeletions(accessToken: string, existingTabs?: WorkbookTab[]) {
+export async function readTransactionDeletions(accessToken: string, existingTabs?: readonly WorkbookTab[]) {
   const id = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
   if (!id || !accessToken || process.env.VERCEL_ENV === "preview") {
-    throw new WorkbookWriteError("The transaction deletions could not be read.", 503);
+    throw new WorkbookReadError("The transaction deletions could not be read.", "configuration");
   }
   const access = { id, token: accessToken };
   const tabs = existingTabs ?? await workbookTabs(access);
@@ -52,33 +54,28 @@ export async function getTransactionDeletion(
   access: WorkbookWriteAccess | null,
   transactionId: string,
   deletions: TransactionDeletions,
+  canonical: readonly (readonly unknown[])[],
 ): Promise<TransactionDeletion | undefined> {
   if (!isCategoryTransactionId(transactionId)) return undefined;
 
   const current = deletions.rows.get(transactionId);
   const deleted = current?.deleted ?? false;
   let canEdit = false;
-  if (access && deletions.prepared) {
-    if (deleted) {
-      canEdit = true;
-    } else {
-      try {
-        const [gross, net, canonical] = await readSheetValues(access, reportIdentityRanges);
-        canEdit = canDeleteFromReports(gross, net, canonical, transactionId);
-      } catch {
-        // Report identities must be verified before hiding a transaction.
-      }
+  const canRestore = Boolean(deleted && access && deletions.prepared);
+  if (access && deletions.prepared && !deleted) {
+    try {
+      const [gross, net] = await readSheetValues(access, reportIdentityRanges);
+      canEdit = canDeleteFromReports(gross, net, canonical, transactionId);
+    } catch {
+      // Report identities must be verified before hiding a transaction.
     }
   }
-  return { transactionId, deleted, revision: current?.revision ?? "", canEdit, canRestore: deleted && canEdit };
+  return { transactionId, deleted, revision: current?.revision ?? "", canEdit, canRestore };
 }
 
-type DeletionEdit = {
-  requestId: string;
-  payload: { transactionId: string; deleted: boolean; expectedRevision: string };
-};
-
-export async function planTransactionDeletion(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: DeletionEdit) {
+export async function planTransactionDeletion(access: WorkbookWriteAccess, tabs: WorkbookTab[],
+  edit: Extract<WorkbookEdit, { type: "transaction.deletion.set" }>,
+) {
   const { transactionId, deleted, expectedRevision } = edit.payload;
   const { deletions, nextRow } = await readDeletionTable(access, tabs);
   const tab = findDeletionTab(tabs);
@@ -91,10 +88,14 @@ export async function planTransactionDeletion(access: WorkbookWriteAccess, tabs:
     throw new WorkbookWriteError("The transaction’s deletion state changed. Reload it before saving.", 409);
   }
 
-  if (deleted) {
-    const [gross, net, canonical] = await readSheetValues(access, reportIdentityRanges);
-    if (!canDeleteFromReports(gross, net, canonical, transactionId)) {
+  if (edit.payload.deleted) {
+    const [gross, net, canonical] = await readSheetValues(access, [...reportIdentityRanges, TRANSACTION_RANGE]);
+    const source = findDeletionSource(gross, net, canonical, transactionId);
+    if (!source) {
       throw new WorkbookWriteError("The transaction could not be verified across the workbook reports.", 422);
+    }
+    if (!matchesDeletionSnapshot(source, edit.payload.expected)) {
+      throw new WorkbookWriteError("The transaction details changed. Reload them before deleting.", 409);
     }
   }
 
@@ -112,17 +113,22 @@ export async function readDeletionAwareReportRanges(
   accessToken: string,
   reportRanges: string[],
 ): ReturnType<typeof readReportRanges> {
-  const [report, deletions] = await Promise.all([
-    readReportRanges(reportIdentityRanges, accessToken),
-    readTransactionDeletions(accessToken),
+  const [report, deletionResult] = await Promise.all([
+    readReportRanges([...reportIdentityRanges, TRANSACTION_RANGE], accessToken),
+    readTransactionDeletions(accessToken).then((deletions) => ({ ok: true, deletions }) as const, (error: unknown) => ({
+      ok: false,
+      reason: error instanceof WorkbookReadError ? error.reason : error instanceof WorkbookWriteError && error.status === 422
+        ? "workbook-data" : "upstream",
+    }) as const),
   ]);
   if (!report.ok) {
-    return report.reason === "workbook-data" && !hasDeletedTransactions(deletions)
+    return report.reason === "workbook-data" && deletionResult.ok && !hasDeletedTransactions(deletionResult.deletions)
       ? readReportRanges(reportRanges, accessToken)
       : report;
   }
+  if (!deletionResult.ok) return deletionResult;
 
   const [gross, net, canonical] = report.ranges;
-  const filtered = filterDeletedReportRows(gross, net, canonical, deletions);
+  const filtered = filterDeletedReportRows(gross, net, canonical, deletionResult.deletions);
   return filtered ? { ok: true, ranges: [...filtered, canonical] } : { ok: false, reason: "workbook-data" };
 }

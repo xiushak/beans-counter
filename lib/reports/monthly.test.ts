@@ -142,3 +142,38 @@ test("report details use a unique verified source without overwriting split cate
   assert.equal(duplicate.contributions.gross.at(-1)?.transactionKey, undefined);
   assert.ok(duplicate.contributions.net.slice(-2).every((row) => row.transactionKey === undefined));
 });
+
+test("gross auxiliary cells and invalid optional subcategories leave totals available", () => {
+  const [gross, net] = copyFixture();
+  gross.push(["", "", "", "", "", "", "", "Auxiliary status"]);
+  net[1][7] = "#N/A";
+  const report = buildMonthlyReport([gross, net], "2026-11");
+  assert(report.status === "ready");
+  assert.equal(report.grossCardChargesMinor, 20_000);
+  assert.equal(report.netBudgetSpendingMinor, 19_500);
+});
+
+test("a report row with a conflicting source ID stays in totals without linking to the wrong transaction", () => {
+  const [gross, net] = copyFixture();
+  net.push([...net[1]]);
+  net.at(-1)![2] = "Other merchant";
+  const report = buildMonthlyReport([gross, net], "2026-11");
+  assert(report.status === "ready");
+  assert.equal(report.netBudgetSpendingMinor, 22_000);
+  const other = report.contributions.net.find((row) => row.label === "Other merchant");
+  assert.ok(other);
+  assert.equal(other.transactionKey, undefined);
+  assert.equal(other.timeEt, undefined);
+});
+
+test("only a full-amount, uniquely linked contribution inherits missing subcategory metadata", () => {
+  const [gross, net] = copyFixture();
+  net[2][7] = "Explicit";
+  const canonical = transactionFixture.map((row) => [...row] as unknown[]);
+  canonical[7][9] = "Does not apply to split";
+  const report = buildMonthlyReport([gross, net, canonical], "2026-11");
+  assert(report.status === "ready");
+  const rows = report.contributions.net;
+  assert.deepEqual(rows.filter((row) => row.label === "Corner Bookshop").map((row) => row.subcategory), ["Books", "Explicit"]);
+  assert.ok(rows.slice(-2).every((row) => row.subcategory === undefined));
+});

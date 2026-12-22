@@ -1,6 +1,8 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import type { ReportUnavailableReason } from "../reports/types";
+import { classifySheetsFailure } from "../sheets/read-failure";
 export type WorkbookReadAccess = { id: string; token: string };
 export type WorkbookWriteAccess = WorkbookReadAccess & { actor: string };
 
@@ -28,6 +30,12 @@ export class WorkbookWriteError extends Error {
   }
 }
 
+export class WorkbookReadError extends WorkbookWriteError {
+  constructor(message: string, readonly reason: ReportUnavailableReason) {
+    super(message, 503);
+  }
+}
+
 async function call(access: WorkbookReadAccess, suffix: string, query?: URLSearchParams, requests?: SheetRequest[]) {
   const url = new URL("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(access.id) + suffix);
   if (query) url.search = query.toString();
@@ -45,7 +53,7 @@ async function call(access: WorkbookReadAccess, suffix: string, query?: URLSearc
 
 async function read(access: WorkbookReadAccess, suffix: string, query: URLSearchParams) {
   const response = await call(access, suffix, query);
-  if (!response.ok) throw new WorkbookWriteError("The workbook could not be read.", 503);
+  if (!response.ok) throw new WorkbookReadError("The workbook could not be read.", await classifySheetsFailure(response));
   return response.json();
 }
 
@@ -53,7 +61,7 @@ export async function workbookTabs(access: WorkbookReadAccess): Promise<Workbook
   const result = await read(access, "", new URLSearchParams({
     fields: "sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))",
   }));
-  if (!Array.isArray(result.sheets)) throw new WorkbookWriteError("The workbook tabs could not be read.", 503);
+  if (!Array.isArray(result?.sheets)) throw new WorkbookReadError("The workbook tabs could not be read.", "workbook-data");
   return result.sheets.map(({ properties }: { properties: WorkbookTab }) => properties);
 }
 
@@ -62,10 +70,14 @@ export async function readSheetValues(access: WorkbookReadAccess, ranges: string
   const params = new URLSearchParams({ valueRenderOption, dateTimeRenderOption: "SERIAL_NUMBER" });
   for (const range of ranges) params.append("ranges", range);
   const result = await read(access, "/values:batchGet", params);
-  if (!Array.isArray(result.valueRanges) || result.valueRanges.length !== ranges.length) {
-    throw new WorkbookWriteError("The workbook ranges could not be read.", 503);
+  if (!Array.isArray(result?.valueRanges) || result.valueRanges.length !== ranges.length) {
+    throw new WorkbookReadError("The workbook ranges could not be read.", "workbook-data");
   }
-  return result.valueRanges.map(({ values }: { values?: unknown[][] }) => values ?? []);
+  const rows: unknown[][][] = result.valueRanges.map((range: { values?: unknown[][] } | null) => range?.values ?? []);
+  if (!rows.every((range) => Array.isArray(range) && range.every(Array.isArray))) {
+    throw new WorkbookReadError("The workbook ranges could not be read.", "workbook-data");
+  }
+  return rows;
 }
 
 export async function readGridRows(access: WorkbookWriteAccess, range: string, fields = "userEnteredValue,effectiveValue"): Promise<GridCell[][]> {

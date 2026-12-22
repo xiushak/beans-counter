@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { hasCategoryEmail } from "./category-overrides";
+import { transactionIdFromEmail } from "./category-overrides";
 import { isUuid } from "../workbook/schema";
 import { isIsoDay, isMonth } from "../reports/date-filters";
 import { isSheetErrorText } from "../sheets/cells";
@@ -171,37 +171,49 @@ export function indexTransactionsById(transactions: readonly ParsedTransaction[]
   const byId = new Map<string, ParsedTransaction | null>();
   for (const transaction of transactions) {
     const id = transaction.cells[11];
+    const emailId = fixture ? undefined : transactionIdFromEmail(transaction.cells[13]);
+    if (emailId && emailId !== id) byId.set(emailId, null);
     if (typeof id !== "string" || !id) continue;
-    const verified = fixture || hasCategoryEmail(id, transaction.cells[13]);
-    byId.set(id, verified && !byId.has(id) ? transaction : null);
+    byId.set(id, (fixture || id === emailId) && !byId.has(id) ? transaction : null);
   }
   return byId;
 }
 
-export function filterTransactions(transactions: readonly ParsedTransaction[], filters: TransactionFilters) {
+export function filterTransactionRows<T extends { summary?: TransactionSummary; memo?: string; transactionId?: string }>(
+  transactions: readonly T[], filters: TransactionFilters,
+) {
   const q = filters.q.toLowerCase();
-  const matches = transactions.filter(({ summary, memo }) => {
+  const matches = transactions.filter(({ summary, memo, transactionId }) => {
+    if (!summary) {
+      return !filters.month && !filters.from && !filters.to && !filters.card && !filters.category &&
+        (!q || transactionId?.includes(q));
+    }
     if (filters.month && !summary.date.startsWith(filters.month)) return false;
     if ((filters.from && summary.date < filters.from) || (filters.to && summary.date > filters.to)) return false;
     if ((filters.card && summary.card !== filters.card) || (filters.category && summary.category !== filters.category)) {
       return false;
     }
     return !q || [summary.merchant, summary.card, summary.cardEnding, summary.type, summary.status,
-      summary.category, summary.subcategory, summary.tags, memo].some((value) => value?.toLowerCase().includes(q));
-  }).sort((a, b) => b.summary.date.localeCompare(a.summary.date));
+      summary.category, summary.subcategory, summary.tags, memo, transactionId].some((value) => value?.toLowerCase().includes(q));
+  }).sort((a, b) => (b.summary?.date ?? "").localeCompare(a.summary?.date ?? ""));
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const page = Math.min(filters.page, pageCount);
   const start = (page - 1) * PAGE_SIZE;
   const facets = (values: (string | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))].sort();
 
   return {
-    items: matches.slice(start, start + PAGE_SIZE).map(({ summary }) => summary),
+    rows: matches.slice(start, start + PAGE_SIZE),
     total: matches.length,
     page,
     pageCount,
-    cards: facets(transactions.map(({ summary }) => summary.card)),
-    categories: facets(transactions.map(({ summary }) => summary.category)),
+    cards: facets(transactions.map(({ summary }) => summary?.card)),
+    categories: facets(transactions.map(({ summary }) => summary?.category)),
   };
+}
+
+export function filterTransactions(transactions: readonly ParsedTransaction[], filters: TransactionFilters) {
+  const { rows, ...pagination } = filterTransactionRows(transactions, filters);
+  return { ...pagination, items: rows.map(({ summary }) => summary) };
 }
 
 export function parseWorkbookLocator(value: unknown, workbookId: string) {

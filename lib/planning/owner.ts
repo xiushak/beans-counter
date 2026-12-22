@@ -57,18 +57,20 @@ export async function getReimbursementsForOwner() {
 
   try {
     const access = { id, token: source.accessToken };
-    const [tabs, result] = await Promise.all([
+    const [tabs, result, verifiedCharges] = await Promise.all([
       workbookTabs(access),
-      readReportRanges([reimbursementBalancesRange, "'Transaction Review'!R6:W4500", TRANSACTION_RANGE], source.accessToken),
+      readReportRanges([reimbursementBalancesRange, "'Transaction Review'!R6:W4500"], source.accessToken),
+      readReportRanges([TRANSACTION_RANGE], source.accessToken)
+        .then((normalized) => normalized.ok ? verifiedReimbursementCharges(parseTransactions(normalized.ranges[0])) : undefined)
+        .catch(() => undefined),
     ]);
     if (result.ok) {
-      const [balances, allocations, transactions] = result.ranges;
       const [tracker, deletions] = await Promise.all([
         readReimbursementTracker(access, tabs), readTransactionDeletions(source.accessToken, tabs),
       ]);
-      const data = readReimbursements([balances, allocations], {
+      const data = readReimbursements(result.ranges, {
         overrides: tracker.overrides,
-        verifiedCharges: verifiedReimbursementCharges(parseTransactions(transactions)),
+        verifiedCharges,
         isDeleted: (transactionId) => isTransactionDeleted(deletions, transactionId),
       });
       return { status: "ready", source: "sheets", data } as const;

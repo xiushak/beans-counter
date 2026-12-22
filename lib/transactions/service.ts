@@ -1,9 +1,9 @@
 import "server-only";
 
-import { readCategoryOptions } from "@/lib/review/owner-categories";
+import { CATEGORY_ADDITIONS_END, CATEGORY_ADDITIONS_RANGE, CATEGORY_RULE_OPTIONS_RANGE, categoryRuleOptions } from "@/lib/review/merchant-rules";
 import { checkWorkbookWriteAccess, type WorkbookWriteAccess } from "@/lib/workbook/access";
 import { hasWorkbookEditHistory } from "@/lib/workbook/history";
-import { readGridRow, readSheetValues, workbookTabs } from "@/lib/workbook/sheets";
+import { readGridRow, readSheetValues, workbookTabs, type WorkbookTab } from "@/lib/workbook/sheets";
 import { getOwnerWorkbookSource, type OwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
 import {
@@ -15,7 +15,7 @@ import {
   categoryFormulaRange, categoryOverrideHeaders, categoryOverrideRange, categoryOverrideTab,
   hasCategoryOverrideFormula, isCategoryTransactionId, readCategoryOverride, wrapCategoryFormula,
 } from "./category-overrides";
-import { isTransactionDeleted } from "./deletion";
+import { filterDeletedTransactions, hasDeletedTransactions, isTransactionDeleted } from "./deletion";
 import { getTransactionDeletion, readTransactionDeletions } from "./deletion-workbook";
 import { getTransactionReimbursement } from "./reimbursements";
 import { transactionFixture } from "./fixtures";
@@ -23,22 +23,27 @@ import type { TransactionCategoryEditor, TransactionDetail, TransactionList, Tra
 
 type TransactionFailure = { kind: "signed-out" | "invalid" | "unavailable" };
 type ReadableWorkbook = Extract<OwnerWorkbookSource, { kind: "fixture" | "sheets" }>;
+type SheetsWorkbook = Extract<ReadableWorkbook, { kind: "sheets" }>;
 
-async function readLiveTransactions(accessToken: string) {
-  const result = await readReportRanges([TRANSACTION_RANGE], accessToken);
-  return result.ok ? parseTransactions(result.ranges[0]) : null;
+async function readTransactionSnapshot(source: Pick<SheetsWorkbook, "kind" | "accessToken"> | { kind: "fixture" }) {
+  try {
+    const result = source.kind === "sheets" ? await readReportRanges([TRANSACTION_RANGE], source.accessToken) : undefined;
+    if (result && !result.ok) return null;
+    const canonical = result ? result.ranges[0] : transactionFixture;
+    return { canonical, transactions: parseTransactions(canonical) };
+  } catch {
+    return null;
+  }
 }
 
-async function readTransactions(source: ReadableWorkbook) {
-  return source.kind === "fixture" ? parseTransactions(transactionFixture) : readLiveTransactions(source.accessToken);
+async function readTransactionTabs(source: SheetsWorkbook) {
+  const id = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
+  return id ? workbookTabs({ id, token: source.accessToken }).catch(() => undefined) : undefined;
 }
 
 export async function readLiveTransactionIndex(accessToken: string) {
-  try {
-    return indexTransactionsById(await readLiveTransactions(accessToken) ?? []);
-  } catch {
-    return indexTransactionsById([]);
-  }
+  const snapshot = await readTransactionSnapshot({ kind: "sheets", accessToken });
+  return indexTransactionsById(snapshot?.transactions ?? []);
 }
 
 export async function getTransactionsForOwner(params: URLSearchParams): Promise<
@@ -50,13 +55,25 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
   if (!filters) return { kind: "invalid" };
 
   try {
-    const [transactions, deletions] = await Promise.all([
-      readTransactions(source),
-      source.kind === "sheets" ? readTransactionDeletions(source.accessToken) : undefined,
+    if (source.kind === "fixture") {
+      const rows = filters.deleted ? [] : parseTransactions(transactionFixture);
+      return { kind: "list", list: { source: source.kind, ...filterTransactions(rows, filters) }, filters };
+    }
+
+    const tabs = readTransactionTabs(source);
+    const [snapshot, deletions] = await Promise.all([
+      readTransactionSnapshot(source),
+      tabs.then((value) => value && readTransactionDeletions(source.accessToken, value)),
     ]);
-    if (!transactions) return { kind: "unavailable" };
-    const rows = transactions.filter(({ cells }) =>
-      Boolean(deletions && isTransactionDeleted(deletions, cells[11])) === Boolean(filters.deleted));
+    if (!deletions) return { kind: "unavailable" };
+    if (filters.deleted) {
+      const canRestore = hasDeletedTransactions(deletions) && (await readEditingAccess(source, tabs)).kind === "ready";
+      const list = filterDeletedTransactions(deletions, snapshot?.transactions ?? [], filters, canRestore);
+      return { kind: "list", list: { source: source.kind, ...list }, filters };
+    }
+
+    if (!snapshot) return { kind: "unavailable" };
+    const rows = snapshot.transactions.filter(({ cells }) => !isTransactionDeleted(deletions, cells[11]));
     return { kind: "list", list: { source: source.kind, ...filterTransactions(rows, filters) }, filters };
   } catch {
     return { kind: "unavailable" };
@@ -64,7 +81,7 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
 }
 
 async function readEditor(
-  source: Extract<ReadableWorkbook, { kind: "sheets" }>,
+  source: SheetsWorkbook,
   transaction: ParsedTransaction,
   locator: NonNullable<ReturnType<typeof parseWorkbookLocator>>,
   transactions: readonly ParsedTransaction[],
@@ -97,17 +114,20 @@ async function readEditor(
 async function readCategoryEditor(
   access: WorkbookWriteAccess,
   transactionId: string,
-  tabs: Awaited<ReturnType<typeof workbookTabs>>,
+  tabs: readonly WorkbookTab[],
 ): Promise<TransactionCategoryEditor> {
   try {
     const hasOverrides = tabs.some(({ title }) => title === categoryOverrideTab);
-    const [options, [formulaCell], [rows]] = await Promise.all([
-      readCategoryOptions(access.token),
+    const settings = tabs.find(({ title }) => title === "Category Settings")?.gridProperties;
+    const hasAdditions = settings && settings.columnCount >= 13 && settings.rowCount >= CATEGORY_ADDITIONS_END;
+    const [values, [formulaCell]] = await Promise.all([
+      readSheetValues(access, [CATEGORY_RULE_OPTIONS_RANGE, ...(hasOverrides ? [categoryOverrideRange] : []),
+        ...(hasAdditions ? [CATEGORY_ADDITIONS_RANGE] : [])]),
       readGridRow(access, categoryFormulaRange),
-      hasOverrides ? readSheetValues(access, [categoryOverrideRange]) : [[categoryOverrideHeaders]],
     ]);
+    const options = categoryRuleOptions(values[0], hasAdditions ? values.at(-1) : undefined);
     const formula = formulaCell?.userEnteredValue?.formulaValue ?? "";
-    const override = readCategoryOverride(rows, transactionId);
+    const override = readCategoryOverride(hasOverrides ? values[1] : [categoryOverrideHeaders], transactionId);
     if (!options.length || !override ||
         !(hasOverrides ? hasCategoryOverrideFormula(formula) : wrapCategoryFormula(formula))) {
       return { kind: "unavailable" };
@@ -119,11 +139,11 @@ async function readCategoryEditor(
   }
 }
 
-async function readEditingAccess(source: Extract<ReadableWorkbook, { kind: "sheets" }>) {
-  const grant = await checkWorkbookWriteAccess(source.owner);
+async function readEditingAccess(source: SheetsWorkbook, knownTabs: Promise<WorkbookTab[] | undefined>) {
+  const [grant, tabs] = await Promise.all([checkWorkbookWriteAccess(source.owner), knownTabs]);
   if (grant.kind !== "granted") return { kind: grant.kind } as const;
+  if (!tabs) return { kind: "unavailable" } as const;
   try {
-    const tabs = await workbookTabs(grant.access);
     if (!await hasWorkbookEditHistory(grant.access, tabs)) return { kind: "denied" } as const;
     return { kind: "ready", access: grant.access, tabs } as const;
   } catch {
@@ -140,12 +160,16 @@ export async function getTransactionForOwner(key: string): Promise<
   if (!isTransactionKey(key) && !isCategoryTransactionId(emailId)) return { kind: "invalid" };
 
   try {
-    const [transactions, deletions, write] = await Promise.all([
-      readTransactions(source),
-      source.kind === "sheets" ? readTransactionDeletions(source.accessToken).catch(() => undefined) : undefined,
-      source.kind === "sheets" ? readEditingAccess(source) : undefined,
+    const tabs = source.kind === "sheets" ? readTransactionTabs(source) : Promise.resolve(undefined);
+    const [snapshot, deletions, write, knownTabs] = await Promise.all([
+      readTransactionSnapshot(source),
+      source.kind === "sheets" ? tabs.then((value) => value && readTransactionDeletions(source.accessToken, value))
+        .catch(() => undefined) : undefined,
+      source.kind === "sheets" ? readEditingAccess(source, tabs) : undefined,
+      tabs,
     ]);
-    if (!transactions) return { kind: "unavailable" };
+    if (!snapshot) return { kind: "unavailable" };
+    const { transactions, canonical } = snapshot;
     const byId = indexTransactionsById(transactions);
     const selected = emailId ? byId.get(emailId) : findTransaction(transactions, key);
     if (!selected) return { kind: "missing" };
@@ -167,9 +191,9 @@ export async function getTransactionForOwner(key: string): Promise<
       deleted ? undefined : !verifiedId ? { kind: "unidentified" } as const : readyWrite
         ? readCategoryEditor(readyWrite.access, verifiedId, readyWrite.tabs)
         : { kind: write?.kind === "denied" ? "connect" : "unavailable" } as const,
-      verifiedId ? getTransactionReimbursement(source.accessToken, verifiedId, canEdit, readyWrite?.tabs, selected.summary)
+      verifiedId && knownTabs ? getTransactionReimbursement(source.accessToken, verifiedId, canEdit, knownTabs, selected.summary)
         .catch(() => undefined) : undefined,
-      verifiedId && deletions ? getTransactionDeletion(readyWrite?.access ?? null, verifiedId, deletions)
+      verifiedId && deletions ? getTransactionDeletion(readyWrite?.access ?? null, verifiedId, deletions, canonical)
         .catch(() => undefined) : undefined,
     ]) : [];
     return {

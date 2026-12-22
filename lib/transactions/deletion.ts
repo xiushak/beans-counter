@@ -1,6 +1,8 @@
 import { isUuid } from "../workbook/schema";
 import { hasCategoryEmail, isCategoryTransactionId, transactionIdFromEmail } from "./category-overrides";
-import { TRANSACTION_HEADER } from "./data";
+import { filterTransactionRows, indexTransactionsById, parseTransactions, TRANSACTION_HEADER, type ParsedTransaction } from "./data";
+import { GROSS_REPORT_HEADER, matchesGrossTransaction, matchesNetTransaction, NET_REPORT_HEADER } from "./report-identity";
+import type { TransactionFilters, TransactionSummary } from "./types";
 
 type Rows = readonly (readonly unknown[])[];
 
@@ -28,6 +30,15 @@ export type TransactionDeletion = {
   canRestore: boolean;
 };
 
+export type TransactionDeletionSnapshot = Pick<TransactionSummary, "date" | "merchant" | "amountMinor">;
+
+export type DeletedTransaction = {
+  transactionId: string;
+  revision: string;
+  canRestore: boolean;
+  summary?: TransactionSummary;
+};
+
 export function parseTransactionDeletions(rows: Rows): TransactionDeletions | null {
   const { headers, rowCount } = transactionDeletionTabDefinition;
   if (rows.length > rowCount || !headers.every((header, index) => rows[0]?.[index] === header)) return null;
@@ -51,11 +62,27 @@ export function isTransactionDeleted(deletions: TransactionDeletions, transactio
   return typeof transactionId === "string" && deletions.rows.get(transactionId)?.deleted === true;
 }
 
-const grossIdentityHeader = ["Date", "Time", "Card", "Ending", "Merchant", "Type", "Amount"];
+export function filterDeletedTransactions(deletions: TransactionDeletions, transactions: readonly ParsedTransaction[],
+  filters: TransactionFilters, canRestore: boolean) {
+  const byId = indexTransactionsById(transactions);
+  const records = [...deletions.rows].flatMap(([transactionId, { deleted, revision }]) => {
+    if (!deleted) return [];
+    const transaction = byId.get(transactionId);
+    return [{ transactionId, revision, canRestore, summary: transaction?.summary, memo: transaction?.memo }];
+  });
+  const { rows, ...pagination } = filterTransactionRows(records, filters);
+  return {
+    ...pagination,
+    items: rows.flatMap(({ summary }) => summary ? [summary] : []),
+    deletedItems: rows.map(({ transactionId, revision, canRestore, summary }): DeletedTransaction =>
+      ({ transactionId, revision, canRestore, summary })),
+  };
+}
+
 const grossEmailHeaders = new Set(["Gmail source", "Gmail URL", "Email"]);
 
 function hasGrossEmailColumn(header: readonly unknown[] | undefined): boolean {
-  return Boolean(header && grossIdentityHeader.every((name, index) => header[index] === name) &&
+  return Boolean(header && GROSS_REPORT_HEADER.every((name, index) => header[index] === name) &&
     typeof header[8] === "string" && grossEmailHeaders.has(header[8]));
 }
 
@@ -63,31 +90,39 @@ export function grossReportEmailId(row: readonly unknown[], header: readonly unk
   return hasGrossEmailColumn(header) ? transactionIdFromEmail(row[8]) : undefined;
 }
 
-function matchesGrossSource(gross: readonly unknown[], canonical: readonly unknown[]): boolean {
-  return grossIdentityHeader.every((_, index) => (gross[index] ?? "") === (canonical[index] ?? ""));
+function hasReportIdentityColumns(gross: Rows, net: Rows, canonical: Rows): boolean {
+  return hasGrossEmailColumn(gross[0]) && NET_REPORT_HEADER.every((name, index) => net[0]?.[index] === name) &&
+    TRANSACTION_HEADER.every((name, index) => canonical[0]?.[index] === name);
 }
 
-function hasNetIdentityColumns(header: readonly unknown[] | undefined): boolean {
-  return header?.[9] === "Transaction ID" && header[11] === "Gmail URL";
+export function findDeletionSource(gross: Rows, net: Rows, canonical: Rows, transactionId: string) {
+  if (!hasReportIdentityColumns(gross, net, canonical)) return undefined;
+
+  const sourceMatches = canonical.slice(1).filter((row) =>
+    row[11] === transactionId || hasCategoryEmail(transactionId, row[13]));
+  const source = sourceMatches[0];
+  if (sourceMatches.length !== 1 || source[11] !== transactionId || !hasCategoryEmail(transactionId, source[13])) {
+    return undefined;
+  }
+
+  const grossMatches = gross.slice(1).filter((row) => hasCategoryEmail(transactionId, row[8]));
+  if (grossMatches.length !== 1 || !matchesGrossTransaction(grossMatches[0], source)) return undefined;
+
+  const netMatches = net.slice(1).filter((row) => row[9] === transactionId || hasCategoryEmail(transactionId, row[11]));
+  return netMatches.length && netMatches.every((row) => matchesNetTransaction(row, source)) ? source : undefined;
 }
 
-function netMatchesVerifiedId(row: readonly unknown[], transactionId: string): boolean {
-  if (row[9] === transactionId) return row[11] == null || row[11] === "" || hasCategoryEmail(transactionId, row[11]);
-  return !hasCategoryEmail(transactionId, row[11]);
+export function matchesDeletionSnapshot(source: readonly unknown[], expected: TransactionDeletionSnapshot): boolean {
+  try {
+    const [{ summary }] = parseTransactions([TRANSACTION_HEADER, source]);
+    return summary.date === expected.date && summary.merchant === expected.merchant && summary.amountMinor === expected.amountMinor;
+  } catch {
+    return false;
+  }
 }
 
 export function canDeleteFromReports(gross: Rows, net: Rows, canonical: Rows, transactionId: string): boolean {
-  if (!hasGrossEmailColumn(gross[0]) || !hasNetIdentityColumns(net[0]) ||
-    !TRANSACTION_HEADER.every((header, index) => canonical[0]?.[index] === header)) return false;
-
-  const sourceMatches = canonical.slice(1).filter((row) => row[11] === transactionId);
-  if (sourceMatches.length !== 1 || !hasCategoryEmail(transactionId, sourceMatches[0][13])) return false;
-
-  const grossMatches = gross.slice(1).filter((row) => transactionIdFromEmail(row[8]) === transactionId);
-  const netRows = net.slice(1);
-  return grossMatches.length === 1 &&
-    matchesGrossSource(grossMatches[0], sourceMatches[0]) &&
-    netRows.some((row) => row[9] === transactionId) && netRows.every((row) => netMatchesVerifiedId(row, transactionId));
+  return Boolean(findDeletionSource(gross, net, canonical, transactionId));
 }
 
 export function filterDeletedReportRows(
@@ -97,12 +132,13 @@ export function filterDeletedReportRows(
   deletions: TransactionDeletions,
 ): [Rows, Rows] | null {
   if (!hasDeletedTransactions(deletions)) return [gross, net];
-  if (!hasGrossEmailColumn(gross[0]) || !hasNetIdentityColumns(net[0]) ||
-    !TRANSACTION_HEADER.every((header, index) => canonical[0]?.[index] === header)) return null;
+  if (!hasReportIdentityColumns(gross, net, canonical)) return null;
 
   const expectedGross = new Map<string, readonly unknown[]>();
   for (const row of canonical.slice(1)) {
     const id = row[11];
+    const emailId = transactionIdFromEmail(row[13]);
+    if (emailId !== id && isTransactionDeleted(deletions, emailId)) return null;
     if (!isTransactionDeleted(deletions, id)) continue;
     if (!hasCategoryEmail(id, row[13]) || expectedGross.has(id)) return null;
     expectedGross.set(id, row);
@@ -118,7 +154,7 @@ export function filterDeletedReportRows(
     }
 
     const expected = expectedGross.get(id);
-    if (seen.has(id) || !expected || !matchesGrossSource(row, expected)) return null;
+    if (seen.has(id) || !expected || !matchesGrossTransaction(row, expected)) return null;
     seen.add(id);
     visibleGross.push([]);
   }
@@ -127,13 +163,16 @@ export function filterDeletedReportRows(
   const visibleNet = [net[0]];
   const seenInNet = new Set<string>();
   for (const row of net.slice(1)) {
-    if (!isTransactionDeleted(deletions, row[9])) {
+    const id = row[9];
+    if (!isTransactionDeleted(deletions, id)) {
       if (isTransactionDeleted(deletions, transactionIdFromEmail(row[11]))) return null;
       visibleNet.push(row);
       continue;
     }
-    if (typeof row[9] !== "string" || !expectedGross.has(row[9]) || !netMatchesVerifiedId(row, row[9])) return null;
-    seenInNet.add(row[9]);
+    if (typeof id !== "string") return null;
+    const expected = expectedGross.get(id);
+    if (!expected || !matchesNetTransaction(row, expected)) return null;
+    seenInNet.add(id);
     visibleNet.push([]);
   }
 

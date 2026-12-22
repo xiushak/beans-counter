@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { displayAmount } from "@/lib/format";
-import { isReimbursementAmount, reimbursementBalance } from "@/lib/transactions/reimbursement-data";
+import { updateTransactionDraft, type TransactionDraft } from "@/lib/transactions/draft";
+import {
+  isReimbursementAmount, reimbursementBalance, reimbursementSnapshot, sameReimbursementSnapshot, transactionReimbursement,
+} from "@/lib/transactions/reimbursement-data";
 import type { TransactionDetail } from "@/lib/transactions/types";
 import styles from "@/app/transactions/transactions.module.css";
 import { TransactionSaveStatus } from "./save-status";
 import { useTransactionWrite } from "./use-transaction-write";
 
 type Reimbursement = NonNullable<TransactionDetail["reimbursement"]>;
-type Draft = { base: Reimbursement; enabled: boolean; expected: string; received: string };
+type Fields = { enabled: boolean; expected: string; received: string };
 
 function toInput(amountMinor: number | null) {
   return amountMinor === null ? "" : (amountMinor / 100).toFixed(2);
@@ -20,81 +23,136 @@ function parseMinor(value: string) {
   return isReimbursementAmount(minor) ? minor : null;
 }
 
-export function TransactionReimbursementForm({ reimbursement, chargeMinor, onSaved }: {
-  reimbursement: Reimbursement;
-  chargeMinor: number;
-  onSaved: () => void;
-}) {
-  const [confirmed, setConfirmed] = useState<{ previousRevision: string; value: Reimbursement }>();
-  const [draft, setDraft] = useState<Draft>();
-  const saved = confirmed?.previousRevision === reimbursement.revision ? confirmed.value : reimbursement;
-  const fields = draft ?? {
-    base: saved, enabled: saved.expectedMinor !== null, expected: toInput(saved.expectedMinor), received: toInput(saved.receivedMinor),
-  };
-  const { base, enabled, expected, received } = fields;
-  const { write, busy, feedback, setFeedback } = useTransactionWrite();
-  const expectedMinor = enabled ? parseMinor(expected) : null;
-  const receivedMinor = enabled && received.trim() ? parseMinor(received) : 0;
-  const changed = expectedMinor !== base.expectedMinor ||
-    (enabled && receivedMinor !== (base.receivedMinor ?? 0));
-  const valid = !enabled || (expectedMinor !== null && expectedMinor > 0 && expectedMinor <= chargeMinor &&
-    receivedMinor !== null && receivedMinor <= chargeMinor);
-  const balance = valid && expectedMinor !== null && receivedMinor !== null
-    ? reimbursementBalance(chargeMinor, expectedMinor, receivedMinor)
-    : null;
+function savedFields(base: Reimbursement): Fields {
+  return { enabled: (base.expectedMinor ?? 0) > 0, expected: toInput(base.expectedMinor), received: toInput(base.receivedMinor) };
+}
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+function linkedSnapshot(base: Reimbursement) {
+  return base.linkedBalance ? reimbursementSnapshot(base.linkedBalance, base.originalMinor) : null;
+}
+
+export function ReimbursementAmounts({ reimbursement }: { reimbursement: Reimbursement }) {
+  const amounts = [
+    ["Expected back", reimbursement.expectedMinor], ["Received", reimbursement.receivedMinor],
+    ["Still owed", reimbursement.owedMinor], ["Net paid", reimbursement.netMinor],
+  ] as const;
+  if (amounts.every(([, amount]) => amount === null)) return null;
+  return (
+    <dl className={styles.details}>
+      {amounts.map(([label, amount]) => amount === null ? null : (
+        <div key={label}><dt>{label}</dt><dd>{displayAmount(amount)}</dd></div>
+      ))}
+    </dl>
+  );
+}
+
+export function TransactionReimbursementForm({ reimbursement, onSaved, onReload }: {
+  reimbursement: Reimbursement;
+  onSaved: () => void;
+  onReload?: () => void;
+}) {
+  const [confirmed, setConfirmed] = useState<{ previous: Reimbursement; value: Reimbursement }>();
+  const [draft, setDraft] = useState<TransactionDraft<Reimbursement, Fields>>();
+  const saved = confirmed?.previous === reimbursement ? confirmed.value : reimbursement;
+  const base = draft?.base ?? saved;
+  const fields = draft?.values ?? savedFields(saved);
+  const { enabled, expected, received } = fields;
+  const { write, busy, feedback, setFeedback } = useTransactionWrite();
+  const stale = !!draft && (base.revision !== saved.revision || !sameReimbursementSnapshot(base, saved) ||
+    !sameReimbursementSnapshot(linkedSnapshot(base), linkedSnapshot(saved)));
+  const conflict = stale || feedback?.conflict;
+  const expectedMinor = enabled ? parseMinor(expected) : null;
+  const receivedMinor = received.trim() ? parseMinor(received) : 0;
+  const changed = enabled && (expectedMinor !== base.expectedMinor || receivedMinor !== (base.receivedMinor ?? 0));
+  const valid = expectedMinor !== null && expectedMinor > 0 && expectedMinor <= base.originalMinor &&
+    receivedMinor !== null && receivedMinor <= base.originalMinor;
+  const preview = changed && valid ? reimbursementBalance(base.originalMinor, expectedMinor, receivedMinor) : null;
+  const owedMinor = changed ? preview?.owed ?? null : base.owedMinor;
+  const netMinor = changed ? preview?.net ?? null : base.netMinor;
+
+  function update(values: Fields) {
+    setDraft(updateTransactionDraft(draft, saved, values, savedFields));
+  }
+
+  async function save(expectedMinor: number | null, receivedMinor: number) {
+    const receipt = await write({
+      type: "transaction.reimbursement.set",
+      payload: {
+        transactionId: base.transactionId, expectedRevision: base.revision,
+        expectedBalance: reimbursementSnapshot(base, base.originalMinor),
+        expectedLinkedBalance: linkedSnapshot(base),
+        expectedMinor, receivedMinor,
+      },
+    }, expectedMinor === null ? "Reimbursement override cleared." : "Reimbursement saved.");
+    if (!receipt) return;
+
+    setConfirmed({
+      previous: reimbursement,
+      value: transactionReimbursement(base.transactionId, base.originalMinor, base.linkedBalance ? [base.linkedBalance] : [], {
+        row: 0, revision: receipt.id, expectedMinor, receivedMinor,
+      }, true),
+    });
+    setDraft(undefined);
+    onSaved();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!changed) return;
-    if (!valid || receivedMinor === null) {
+    if (!changed || !saved.canEdit || conflict) return;
+    if (!valid) {
       setFeedback({ message: "Enter a positive expected amount and a received amount up to the original charge." });
       return;
     }
-    const receipt = await write({
-      type: "transaction.reimbursement.set",
-      payload: { transactionId: reimbursement.transactionId, expectedMinor, receivedMinor, expectedRevision: base.revision },
-    }, enabled ? "Reimbursement saved." : "Reimbursement override cleared.");
-    if (receipt) {
-      setConfirmed({
-        previousRevision: reimbursement.revision,
-        value: { ...base, expectedMinor, receivedMinor, revision: receipt.id },
-      });
-      setDraft(undefined);
-      onSaved();
-    }
+    void save(expectedMinor, receivedMinor);
   }
 
   return (
     <>
-      <form className={styles.editor} onSubmit={submit}>
+      {saved.issue === "manual" && <p className={styles.muted}>The manual override exceeds the current charge. Clear it to resume tracking.</p>}
+      {(!saved.canEdit || !enabled) && <ReimbursementAmounts reimbursement={saved} />}
+      {saved.canEdit && <form className={styles.editor} onSubmit={submit}>
         <fieldset disabled={busy}>
-          <label className="col-span-full !flex flex-row items-center gap-2">
+          {(saved.expectedMinor ?? 0) <= 0 && <label className="col-span-full !flex flex-row items-center gap-2">
             <input className="!size-4 !min-h-0 accent-[var(--accent)]" type="checkbox" checked={enabled}
-              onChange={(event) => setDraft({ ...fields, enabled: event.target.checked })} />
+              onChange={(event) => update({ ...fields, enabled: event.target.checked })} />
             Expect reimbursement
-          </label>
+          </label>}
           {enabled && (
             <>
               <label>Expected back (USD)
                 <input value={expected} required inputMode="decimal" maxLength={16}
-                  onChange={(event) => setDraft({ ...fields, expected: event.target.value })} />
+                  onChange={(event) => update({ ...fields, expected: event.target.value })} />
               </label>
               <label>Received (USD)
                 <input value={received} inputMode="decimal" maxLength={16} placeholder="0.00"
-                  onChange={(event) => setDraft({ ...fields, received: event.target.value })} />
+                  onChange={(event) => update({ ...fields, received: event.target.value })} />
               </label>
-              {balance && (
-                <div className={`${styles.muted} col-span-full`}>
-                  Still owed {displayAmount(balance.owed)} · Net paid {displayAmount(balance.net)}
-                </div>
-              )}
+              {(owedMinor !== null || netMinor !== null) && <div className={`${styles.muted} col-span-full`}>
+                {owedMinor !== null && `Still owed ${displayAmount(owedMinor)}`}
+                {owedMinor !== null && netMinor !== null && " · "}
+                {netMinor !== null && `Net paid ${displayAmount(netMinor)}`}
+              </div>}
             </>
           )}
-          <button className={styles.primary} type="submit" disabled={!changed}>{busy ? "Saving…" : "Save reimbursement"}</button>
+          <button className={styles.primary} type="submit" disabled={!changed || Boolean(conflict)}>
+            {busy ? "Saving…" : "Save reimbursement"}
+          </button>
         </fieldset>
-      </form>
-      {!enabled && base.expectedMinor !== null && <p className={styles.muted}>Clearing these amounts restores any linked workbook balance.</p>}
+      </form>}
+      {saved.canClear && <div className={styles.editor}>
+        {base.linkedBalance && <p className={styles.muted}>Clearing the override restores the linked workbook balance.</p>}
+        <button className={styles.textLink} type="button" disabled={busy || Boolean(conflict)} onClick={() => { void save(null, 0); }}>
+          Clear reimbursement override
+        </button>
+      </div>}
       <TransactionSaveStatus feedback={feedback} />
+      {stale && <p className={styles.muted} role="status">The saved reimbursement changed while you were editing.</p>}
+      {conflict && onReload && <button className="account-action" type="button" disabled={busy} onClick={() => {
+        setDraft(undefined);
+        setConfirmed(undefined);
+        setFeedback(null);
+        onReload();
+      }}>Discard reimbursement draft and reload</button>}
     </>
   );
 }

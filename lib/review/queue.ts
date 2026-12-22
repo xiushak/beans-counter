@@ -1,3 +1,4 @@
+import type { TransactionSummary } from "../transactions/types";
 import type { MerchantRule, RuleCategory } from "./merchant-rules";
 
 export const reviewHeader = ["Date", "Merchant", "Amount (USD)", "Alert status", "Review reason", "Transaction ID", "Monthly tab", "Email"];
@@ -19,7 +20,8 @@ export type ReviewItem = ReviewSnapshot & {
   recordedDecision?: RecordedDecision;
   latestDecisionOperationId?: string;
   transactionId: string;
-  transactionKey?: string;
+  transaction?: Pick<TransactionSummary, "key" | "category" | "subcategory" | "timeEt">;
+  conflictingEvidence?: true;
   date: string;
   canPropose: boolean;
   sourceUrl?: string;
@@ -39,16 +41,16 @@ function textCell(value: unknown, max: number): string {
   return value;
 }
 
-function sourceLinks(workbookId: string | undefined, evidence: readonly unknown[], id: string) {
+function sourceLinks(workbookId: string | undefined, id: string, source: unknown, email: unknown) {
   const links: Pick<ReviewItem, "sourceUrl" | "emailUrl"> = {};
-  if (workbookId && typeof evidence[6] === "string") {
+  if (workbookId && typeof source === "string") {
     const prefix = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(workbookId)}/edit#`;
-    if (evidence[6].startsWith(prefix) && /^gid=\d{1,12}&range=B[1-9]\d{0,6}$/.test(evidence[6].slice(prefix.length))) {
-      links.sourceUrl = evidence[6];
+    if (source.startsWith(prefix) && /^gid=\d{1,12}&range=B[1-9]\d{0,6}$/.test(source.slice(prefix.length))) {
+      links.sourceUrl = source;
     }
   }
-  if (stableId.test(id) && typeof evidence[7] === "string") {
-    const match = /^https:\/\/mail\.google\.com\/mail\/u\/(\d+)\/#(?:all|inbox|label\/[^/?#]+)\/([A-Za-z0-9_-]+)$/.exec(evidence[7]);
+  if (stableId.test(id) && typeof email === "string") {
+    const match = /^https:\/\/mail\.google\.com\/mail\/u\/(\d+)\/#(?:all|inbox|label\/[^/?#]+)\/([A-Za-z0-9_-]+)$/.exec(email);
     if (match?.[2] === id) links.emailUrl = `https://mail.google.com/mail/u/${match[1]}/#all/${id}`;
   }
   return links;
@@ -79,15 +81,24 @@ export function buildReviewQueue(rows: Matrix, evidence: Matrix, source: QueueSo
     const alertStatus = textCell(status, 160);
     const reason = textCell(reasonValue, 160);
     const transactionId = textCell(idValue, 500);
-    const sameEvidence = evidence[index] && Array.from({ length: 6 }, (_, i) => i).every(
-      (i) => (evidence[index][i] ?? "") === (row[i] ?? ""),
-    );
-    const links = sameEvidence ? sourceLinks(workbookId, evidence[index], transactionId) : {};
+    const evidenceRow = evidence[index];
+    const sameEvidence = evidenceRow && row.slice(0, 6).every((value, column) =>
+      (evidenceRow[column] ?? "") === (value ?? ""));
+    const links = sameEvidence ? sourceLinks(workbookId, transactionId, evidenceRow[6], evidenceRow[7]) : {};
+    const [sourceClaim, emailClaim] = row.slice(6, 8).map((value) =>
+      typeof value === "string" && /^https?:\/\//i.test(value) ? value : undefined);
+    const directLinks = sourceLinks(workbookId, transactionId, sourceClaim, emailClaim);
+    const conflictingEvidence =
+      (evidenceRow?.slice(6, 8).some((value) => value != null && value !== "") && !sameEvidence) ||
+      (sameEvidence && ((evidenceRow[6] && !links.sourceUrl) || (evidenceRow[7] && !links.emailUrl))) ||
+      (sourceClaim && (!directLinks.sourceUrl || (links.sourceUrl && directLinks.sourceUrl !== links.sourceUrl))) ||
+      (emailClaim && (!directLinks.emailUrl || (links.emailUrl && directLinks.emailUrl !== links.emailUrl)));
     counts.set(transactionId, (counts.get(transactionId) ?? 0) + 1);
     items.push({
       dateSerial, date: new Date((dateSerial - 25569) * 86400000).toISOString().slice(0, 10),
       merchant, amountMinor, alertStatus, reason, transactionId,
-      canPropose: Boolean(merchant.trim() && reason.trim() && stableId.test(transactionId)), ...links,
+      canPropose: Boolean(merchant.trim() && reason.trim() && stableId.test(transactionId)),
+      ...(conflictingEvidence ? { conflictingEvidence: true as const } : { ...directLinks, ...links }),
     });
   });
   if (sawEmptyNotice && items.length) throw new Error("Inconsistent review queue");

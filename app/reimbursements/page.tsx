@@ -4,6 +4,7 @@ import {
   PlanningAmount, PlanningDate, PlanningPage, PlanningTable, PlanningUnavailable,
 } from "@/components/planning";
 import { TransactionDialogProvider, TransactionOptions } from "@/components/transactions/transaction-dialog";
+import { TransactionCategory, TransactionTimestamp } from "@/components/transactions/transaction-metadata";
 import { getReimbursementsForOwner } from "@/lib/planning/owner";
 
 const title = "Reimbursements & splits";
@@ -40,11 +41,11 @@ async function OwnerReimbursements() {
           </div>
         </dl>
       )}
-      <section className="report-panel">
-        <h2>Reimbursement balances</h2>
-        <p className="report-panel__description">Balances use linked workbook payments or the amounts recorded on the transaction.</p>
-        {charges.length ? (
-          <TransactionDialogProvider>
+      <TransactionDialogProvider>
+        <section className="report-panel">
+          <h2>Reimbursement balances</h2>
+          <p className="report-panel__description">Balances use linked workbook payments or the amounts recorded on the transaction.</p>
+          {charges.length ? (
             <PlanningTable label="Reimbursement balances" headers={["Charge", "Original", "Expected back", "Received", "Still owed", "Net paid", "Status"]}>
               {charges.map((charge) => (
                 <tr key={charge.key}>
@@ -53,20 +54,31 @@ async function OwnerReimbursements() {
                       <span>{charge.merchant || "Unlabeled charge"}</span>
                       {charge.transactionKey && <TransactionOptions transactionKey={charge.transactionKey} merchant={charge.merchant} />}
                     </div>
-                    <p className="panel-empty font-normal"><PlanningDate value={charge.date} /></p>
+                    <p className="panel-empty font-normal">
+                      {charge.transactionKey && charge.date
+                        ? <TransactionTimestamp date={charge.date} timeEt={charge.timeEt} />
+                        : <PlanningDate value={charge.date} />}
+                    </p>
+                    {charge.transactionKey && <div className="font-normal">
+                      <TransactionCategory category={charge.category} subcategory={charge.subcategory} />
+                    </div>}
                   </th>
                   <td><PlanningAmount value={charge.original} /></td>
                   <td><PlanningAmount value={charge.expected} /></td>
                   <td><PlanningAmount value={charge.received} /></td>
                   <td><PlanningAmount value={charge.owed} /></td>
                   <td><PlanningAmount value={charge.net} /></td>
-                  <td>{charge.status || "—"}{charge.manuallyTracked && <small className="block">Manual balance</small>}</td>
+                  <td>
+                    {charge.issue === "workbook" ? "Balance unavailable" : charge.status || "—"}
+                    {charge.manuallyTracked && <small className="block">Manual balance</small>}
+                    {charge.issue === "manual" && <small className="block">Manual override needs review</small>}
+                  </td>
                 </tr>
               ))}
             </PlanningTable>
-          </TransactionDialogProvider>
-        ) : <p className="panel-empty">There are no reimbursements in the workbook.</p>}
-      </section>
+          ) : <p className="panel-empty">There are no reimbursements in the workbook.</p>}
+        </section>
+      </TransactionDialogProvider>
       <section className="report-panel">
         <h2>Split allocations</h2>
         {splits.length ? (

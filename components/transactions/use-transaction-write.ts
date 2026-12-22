@@ -30,7 +30,8 @@ export function useTransactionWrite() {
       setFeedback({ message: successMessage, receiptId: receipt.id });
       return receipt;
     } catch (error) {
-      setFeedback({ message: error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same change." });
+      setFeedback(error instanceof SaveError ? { message: error.message, conflict: error.status === 409 } :
+        { message: "The save was not confirmed. Retry the same change." });
       return null;
     } finally {
       submitting.current = false;
