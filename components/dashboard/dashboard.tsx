@@ -189,15 +189,15 @@ export function Dashboard({ report, category = "", sessionControl }: {
           <>
             <div className="dashboard__metrics">
               <MetricCard
+                title="Net budget spending"
+                amountMinor={report.netBudgetSpendingMinor}
+                explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
+              />
+              <MetricCard
                 emphasis
                 title="Gross card charges"
                 amountMinor={report.grossCardChargesMinor}
                 explanation="Card purchases before refunds, including unverified charge alerts."
-              />
-              <MetricCard
-                title="Net budget spending"
-                amountMinor={report.netBudgetSpendingMinor}
-                explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
               />
             </div>
             <div className="dashboard__details">
@@ -205,17 +205,17 @@ export function Dashboard({ report, category = "", sessionControl }: {
               <section className="report-panel" aria-labelledby="contributions-heading">
                 <BreakdownHeading month={report.month} />
                 <ContributionList
-                  title="Gross card charges"
-                  rows={report.contributions.gross}
-                  amountMinor={report.grossCardChargesMinor}
-                  initialOpen={report.contributions.net.length === 0}
-                />
-                <ContributionList
                   title="Net budget spending"
                   rows={report.contributions.net}
                   amountMinor={report.netBudgetSpendingMinor}
                   initialOpen={report.contributions.net.length > 0}
                   net
+                />
+                <ContributionList
+                  title="Gross card charges"
+                  rows={report.contributions.gross}
+                  amountMinor={report.grossCardChargesMinor}
+                  initialOpen={report.contributions.net.length === 0}
                 />
               </section>
             </div>
