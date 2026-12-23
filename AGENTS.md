@@ -55,6 +55,7 @@ Overview and Transactions share `components/filter-choices.tsx` and `lib/reports
 - `attachReviewTransactions` in `lib/review/transactions.ts` attaches verified display metadata. Its absence must not silently hide categorization: `reviewTransactionKey` in `lib/review/queue.ts` also supports a valid email-ID lookup, resolved by `getTransactionForOwner` in `lib/transactions/service.ts`.
 - Missing references or unavailable category editors should show an explanation. Preserve identity checks at lookup/save time; opening a dialog is not evidence that a transaction is writable.
 - Category creation (`category.add`), a transaction's category override (`transaction.category.set`), and merchant rules (`merchant.rule.add`) are separate operations. Creating a category selects it in the form; **Save category** assigns it to the transaction.
+- Merchant rule edits and deletions compare the original row and all four literal cells before updating Transaction Review K:N. Deletion clears the rule and unchecks Apply rule.
 - Review decisions are proposals, not category changes or automatic removal from the queue. Gross charges and net spending are distinct report definitions; preserve that distinction when changing totals.
 
 ## Checks and quick searches

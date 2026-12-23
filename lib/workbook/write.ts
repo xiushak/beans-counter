@@ -373,8 +373,8 @@ async function setTransactionCategory(
   };
 }
 
-async function addMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab[],
-  payload: Extract<WorkbookEdit, { type: "merchant.rule.add" }>["payload"]): Promise<Mutation> {
+async function changeMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab[],
+  edit: Extract<WorkbookEdit, { type: `merchant.rule.${string}` }>): Promise<Mutation> {
   const review = tab(tabs, "Transaction Review");
   const [[header, ...rules], settings, additions] = await readSheetValues(access, [
     MERCHANT_RULES_RANGE, ...categoryRanges(tabs),
@@ -382,13 +382,37 @@ async function addMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab[],
   if (!merchantRuleHeaders.every((name, index) => header?.[index] === name)) {
     throw new WorkbookWriteError("The workbook merchant rule headers changed.", 422);
   }
+  const expected = edit.type === "merchant.rule.add" ? undefined : edit.payload.expected;
+  if (edit.type !== "merchant.rule.add") {
+    const { row, merchant, category, subcategory, enabled } = edit.payload.expected;
+    const cells = await readGridRow(access, `'Transaction Review'!K${row}:N${row}`);
+    const apply = literalText(cells[3]) === "" ? false : cells[3]?.userEnteredValue?.boolValue;
+    if (literalText(cells[0]) !== merchant || literalText(cells[1]) !== category ||
+        literalText(cells[2]) !== subcategory || apply !== enabled) {
+      throw new WorkbookWriteError("The merchant rule changed. Refresh and try again.", 409);
+    }
+    if (edit.type === "merchant.rule.delete") {
+      return {
+        requests: [updateRow(review.sheetId, row, 11, ["", "", "", false])],
+        audit: [merchant, JSON.stringify(expected), ""],
+      };
+    }
+  }
+  const payload = edit.type === "merchant.rule.update" ? edit.payload.replacement :
+    { ...edit.payload, enabled: true };
   const option = categoryRuleOptions(settings, additions).find(({ category }) => category === payload.category);
   if (!option || (payload.subcategory && !option.subcategories.includes(payload.subcategory))) {
     throw new WorkbookWriteError("Choose a category and subcategory from Category Settings.", 422);
   }
   const key = merchantRuleKey(payload.merchant);
-  if (rules.some(([merchant]) => typeof merchant === "string" && merchantRuleKey(merchant) === key)) {
-    throw new WorkbookWriteError("A rule already exists for this merchant. Open Transaction Review in Sheets to change it.", 409);
+  if (rules.some(([merchant], index) => index + 7 !== expected?.row && typeof merchant === "string" && merchantRuleKey(merchant) === key)) {
+    throw new WorkbookWriteError("A rule already exists for this merchant. Check Existing rules.", 409);
+  }
+  if (expected) {
+    return {
+      requests: [updateRow(review.sheetId, expected.row, 11, [payload.merchant, payload.category, payload.subcategory, payload.enabled])],
+      audit: [expected.merchant, JSON.stringify(expected), JSON.stringify(payload)],
+    };
   }
   const empty = Array.from({ length: 200 }, (_, index) => index).find((index) => {
     const [merchant, category, subcategory, enabled] = rules[index] ?? [];
@@ -415,7 +439,9 @@ async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: 
   if (edit.type === "transaction.reimbursement.set") return planReimbursementEdit(access, tabs, edit);
   if (edit.type === "transaction.deletion.set") return planTransactionDeletion(access, tabs, edit);
   if (edit.type === "category.add") return addCategory(access, tabs, edit.payload);
-  if (edit.type === "merchant.rule.add") return addMerchantRule(access, tabs, edit.payload);
+  if (edit.type === "merchant.rule.add" || edit.type === "merchant.rule.update" || edit.type === "merchant.rule.delete") {
+    return changeMerchantRule(access, tabs, edit);
+  }
   if (edit.type === "dashboard.save") {
     const layout = tab(tabs, "Dashboard Config");
     await verifyHeaders(access, "'Dashboard Config'!A1:B1", layoutHeaders);
