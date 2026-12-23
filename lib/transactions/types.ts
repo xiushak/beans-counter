@@ -1,3 +1,4 @@
+import type { CategoryGroup } from "../reports/category-filters";
 import type { RuleCategory } from "../review/merchant-rules";
 import type { DeletedTransaction, TransactionDeletion } from "./deletion";
 import type { TransactionReimbursement } from "./reimbursement-data";
@@ -54,8 +55,10 @@ export type TransactionFilters = {
   month: string;
   from: string;
   to: string;
-  card: string;
-  category: string;
+  card: string[];
+  category: string[];
+  subcategory: string[];
+  child: string[];
   page: number;
 };
 
@@ -68,4 +71,6 @@ export type TransactionList = {
   pageCount: number;
   cards: string[];
   categories: string[];
+  subcategories: string[];
+  groups: CategoryGroup[];
 };

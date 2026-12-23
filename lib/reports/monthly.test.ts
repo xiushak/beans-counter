@@ -1,3 +1,4 @@
+import { categoryGroups } from "./category-filters";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { transactionFixture } from "../transactions/fixtures";
@@ -204,4 +205,19 @@ test("only a full-amount, uniquely linked contribution inherits missing subcateg
   const rows = report.contributions.net;
   assert.deepEqual(rows.filter((row) => row.label === "Corner Bookshop").map((row) => row.subcategory), ["Books", "Explicit"]);
   assert.ok(rows.slice(-2).every((row) => row.subcategory === undefined));
+});
+
+test("overview keeps child selections scoped across both ledgers and missing months", () => {
+  const base = { key: "1", date: "2026-11-04", label: "Market", category: "Home", subcategory: "Supplies", amountMinor: 500 };
+  const other = { ...base, key: "2", category: "Office" };
+  const refund = { ...base, key: "3", amountMinor: -100 };
+  const children = [JSON.stringify(["Home", "Supplies"])];
+  const selected = summarizeContributions({ gross: [base, other], net: [base, refund, other] }, [], [], children);
+  assert.equal(selected.netBudgetSpendingMinor, 400);
+  assert.equal(selected.grossCardChargesMinor, 500);
+  assert.equal(runningTotals(selected.contributions.net, "2026-11").at(-1), 400);
+  assert.deepEqual(categoryGroups([other], [], children), [
+    { category: "Home", children: ["Supplies"] },
+    { category: "Office", children: ["Supplies"] },
+  ]);
 });

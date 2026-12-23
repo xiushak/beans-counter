@@ -1,3 +1,4 @@
+import { childKey, parseChild } from "@/lib/reports/category-filters";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
@@ -7,7 +8,7 @@ import { reconnectGoogleSheets, signOutOwner } from "@/lib/auth/actions";
 import { MAX_CATEGORY_LENGTH } from "@/lib/transactions/types";
 import { getMonthlyReportForOwner } from "@/lib/reports/owner-report";
 
-type SearchParams = Promise<{ month?: string | string[]; card?: string | string[]; category?: string | string[] }>;
+type SearchParams = Promise<{ month?: string | string[]; card?: string | string[]; child?: string | string[]; category?: string | string[] }>;
 
 export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -18,7 +19,7 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
 }
 
 async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) {
-  const { month, category, card } = await searchParams;
+  const { month, category, card, child } = await searchParams;
   function selections(value?: string | string[]) {
     return [...new Set([value ?? ""].flat().map(item => item.trim()).filter(Boolean))];
   }
@@ -52,6 +53,10 @@ async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) 
       <Dashboard
         report={result.report}
         cards={selections(card)}
+        childKeys={selections(child).flatMap(value => {
+          const pair = parseChild(value);
+          return pair ? [childKey(...pair)] : [];
+        })}
         categories={selections(category).filter(item => item.length <= MAX_CATEGORY_LENGTH)}
         sessionControl={
           <div className="flex flex-wrap gap-2">

@@ -1,3 +1,4 @@
+import { Choices } from "@/components/filter-choices";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -15,14 +16,15 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 function listHref(filters: TransactionFilters, page: number) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
-    if (key !== "page" && value) params.set(key, String(value));
+    if (Array.isArray(value)) value.forEach(entry => params.append(key, entry));
+    else if (key !== "page" && value) params.set(key, String(value));
   }
   if (page > 1) params.set("page", String(page));
   return params.size ? `/transactions?${params}` : "/transactions";
 }
 
-function options(values: string[], selected: string) {
-  return selected && !values.includes(selected) ? [...values, selected] : values;
+function options(values: string[], selected: string[]) {
+  return [...new Set([...values, ...selected])];
 }
 
 function TransactionResultLink({ transaction }: { transaction: TransactionSummary }) {
@@ -95,18 +97,17 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
             {deleted && <input type="hidden" name="deleted" value="1" />}
             <label>From <input type="date" name="from" defaultValue={result.filters.from} /></label>
             <label>To <input type="date" name="to" defaultValue={result.filters.to} /></label>
-            <label>Card
-              <select name="card" defaultValue={result.filters.card}>
-                <option value="">All cards</option>
-                {options(result.list.cards, result.filters.card).map((card) => <option key={card} value={card}>{card}</option>)}
-              </select>
-            </label>
-            <label>Category
-              <select name="category" defaultValue={result.filters.category}>
-                <option value="">All categories</option>
-                {options(result.list.categories, result.filters.category).map((category) => <option key={category} value={category}>{category}</option>)}
-              </select>
-            </label>
+            <div className={styles.wide}>
+              <Choices
+                key={JSON.stringify(result.filters)}
+                cards={result.filters.card}
+                categories={result.filters.category}
+                legacyChildren={result.filters.subcategory}
+                childKeys={result.filters.child}
+                cardOptions={options(result.list.cards, result.filters.card)}
+                groups={result.list.groups}
+              />
+            </div>
             <div className={styles.actions}>
               <button className={styles.primary} type="submit">Apply filters</button>
               <Link className={styles.textLink} href={clearHref}>Clear filters</Link>

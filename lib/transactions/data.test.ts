@@ -182,3 +182,45 @@ test("legacy padded URLs still select the original row when new keys normalize b
   assert.equal(findTransaction(after, before[0].summary.key), after[0]);
   assert.equal(findTransaction(after, before[1].summary.key), after[1]);
 });
+
+test("combines multi-select groups and retains all subcategory options across searches", () => {
+  const rows = parseTransactions(transactionFixture);
+  const params = new URLSearchParams("card=Sample+Everyday+Card&card=Venmo&category=Shopping&category=Dining");
+  params.append("subcategory", " Books ");
+  params.append("subcategory", "Shared meals");
+  params.append("subcategory", "Cafe");
+  const filters = parseTransactionFilters(params);
+  assert(filters);
+  const result = filterTransactions(rows, filters);
+  assert.equal(result.total, 3);
+  assert.deepEqual(result.subcategories, ["Books", "Cafe", "Shared meals"]);
+  const books = filterTransactions(rows, { ...filters, subcategory: ["Books"], q: "train" });
+  assert.equal(books.total, 1);
+  assert.deepEqual(books.subcategories, result.subcategories);
+  assert.equal(filterTransactions(rows, { ...filters, subcategory: ["Cafe"] }).total, 0);
+  params.append("subcategory", "X".repeat(251));
+  assert.equal(parseTransactionFilters(params), null);
+});
+
+test("whole categories and parent-specific children combine without matching sibling labels", () => {
+  const [header, book] = transactionFixture;
+  const row = (category: string, child: string) => {
+    const cells: unknown[] = [...book];
+    cells[8] = category;
+    cells[9] = child;
+    return cells;
+  };
+  const rows = parseTransactions([header, row("Home", "Books"), row("Home", "Supplies"),
+    row("Shopping", "Books"), row("Office", "Books"), row("Office", "Pens")]);
+  const params = new URLSearchParams({ category: "Shopping" });
+  params.append("child", JSON.stringify(["Home", "Books"]));
+  params.append("child", JSON.stringify(["Office", "Pens"]));
+  const filters = parseTransactionFilters(params);
+  assert(filters);
+  const result = filterTransactions(rows, filters);
+  assert.deepEqual(result.items.map(item => [item.category, item.subcategory]),
+    [["Home", "Books"], ["Shopping", "Books"], ["Office", "Pens"]]);
+  assert.deepEqual(result.groups[0], { category: "Home", children: ["Books", "Supplies"] });
+  params.append("child", "broken");
+  assert.equal(parseTransactionFilters(params), null);
+});

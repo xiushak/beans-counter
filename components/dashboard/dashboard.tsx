@@ -1,11 +1,12 @@
+import { categoryGroups } from "@/lib/reports/category-filters";
 import type { ReactNode } from "react";
 import Form from "next/form";
 import Link from "next/link";
 import { displayAmount } from "@/lib/format";
-import { categoryTotals, netCategory, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
+import { categoryTotals, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "./beansprout-portrait";
-import { Choices } from "./choices";
+import { Choices } from "@/components/filter-choices";
 import { ContributionList } from "./contribution-list";
 import { SpendingBreakdown } from "./spending-breakdown";
 import { ReportMonth } from "./report-month";
@@ -48,9 +49,9 @@ function options(selected: string[], values: string[]) {
   return [...new Set([...selected, ...values])].sort((a, b) => a.localeCompare(b));
 }
 
-type Filters = { cards: string[]; categories: string[] };
+type Filters = { cards: string[]; categories: string[]; childKeys: string[] };
 
-function ReportFilters({ month, availableMonths, cards, categories, rows }: Pick<MonthlyReport, "month" | "availableMonths"> & Filters & {
+function ReportFilters({ month, availableMonths, cards, categories, childKeys, rows }: Pick<MonthlyReport, "month" | "availableMonths"> & Filters & {
   rows: ReportContribution[];
 }) {
   const months = [...new Set([month, ...availableMonths])].sort().reverse();
@@ -69,24 +70,24 @@ function ReportFilters({ month, availableMonths, cards, categories, rows }: Pick
         <button type="submit">View month</button>
       </div>
       <Choices
-        key={JSON.stringify([month, cards, categories])}
+        key={JSON.stringify([month, cards, categories, childKeys])}
         month={month}
         cards={cards}
         categories={categories}
         cardOptions={options(cards, rows.map(reportCard))}
-        categoryOptions={options(categories, rows.map(netCategory))}
+        groups={categoryGroups(rows, categories, childKeys)}
+        childKeys={childKeys}
       />
     </Form>
   );
 }
 
-function MetricCard({ month, rows, title, amountMinor, explanation, emphasis = false }: {
+function MetricCard({ month, rows, title, amountMinor, explanation }: {
   month: string;
   rows: ReportContribution[];
   title: string;
   amountMinor: number;
   explanation: string;
-  emphasis?: boolean;
 }) {
   const totals = runningTotals(rows, month);
   const low = Math.min(...totals);
@@ -94,7 +95,7 @@ function MetricCard({ month, rows, title, amountMinor, explanation, emphasis = f
   const y = (amount: number) => 60 - 56 * (amount - low) / (high - low || 1);
   const points = totals.map((amount, day) => `${day * 300 / (totals.length - 1)},${y(amount)}`);
   return (
-    <article className={emphasis ? "metric-card metric-card--emphasis" : "metric-card"}>
+    <article className="metric-card metric-card--emphasis">
       <h2>{title}</h2>
       <p className="metric-card__amount">{displayAmount(amountMinor)}</p>
       {rows.length > 0 && (
@@ -124,13 +125,14 @@ function BreakdownHeading({ month }: { month: string }) {
   );
 }
 
-export function Dashboard({ report: original, cards, categories, sessionControl }: Filters & {
+export function Dashboard({ report: original, cards, categories, childKeys, sessionControl }: Filters & {
   report: MonthlyReport; sessionControl?: ReactNode;
 }) {
-  const rows = original.status === "unavailable" ? [] : [...original.contributions.net, ...original.contributions.gross];
-  const report = original.status === "unavailable" || (!cards.length && !categories.length)
+  const rows = original.status === "unavailable" ? [] : original.contributions.net;
+  const hasFilters = cards.length + categories.length + childKeys.length > 0;
+  const report = original.status === "unavailable" || !hasFilters
     ? original
-    : { ...original, ...summarizeContributions(original.contributions, cards, categories) };
+    : { ...original, ...summarizeContributions(original.contributions, cards, categories, childKeys) };
   return (
     <>
       <a href="#spending-report" className="dashboard-skip">Skip to spending report</a>
@@ -152,7 +154,7 @@ export function Dashboard({ report: original, cards, categories, sessionControl 
             </div>
             <BeansproutPortrait />
           </div>
-          <ReportFilters month={report.month} availableMonths={report.availableMonths} cards={cards} categories={categories} rows={rows} />
+          <ReportFilters month={report.month} availableMonths={report.availableMonths} cards={cards} categories={categories} childKeys={childKeys} rows={rows} />
         </div>
         {report.status === "unavailable" ? (
           <section className="report-panel report-notice" aria-labelledby="unavailable-heading">
@@ -166,35 +168,17 @@ export function Dashboard({ report: original, cards, categories, sessionControl 
           </section>
         ) : (
           <>
-            {!report.contributions.net.length && !report.contributions.gross.length && (
+            {!report.contributions.net.length && hasFilters && (
               <p className="panel-empty">No transactions match these filters.</p>
             )}
-            <div className="dashboard__metrics">
-              <MetricCard
-                month={report.month}
-                rows={report.contributions.net}
-                title="Net budget spending"
-                amountMinor={report.netBudgetSpendingMinor}
-                explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
-              />
-              <MetricCard
-                emphasis
-                month={report.month}
-                rows={report.contributions.gross}
-                title="Gross card charges"
-                amountMinor={report.grossCardChargesMinor}
-                explanation="Card purchases before refunds, including unverified charge alerts."
-              />
-            </div>
+            <MetricCard
+              month={report.month}
+              rows={report.contributions.net}
+              title="Net budget spending"
+              amountMinor={report.netBudgetSpendingMinor}
+              explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
+            />
             <div className="dashboard__details">
-              <SpendingBreakdown
-                id="card-subtotals-heading"
-                title="Card subtotals"
-                description="Gross charges by card"
-                emptyMessage="No card charges for this selection."
-                items={report.grossByCard}
-                totalMinor={report.grossCardChargesMinor}
-              />
               <SpendingBreakdown
                 id="category-subtotals-heading"
                 title="Spending by category"
@@ -211,12 +195,6 @@ export function Dashboard({ report: original, cards, categories, sessionControl 
                   amountMinor={report.netBudgetSpendingMinor}
                   initialOpen={report.contributions.net.length > 0}
                   net
-                />
-                <ContributionList
-                  title="Gross card charges"
-                  rows={report.contributions.gross}
-                  amountMinor={report.grossCardChargesMinor}
-                  initialOpen={report.contributions.net.length === 0}
                 />
               </section>
             </div>

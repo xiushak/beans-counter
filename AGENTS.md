@@ -10,10 +10,10 @@ Use the map below to find the feature's UI and data service before changing shar
 
 | Feature | UI entry points | Data and behavior |
 | --- | --- | --- |
-| Monthly dashboard | `app/page.tsx`, `components/dashboard/dashboard.tsx`, `components/dashboard/choices.tsx`, `components/dashboard/spending-breakdown.tsx`, `components/dashboard/contribution-list.tsx` | `lib/reports/owner-report.ts`, `lib/reports/monthly.ts`, `lib/reports/date-filters.ts` |
+| Monthly dashboard | `app/page.tsx`, `components/dashboard/dashboard.tsx`, `components/filter-choices.tsx`, `components/dashboard/spending-breakdown.tsx`, `components/dashboard/contribution-list.tsx` | `lib/reports/owner-report.ts`, `lib/reports/monthly.ts`, `lib/reports/date-filters.ts` |
 | Review queue | `app/review/page.tsx`, `app/review/review-panel.tsx` | `lib/review/owner-queue.ts`, `lib/review/queue.ts`, `lib/review/transactions.ts` |
 | Merchant rules | `app/review/merchant-rule-editor.tsx` | `lib/review/merchant-rules.ts` |
-| Transaction list and standalone detail | `app/transactions/page.tsx`, `app/transactions/[key]/page.tsx` | `lib/transactions/service.ts`, `lib/transactions/data.ts`, `lib/transactions/types.ts` |
+| Transaction list and standalone detail | `components/filter-choices.tsx`, `app/transactions/page.tsx`, `app/transactions/[key]/page.tsx` | `lib/transactions/service.ts`, `lib/transactions/data.ts`, `lib/transactions/types.ts` |
 | Shared transaction dialog | `components/transactions/transaction-dialog.tsx`, `components/transactions/transaction-workspace.tsx` | Detail lookup through `app/api/v1/transactions/[key]/route.ts` |
 | Category assignment and creation | `components/transactions/transaction-category-form.tsx`, `components/category-selection.tsx`, `components/category-form.tsx` | `lib/transactions/category-overrides.ts`, `lib/review/owner-categories.ts`, `lib/review/merchant-rules.ts` |
 | Transaction corrections | `components/transactions/transaction-editor.tsx` | `lib/transactions/draft.ts`, `lib/transactions/data.ts` |
@@ -33,7 +33,7 @@ Use the map below to find the feature's UI and data service before changing shar
 - Shared transaction write state and conflict feedback live in `components/transactions/use-transaction-write.ts`, `components/transactions/save-status.tsx`, and `lib/transactions/draft.ts`. Preserve request IDs on retries, revision checks, and receipt validation when changing saves.
 - Thin read API routes live under `app/api/v1/`; trace them to their services rather than duplicating data logic in a route or page.
 
-Overview uses repeated `card` and `category` query parameters. `summarizeContributions` filters gross and net independently before computing subtotals, daily running totals, and transaction lists.
+Overview and Transactions share `components/filter-choices.tsx` and `lib/reports/category-filters.ts`. Repeated `card`, `category` (whole parent), and `child` (JSON pair of parent and subcategory) parameters preserve selections. Transactions also accepts older flat `subcategory` links. Overview uses net contributions for filter options, totals, the running total, category breakdown, and transaction list. The monthly report API retains separate gross and net figures.
 
 ## Chart details
 

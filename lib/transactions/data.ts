@@ -1,3 +1,4 @@
+import { categoryGroups, categoryMatcher, childKey, parseChild } from "../reports/category-filters";
 import { createHash } from "node:crypto";
 import { transactionIdFromEmail } from "./category-overrides";
 import { isUuid } from "../workbook/schema";
@@ -20,7 +21,7 @@ export const CANONICAL_HEADER = [
 const MILLISECONDS_PER_DAY = 86_400_000;
 const SHEETS_UNIX_EPOCH = 25_569;
 const PAGE_SIZE = 30;
-const FILTER_KEYS = ["q", "month", "from", "to", "card", "category", "page", "deleted"] as const;
+const SINGLE_FILTER_KEYS = ["q", "month", "from", "to", "page", "deleted"] as const;
 const IDENTITY_COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14] as const;
 
 type RangeRows = readonly (readonly unknown[])[];
@@ -37,20 +38,29 @@ export function isTransactionKey(key: string): boolean {
 }
 
 export function parseTransactionFilters(params: URLSearchParams): TransactionFilters | null {
-  if (FILTER_KEYS.some((key) => params.getAll(key).length > 1)) return null;
+  if (SINGLE_FILTER_KEYS.some((key) => params.getAll(key).length > 1)) return null;
   const q = (params.get("q") ?? "").trim();
-  const card = (params.get("card") ?? "").trim();
-  const category = (params.get("category") ?? "").trim();
+  const selections = (key: string) => [...new Set(params.getAll(key).map(value => value.trim()).filter(Boolean))];
+  const card = selections("card");
+  const category = selections("category");
+  const subcategory = selections("subcategory");
+  const child: string[] = [];
+  for (const value of selections("child")) {
+    const pair = parseChild(value);
+    if (!pair) return null;
+    child.push(childKey(...pair));
+  }
   const month = params.get("month") ?? "";
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   const page = params.get("page") ?? "1";
   const deleted = params.get("deleted");
-  if ((deleted !== null && deleted !== "1") || q.length > 150 || card.length > 150 || category.length > MAX_CATEGORY_LENGTH ||
+  if ((deleted !== null && deleted !== "1") || q.length > 150 || card.some(value => value.length > 150) ||
+    [...category, ...subcategory].some(value => value.length > MAX_CATEGORY_LENGTH) ||
     (month && !isMonth(month)) || (from && !isIsoDay(from)) || (to && !isIsoDay(to)) ||
     (from && to && from > to) || !/^[1-9]\d{0,3}$/.test(page)) return null;
 
-  return { q, month, from, to, card, category, page: Number(page), ...(deleted === "1" ? { deleted } : {}) };
+  return { q, month, from, to, card, category, subcategory, child, page: Number(page), ...(deleted === "1" ? { deleted } : {}) };
 }
 
 function assertHeader(rows: RangeRows, expected: readonly string[]) {
@@ -183,16 +193,19 @@ export function filterTransactionRows<T extends { summary?: TransactionSummary; 
   transactions: readonly T[], filters: TransactionFilters,
 ) {
   const q = filters.q.toLowerCase();
+  const cards = new Set(filters.card);
+  const matchesCategory = categoryMatcher(filters.category, filters.child);
+  const subcategories = new Set(filters.subcategory);
   const matches = transactions.filter(({ summary, memo, transactionId }) => {
     if (!summary) {
-      return !filters.month && !filters.from && !filters.to && !filters.card && !filters.category &&
+      return !filters.month && !filters.from && !filters.to && !cards.size && !filters.category.length && !filters.child.length && !subcategories.size &&
         (!q || transactionId?.includes(q));
     }
     if (filters.month && !summary.date.startsWith(filters.month)) return false;
     if ((filters.from && summary.date < filters.from) || (filters.to && summary.date > filters.to)) return false;
-    if ((filters.card && summary.card !== filters.card) || (filters.category && summary.category !== filters.category)) {
-      return false;
-    }
+    if (cards.size && !cards.has(summary.card)) return false;
+    if (!matchesCategory(summary)) return false;
+    if (subcategories.size && !subcategories.has(summary.subcategory?.trim() ?? "")) return false;
     return !q || [summary.merchant, summary.card, summary.cardEnding, summary.type, summary.status,
       summary.category, summary.subcategory, summary.tags, memo, transactionId].some((value) => value?.toLowerCase().includes(q));
   }).sort((a, b) => (b.summary?.date ?? "").localeCompare(a.summary?.date ?? ""));
@@ -206,8 +219,10 @@ export function filterTransactionRows<T extends { summary?: TransactionSummary; 
     total: matches.length,
     page,
     pageCount,
+    groups: categoryGroups(transactions.flatMap(({ summary }) => summary ? [summary] : []), filters.category, filters.child),
     cards: facets(transactions.map(({ summary }) => summary?.card)),
     categories: facets(transactions.map(({ summary }) => summary?.category)),
+    subcategories: facets(transactions.map(({ summary }) => summary?.subcategory?.trim())),
   };
 }
 

@@ -1,3 +1,4 @@
+import { categoryMatcher, categoryName } from "./category-filters";
 import { displayCard } from "../format";
 import { isSheetErrorText } from "../sheets/cells";
 import { grossReportEmailId } from "../transactions/deletion";
@@ -85,7 +86,7 @@ function sumMinor(total: number, amount: number): number {
 }
 
 export function netCategory(row: ReportContribution): string {
-  return row.category?.trim() || "Uncategorized";
+  return categoryName(row);
 }
 
 export function categoryTotals(rows: readonly ReportContribution[]) {
@@ -109,12 +110,13 @@ export function summarizeContributions(
   contributions: { gross: ReportContribution[]; net: ReportContribution[] },
   cards: string[] = [],
   categories: string[] = [],
+  children: string[] = [],
 ) {
   const selectedCards = new Set(cards);
-  const selectedCategories = new Set(categories);
+  const matchesCategory = categoryMatcher(categories, children);
   const matches = (row: ReportContribution) =>
     (!selectedCards.size || selectedCards.has(reportCard(row))) &&
-    (!selectedCategories.size || selectedCategories.has(netCategory(row)));
+    matchesCategory(row);
   const gross = contributions.gross.filter(matches);
   const net = contributions.net.filter(matches);
   const subtotals = new Map<string, CardSubtotal>();

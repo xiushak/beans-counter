@@ -398,6 +398,82 @@ body {
   background: var(--accent-soft);
 }
 
+.category-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+  gap: 0.55rem;
+}
+
+.category-choice {
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.category-choice__parent,
+.category-choice label {
+  display: flex;
+}
+
+.category-choice label {
+  flex: 1;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  min-height: 2.7rem;
+  cursor: pointer;
+}
+
+.category-choice input {
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.category-choice__parent button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  border-left: 1px solid var(--border);
+  border-radius: 0 0.7rem 0.7rem 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.category-choice__parent button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.category-choice:has(input:checked),
+.category-choice:hover {
+  border-color: var(--accent);
+}
+
+.category-choice:has(input:checked) .category-choice__parent,
+.category-choice__parent button:hover {
+  background: var(--accent-soft);
+  border-radius: 0.65rem;
+}
+
+.category-choice__children {
+  border-top: 1px solid var(--border);
+  padding: 0.25rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.category-choice__children label {
+  padding: 0.4rem 0.65rem;
+  min-height: 2.25rem;
+  border-radius: 0.4rem;
+}
+
+.category-choice__children label:hover {
+  background: var(--surface-soft);
+}
+
 .report-choices__actions {
   color: var(--muted);
   font-size: 0.82rem;
@@ -430,7 +506,7 @@ body {
 }
 
 .month-form select,
-.month-form button {
+.month-form button[type="submit"] {
   min-height: 2.75rem;
   padding: 0.55rem 0.85rem;
   border: 1px solid var(--border);
@@ -446,7 +522,7 @@ body {
   cursor: pointer;
 }
 
-.month-form button {
+.month-form button[type="submit"] {
   border-color: var(--accent);
   background: var(--accent);
   color: white;
@@ -454,22 +530,14 @@ body {
   white-space: nowrap;
 }
 
-.month-form button:hover {
+.month-form button[type="submit"]:hover {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
 }
 
-.dashboard__metrics,
 .dashboard__details {
   display: grid;
   gap: 1.1rem;
-}
-
-.dashboard__metrics {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.dashboard__details {
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   margin-block-start: 1.1rem;
@@ -830,16 +898,8 @@ body {
     width: 8.5rem;
   }
 
-  .dashboard__metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dashboard__metrics,
   .dashboard__details {
     gap: 0.75rem;
-  }
-
-  .dashboard__details {
     margin-block-start: 0.75rem;
   }
 }
