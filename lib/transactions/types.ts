@@ -3,6 +3,7 @@ import type { RuleCategory } from "../review/merchant-rules";
 import type { DeletedTransaction, TransactionDeletion } from "./deletion";
 import type { TransactionReimbursement } from "./reimbursement-data";
 import type { CategoryOverride } from "./category-overrides";
+import type { RefundLink } from "./refund-links";
 
 export const MAX_CATEGORY_LENGTH = 250;
 
@@ -35,6 +36,7 @@ export type TransactionCategoryEditor =
   | { kind: "unidentified" | "unavailable" | "connect" };
 
 export type TransactionDetail = TransactionSummary & {
+  refundLinks?: RefundLink[];
   categoryEditor?: TransactionCategoryEditor;
   reimbursement?: TransactionReimbursement;
   deletion?: TransactionDeletion;

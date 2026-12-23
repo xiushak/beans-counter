@@ -1,4 +1,5 @@
 import type { TransactionSummary } from "../transactions/types";
+import type { RefundLink } from "../transactions/refund-links";
 import { isCategoryTransactionId } from "../transactions/category-overrides";
 import type { MerchantRule, RuleCategory } from "./merchant-rules";
 
@@ -18,6 +19,7 @@ export const reviewDecisionRange = "'Review Decisions'!A1:G5002";
 export type DecisionKind = "approve" | "edit" | "dismiss" | "defer";
 export type RecordedDecision = { decision: DecisionKind; note: string; decidedAt: string };
 export type ReviewItem = ReviewSnapshot & {
+  refundLinks?: RefundLink[];
   recordedDecision?: RecordedDecision;
   latestDecisionOperationId?: string;
   transactionId: string;

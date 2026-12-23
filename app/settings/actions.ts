@@ -35,6 +35,8 @@ export async function prepareWorkbookForOwner(): Promise<{ message: string }> {
     return { message: error instanceof WorkbookWriteError ? error.message : "Workbook setup could not be confirmed. You can retry." };
   }
   revalidatePath("/charts");
+  revalidatePath("/subscriptions");
+  revalidatePath("/settings");
   revalidatePath("/review");
   return { message: "Workbook edit tabs are ready." };
 }

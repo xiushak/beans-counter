@@ -1,0 +1,15 @@
+export const directions = ["Money out", "Money in"] as const;
+export const accounts = ["Checking", "Card", "Other"] as const;
+export const frequencies = ["Once", "Weekly", "Every 2 weeks", "Monthly", "Quarterly", "Yearly"] as const;
+
+export function isChoice<T extends string>(options: readonly T[], value: unknown): value is T {
+  return options.some(option => option === value);
+}
+
+// Cadence evidence is prose. Leave unknown patterns for the owner to confirm.
+export function suggestedFrequency(evidence = "") {
+  const value = evidence.trim().toLowerCase();
+  if (/^(12[- ]month plan|annual|annually)$/.test(value)) return "Yearly";
+  if (/^(historical monthly charges|monthly pattern)$/.test(value)) return "Monthly";
+  return frequencies.find(f => f.toLowerCase() === value) ?? "";
+}

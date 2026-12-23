@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { TransactionOptions } from "@/components/transactions/transaction-dialog";
+import { RefundLinks } from "@/components/transactions/refund-links";
 import { TransactionCategory, TransactionTimestamp } from "@/components/transactions/transaction-metadata";
 import { isDecision, reviewSnapshot, reviewTransactionKey, type DecisionKind, type ReviewItem, type ReviewQueue } from "@/lib/review/queue";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
@@ -189,6 +190,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                   {item.recordedDecision.note && <p className="whitespace-pre-wrap break-words">{item.recordedDecision.note}</p>}
                 </div>}
                 <div><strong>Alert status</strong><p>{item.alertStatus || "Unavailable"}</p></div>
+                <RefundLinks links={item.refundLinks} />
                 <div><strong>Evidence</strong>
                   <p className="flex flex-wrap gap-x-4">
                     {item.sourceUrl && <a className="underline" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">Open workbook row</a>}
