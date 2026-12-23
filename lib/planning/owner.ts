@@ -50,7 +50,9 @@ export async function getReimbursementsForOwner() {
   if (source.kind === "signed-out") return { status: "signed-out" } as const;
   if (source.kind === "fixture") {
     return { status: "ready", source: "fixture", data: readReimbursements([
-      [REIMBURSEMENT_HEADERS, ["sample-charge", 46350, "Sample shared dinner", 80, 40, 25, 15, 40, 55, "Partial"]],
+      [REIMBURSEMENT_HEADERS,
+        ["sample-paid", 46348, "Sample concert tickets", 60, 30, 30, 0, 30, 30, "Paid"],
+        ["sample-charge", 46350, "Sample shared dinner", 80, 40, 25, 15, 40, 55, "Partial"]],
       [SPLIT_HEADERS, ["sample-charge", 45, "Dining", "Restaurants", "", "Ready"],
         ["sample-charge", 35, "Entertainment", "Events", "", "Ready"]],
     ]) } as const;
