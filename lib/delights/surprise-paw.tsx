@@ -24,28 +24,37 @@ export function SurprisePaw() {
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let tabHeld = false;
+    let firstTap: number | undefined;
     let nextId = 0;
 
-    function launch(event?: KeyboardEvent) {
+    function launch() {
       if (reduced.matches || document.hidden || document.querySelector("dialog[open]")) return;
-      event?.preventDefault();
       const bat = randomBat(nextId++);
       setBats(current => [...current, bat]);
     }
 
-    function keyDown(event: KeyboardEvent) {
-      if (event.key === "Tab") tabHeld = true;
-      if (!tabHeld || event.key.toLowerCase() !== "a" || event.repeat || event.isComposing ||
-          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
-      // Tab keeps its normal focus behavior. Don't type an accidental "a" after focus moves.
-      launch(event);
+    function resetTap() {
+      firstTap = undefined;
     }
 
-    function release() { tabHeld = false; }
-    function keyUp(event: KeyboardEvent) {
-      if (event.key === "Tab") release();
+    function keyDown(event: KeyboardEvent) {
+      const target = event.target;
+      if (event.key.toLowerCase() !== "b" || event.repeat || event.isComposing ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented ||
+          (target instanceof HTMLElement && (target.isContentEditable ||
+            target.closest('input, textarea, select, [role="textbox"], [role="combobox"]')))) {
+        resetTap();
+        return;
+      }
+
+      if (firstTap !== undefined && event.timeStamp - firstTap <= 400) {
+        resetTap();
+        launch();
+      } else {
+        firstTap = event.timeStamp;
+      }
     }
+
     function motionChanged() {
       if (reduced.matches) setBats([]);
     }
@@ -53,15 +62,13 @@ export function SurprisePaw() {
     const first = window.setTimeout(launch, 7000);
     const interval = window.setInterval(launch, 43000);
     window.addEventListener("keydown", keyDown);
-    window.addEventListener("keyup", keyUp);
-    window.addEventListener("blur", release);
+    window.addEventListener("blur", resetTap);
     reduced.addEventListener("change", motionChanged);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(interval);
       window.removeEventListener("keydown", keyDown);
-      window.removeEventListener("keyup", keyUp);
-      window.removeEventListener("blur", release);
+      window.removeEventListener("blur", resetTap);
       reduced.removeEventListener("change", motionChanged);
     };
   }, []);
