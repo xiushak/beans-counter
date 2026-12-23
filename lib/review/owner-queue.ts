@@ -14,6 +14,7 @@ import { MERCHANT_RULES_RANGE, readMerchantRules } from "./merchant-rules";
 
 import { readCategoryOptions } from "./owner-categories";
 import { attachReviewTransactions } from "./transactions";
+import { venmoCategories, venmoQueue, venmoRange } from "./venmo";
 
 const REVIEW_RANGES = ["'Transaction Review'!A6:H4500", "'Transaction Review'!AA7:AH4500"];
 
@@ -31,7 +32,7 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
   }
   if (source.kind === "sheets") {
     try {
-      const [result, journal, writeAccess, ruleData, categories, transactions, deletions, refundRows] = await Promise.all([
+      const [result, journal, writeAccess, ruleData, categories, transactions, deletions, refundRows, receipts] = await Promise.all([
         readReportRanges(REVIEW_RANGES, source.accessToken),
         readReportRanges([reviewDecisionRange], source.accessToken),
         getWorkbookWriteAccess(source.owner),
@@ -40,6 +41,7 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
         readLiveTransactionIndex(source.accessToken),
         readTransactionDeletions(source.accessToken),
         readRefundRows(source.accessToken),
+        readReportRanges([venmoRange, venmoCategories], source.accessToken),
       ]);
       if (result.ok) {
         const [rows, evidence] = result.ranges;
@@ -53,7 +55,12 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
         } : undefined;
         const links = indexRefundLinks(refundRows, transactions, deletions);
         const items = attachReviewTransactions(current.items, transactions, deletions, links);
-        return { ...current, items, ruleEditor, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
+        let venmo;
+        if (receipts.ok) {
+          try { venmo = venmoQueue(receipts.ranges[0], receipts.ranges[1], transactions, deletions); }
+          catch { /* Show a separate unavailable state without hiding card review. */ }
+        }
+        return { ...current, items, ruleEditor, venmo, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
       }
     } catch {
       // An unreadable queue must not present as a successful empty result.

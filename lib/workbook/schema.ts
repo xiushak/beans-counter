@@ -11,7 +11,8 @@ import { isReimbursementAmount, isReimbursementBalanceSnapshot, reimbursementSna
 import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
-const editTypes = ["transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
+const editTypes = ["venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
+export const treatments = ["Spending", "Reimbursement", "Transfer", "Other receipt", "Already counted"] as const;
 export type WorkbookEditType = typeof editTypes[number];
 
 export type CorrectionField = "memo" | "category" | "subcategory" | "tags";
@@ -23,6 +24,7 @@ export type SubscriptionChange = { name: string; expectedRevision: string } & (
   | { action: "link" | "unlink"; transactionId: string }
 );
 type WorkbookAction =
+  | { type: "venmo.resolve"; payload: { id: string; revision: string; treatment: typeof treatments[number]; category: string; charge: string } }
   | { type: "subscription.change"; payload: SubscriptionChange }
   | { type: "transaction.correct"; payload: {
       sheet: string; recordId: string; identity: string; changes: CorrectionValues; expected: CorrectionValues;
@@ -138,6 +140,15 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   const { requestId, type, payload } = value;
   if (!isUuid(requestId) || !editTypes.some((candidate) => candidate === type) || !isObject(payload)) return null;
   switch (type) {
+    case "venmo.resolve": {
+      const { id, revision, treatment, category, charge } = payload;
+      if (!permittedKeys(payload, ["id","revision","treatment","category","charge"]) ||
+          typeof id !== "string" || !/^[a-z0-9]{12,30}$/i.test(id) ||
+          typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision) || !isChoice(treatments, treatment) ||
+          !limitedText(category, MAX_CATEGORY_LENGTH) || (treatment === "Spending" ? !category.trim() : category !== "") ||
+          (treatment === "Reimbursement" ? !isCategoryTransactionId(charge) : charge !== "") || typeof charge !== "string") return null;
+      return { requestId, type, payload: { id, revision, treatment, category, charge } };
+    }
     case "transaction.correct": {
       if (!permittedKeys(payload, ["sheet", "recordId", "identity", "changes", "expected"])) return null;
       const { sheet, recordId, identity } = payload;

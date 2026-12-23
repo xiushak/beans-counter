@@ -131,7 +131,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
       <section className="report-panel">
         <div className={styles.queueHeading}>
           <div>
-            <h2>Workbook review queue</h2>
+            <h2>Transaction review queue</h2>
             <p className="report-panel__description">{queue.source === "fixture" && "Sample workbook · "}{queue.items.length} items{hasJournal && ` · ${queue.items.length - totalRecorded} awaiting a decision`}</p>
           </div>
           {showPeek && (
@@ -246,7 +246,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
           <div className={`review-empty ${styles.nap}`}>
             <Image src="/delights/beansprout-nap.png" alt="Beansprout napping belly-up in her cardboard tray" width={480} height={270} unoptimized />
             <div>
-              <p className="review-empty__title">{queue.items.length ? "All decisions recorded" : "No transactions need review"}</p>
+              <p className="review-empty__title">{queue.items.length ? "All decisions recorded" : "No card transactions need review"}</p>
               <p className="panel-empty"><BeansproutLine scene="caughtUp" /> — Beansprout</p>
             </div>
           </div>
