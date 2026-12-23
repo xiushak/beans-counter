@@ -8,6 +8,10 @@ import type { SubscriptionChange } from "@/lib/workbook/schema";
 import { saveWorkbookEdit } from "@/lib/workbook/save";
 import { accounts, dismissalReasons, directions, frequencies, isChoice, suggestedFrequency } from "@/lib/planning/schedule";
 import { linkedTransactions, normalize, serviceKey } from "@/lib/planning/matching";
+import { FilingRoom, useDrawer } from "@/lib/delights/subscriptions/history-drawer";
+import { Keeper, useOfficeMotion } from "@/lib/delights/subscriptions/keeper";
+import { RecurringDetective, CaughtUpCat, FilingCabinet, useOfficeReceipt } from "@/lib/delights/subscriptions/office";
+import { ScheduleViews, PaydayDelivery } from "@/lib/delights/subscriptions/views";
 import styles from "./subscriptions.module.css";
 
 type Service = SubscriptionData["detected"][number];
@@ -29,7 +33,9 @@ function preview(data: SubscriptionData, change: SubscriptionChange): Subscripti
   return { ...data, links: [...data.links, { service, id: change.transactionId, linked: change.action === "link", row: 0 }] };
 }
 
-export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionData; sample: boolean }) {
+export function SubscriptionPanel({ initial, sample, today }: { today: string; initial: SubscriptionData; sample: boolean }) {
+  const motion = useOfficeMotion();
+  const { celebrate, approval, clearApproval } = useOfficeReceipt();
   const router = useRouter();
   const [local, setLocal] = useState(initial);
   const data = sample ? local : initial;
@@ -42,6 +48,7 @@ export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionDa
   const detected = data.detected.filter(d => !hidden.has(serviceKey(d.name)));
 
   const save: Save = async change => {
+    clearApproval();
     if (change.action === "add" && confirmed.has(serviceKey(change.name))) {
       setMessage("That name is already on the schedule.");
       return false;
@@ -56,7 +63,8 @@ export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionDa
     const body = JSON.stringify(change);
     if (retry.current.body !== body) retry.current = { body, id: crypto.randomUUID() };
     try {
-      await saveWorkbookEdit({ type: "subscription.change", payload: change, requestId: retry.current.id });
+      const receipt = await saveWorkbookEdit({ type: "subscription.change", payload: change, requestId: retry.current.id });
+      celebrate(receipt, retry.current.id, change.action, detected.some(d => serviceKey(d.name) === serviceKey(change.name)));
       retry.current.body = "";
       refresh(() => router.refresh());
       setMessage("Saved to the workbook.");
@@ -69,68 +77,76 @@ export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionDa
     }
   };
 
-  return <fieldset className={styles.panel} disabled={!data.prepared || saving || refreshing}>
+  const disabled = !data.prepared || saving || refreshing;
+  return <FilingRoom><div className={styles.panel}>
     {!data.prepared && <p>Run <a href="/settings">Prepare edit tabs in Settings</a> to manage subscriptions.</p>}
     {sample && <p>Sample changes reset on reload.</p>}
-    <p role="status">{saving || refreshing ? "Saving…" : message}</p>
+    <p role="status">{saving || refreshing ? "Saving…" : message}{approval}</p>
     <section className="report-panel">
       <h2>Confirmed schedule</h2>
       <p className="report-panel__description">Checking entries feed the cash flow forecast. Card and other entries are tracked separately. Review automatic matches and unlink any unrelated charges.</p>
-      <ScheduleForm cards={data.cards} save={save} revision={data.revision} />
+      <Keeper motion={motion} />
+      <ScheduleViews data={data} today={today} motion={motion} />
+      <fieldset disabled={disabled}>
+        <ScheduleForm cards={data.cards} save={save} revision={data.revision} />
+      </fieldset>
       {!data.bills.length && <p className="panel-empty">No confirmed bills or income yet.</p>}
-      {data.bills.map(b => <article key={b.key}>
+      {data.bills.map(b => <article key={b.key} id={`schedule-${b.key}`}>
         <div className={styles.row}>
-          <div><h3>{b.name}</h3>
+          <div><h3>{b.name} <PaydayDelivery bill={b} today={today} motion={motion} /></h3>
             <p>{[b.direction, b.frequency, b.cashAccount, b.card, b.status, !b.included && "Excluded from schedule"].filter(Boolean).join(" · ")}</p>
             {b.notes && <p>{b.notes}</p>}
           </div>
           <div><strong>{b.amount === null ? "Variable" : displayAmount(b.amount)}</strong>
             {b.nextDate && <p>Next {displayDay(b.nextDate)}</p>}</div>
-          <button onClick={() => {
+          <button disabled={disabled} onClick={() => {
             if (window.confirm("Delete " + b.name + " from the schedule? Transactions will be kept."))
               void save({ action: "delete", name: b.name, key: b.key, expectedRevision: data.revision });
           }}>Delete</button>
         </div>
-        <History name={b.name} data={data} save={save} />
+        <fieldset disabled={disabled}><History name={b.name} data={data} save={save} /></fieldset>
       </article>)}
     </section>
     <section className="report-panel">
       <h2>Detected recurring charges</h2>
-      {data.prepared && !data.canDismiss && <p>Run <a href="/settings">Prepare edit tabs in Settings</a> to dismiss charges.</p>}
-      {!detected.length && <p className="panel-empty">No unconfirmed recurring charges.</p>}
-      {detected.map(d => <article key={d.key}>
-        <div className={styles.row}>
-          <div><h3>{d.name}</h3>
-            <p>{[d.frequency, d.status, d.alerts !== null && d.alerts + " card alerts", d.average !== null && "Average " + displayAmount(d.average),
-              d.lastAlert && "Latest alert " + displayDay(d.lastAlert)].filter(Boolean).join(" · ")}</p>
-            {d.lastEmail && <p>Email on {displayDay(d.lastEmail)} {d.emailAmount !== null && displayAmount(d.emailAmount)}</p>}
-          </div>
-          <div>{d.renewalPrice !== null && <strong>{displayAmount(d.renewalPrice)}</strong>}
-            {d.nextRenewal && <p>Renewal {displayDay(d.nextRenewal)}</p>}</div>
-        </div>
-        <ScheduleForm cards={data.cards} service={d} save={save} revision={data.revision} />
-        {data.canDismiss && <details>
-          <summary>Dismiss charge</summary>
-          <p>Choose a reason to hide future suggestions for {d.name}. You can restore them below. Transactions stay unchanged.</p>
+      {detected.length ? <RecurringDetective detected={detected} /> : <CaughtUpCat />}
+      <fieldset disabled={disabled}>
+        {data.prepared && !data.canDismiss && <p>Run <a href="/settings">Prepare edit tabs in Settings</a> to dismiss charges.</p>}
+        {!detected.length && <p className="panel-empty">No unconfirmed recurring charges.</p>}
+        {detected.map(d => <article key={d.key}>
           <div className={styles.row}>
-            {dismissalReasons.map(reason => <button key={reason} onClick={() => void save({
-              action: "dismiss", name: d.name, reason, expectedRevision: data.revision,
-            })}>{reason}</button>)}
+            <div><h3>{d.name}</h3>
+              <p>{[d.frequency, d.status, d.alerts !== null && d.alerts + " card alerts", d.average !== null && "Average " + displayAmount(d.average),
+                d.lastAlert && "Latest alert " + displayDay(d.lastAlert)].filter(Boolean).join(" · ")}</p>
+              {d.lastEmail && <p>Email on {displayDay(d.lastEmail)} {d.emailAmount !== null && displayAmount(d.emailAmount)}</p>}
+            </div>
+            <div>{d.renewalPrice !== null && <strong>{displayAmount(d.renewalPrice)}</strong>}
+              {d.nextRenewal && <p>Renewal {displayDay(d.nextRenewal)}</p>}</div>
           </div>
-        </details>}
-        <History name={d.name} data={data} save={save} />
-      </article>)}
-      {data.dismissals.length > 0 && <details>
-        <summary>Dismissed charges ({data.dismissals.length})</summary>
-        {data.dismissals.map(d => <article key={d.service} className={styles.row}>
-          <div><h3>{d.name}</h3><p>{d.reason}</p></div>
-          <button aria-label={"Restore " + d.name} onClick={() => void save({
-            action: "restore", name: d.name, expectedRevision: data.revision,
-          })}>Restore</button>
+          <ScheduleForm cards={data.cards} service={d} save={save} revision={data.revision} />
+          {data.canDismiss && <details>
+            <summary>Dismiss charge</summary>
+            <p>Choose a reason to hide future suggestions for {d.name}. You can restore them below. Transactions stay unchanged.</p>
+            <div className={styles.row}>
+              {dismissalReasons.map(reason => <button key={reason} onClick={() => void save({
+                action: "dismiss", name: d.name, reason, expectedRevision: data.revision,
+              })}>{reason}</button>)}
+            </div>
+          </details>}
+          <History name={d.name} data={data} save={save} />
         </article>)}
-      </details>}
+        {data.dismissals.length > 0 && <details>
+          <summary>Dismissed charges ({data.dismissals.length})</summary>
+          {data.dismissals.map(d => <article key={d.service} className={styles.row}>
+            <div><h3>{d.name}</h3><p>{d.reason}</p></div>
+            <button aria-label={"Restore " + d.name} onClick={() => void save({
+              action: "restore", name: d.name, expectedRevision: data.revision,
+            })}>Restore</button>
+          </article>)}
+        </details>}
+      </fieldset>
     </section>
-  </fieldset>;
+  </div></FilingRoom>;
 }
 
 function ScheduleForm({ service, save, revision, cards }: { service?: Service; save: Save; revision: string; cards: string[] }) {
@@ -177,7 +193,7 @@ function ScheduleForm({ service, save, revision, cards }: { service?: Service; s
 }
 
 function History({ name, data, save }: { name: string; data: SubscriptionData; save: Save }) {
-  const [open, setOpen] = useState(false);
+  const { open, toggle, yarn } = useDrawer();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(10);
   const linked = linkedTransactions(data, name);
@@ -195,9 +211,10 @@ function History({ name, data, save }: { name: string; data: SubscriptionData; s
       </button>
     </li>;
   }
-  return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Transactions ({linked.length})</summary>
+  return <details onToggle={event => toggle(event.currentTarget.open)}>
+    <summary className={styles.drawer}>Transactions ({linked.length}){yarn}</summary>
     {open && <>
+      <FilingCabinet name={name} linked={linked} bills={data.bills} />
       {linked.length ? <ul>{linked.map(entry)}</ul> : <p>No linked transactions yet.</p>}
       <details>
         <summary>Add transaction</summary>

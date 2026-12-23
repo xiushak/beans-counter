@@ -23,6 +23,16 @@ Add an action and description to `easter-eggs/registry.ts`. The same registry fe
 
 On the dashboard, type `bb`, `meow`, `zoomies`, `loaf`, `pspsps`, `tuna`, `beans`, `catnip`, `sleep`, or `boop`. Hold Beansprout for 650 ms for the secret menu; desktop users can right-click or focus the portrait and press Shift+Enter. Escape stops large effects and closes the menu.
 
+## Keeper of the Calendar
+
+Subscriptions mounts its own collection in `subscriptions/keeper.tsx`. The Bean Department opens with the same gestures as the portrait. Type `nine` (or pet nine times in 5.5 seconds), `audit`, `yarn`, `tuna`, or `calendar` (or tap the calendar). Escape or the close button ends a performance. The classic collection still owns the fish on Overview and Reimbursements.
+
+For another page, define typed entries in `easter-eggs/registry.ts`, pass the same collection to `useSecretMenu` and `listenForShortcuts`, and return the listener cleanup from the mounting effect. Keep local dispatch independent of the dashboard event. Set durations in the registry, tap thresholds and rare drawer odds in `subscriptions/procedures.ts`, and poses and choreography in `subscriptions/easter-eggs/`. The lookout accepts only visual props. Never pass it a save function.
+
+The panel calls `useOfficeReceipt` only for real save results. Clear the previous notice before a new attempt. Sample edits have no receipt. `office-scenes.ts` selects contextual lines from available evidence. The filing room shares a yarn cooldown across open histories and resets on departure.
+
+The clothesline and conveyor use only included entries with a current or future next date. The garden includes recurring expenses because bills and subscriptions share a schedule. It uses the span of linked charges, with a neutral pot for insufficient evidence. No view projects later occurrences or creates workbook reads.
+
 ## Contextual animations
 
 Call `celebrateConfirmedSave` only after the validated save function returns a receipt. The display survives editor closure and deduplicates receipt IDs. The shared transaction write hook triggers the same sorting box for confirmed one-off category assignments (including recategorization and clearing overrides), and merchant rule creation or edits. Rule notices show the saved category/subcategory, not a claim that a particular transaction was changed. Category creation, rule deletion, and review proposals remain separate operations. A review proposal is **not** an applied change.

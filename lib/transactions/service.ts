@@ -206,10 +206,18 @@ export async function getTransactionForOwner(key: string): Promise<
         ? readRefundRows(source.accessToken).then(rows => indexRefundLinks(rows, byId, deletions).get(verifiedId))
         : undefined,
     ]) : [];
+    const memoUnavailable = editor || deleted ? undefined
+      : source.kind === "fixture" ? "Sample transactions are read-only."
+      : write?.kind === "denied" ? "Connect workbook editing in Settings to save memos."
+      : !readyWrite ? "Workbook editing could not be verified. Reload the transaction to try again."
+      : !locator ? "This transaction has no valid workbook row link."
+      : !recordIdColumn(process.env.BUDGET_RECORD_ID_COLUMN) ? "Transaction record IDs are not configured for in-app memo editing."
+      : "The workbook row or its record ID could not be verified. Check for missing transaction IDs in Settings.";
     return {
       kind: "detail",
       source: source.kind,
-      transaction: { ...selected.summary, memo: selected.memo, sources, editor, categoryEditor, reimbursement, deletion, refundLinks },
+      transaction: { ...selected.summary, memo: selected.memo, memoUnavailable,
+        memoRowHref: memoUnavailable && deletions ? locator?.href : undefined, sources, editor, categoryEditor, reimbursement, deletion, refundLinks },
     };
   } catch {
     return { kind: "unavailable" };

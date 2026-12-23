@@ -26,6 +26,7 @@ export function TransactionEditor({ editor, available, onSaved, onReload }: {
   onSaved: () => void;
   onReload: () => void;
 }) {
+  const [editing, setEditing] = useState<keyof Values>();
   const [draft, setDraft] = useState<CorrectionDraft>();
   const [submitted, setSubmitted] = useState<CorrectionDraft>();
   const { write, busy, feedback, setFeedback } = useTransactionWrite();
@@ -64,30 +65,69 @@ export function TransactionEditor({ editor, available, onSaved, onReload }: {
     if (receipt) {
       setDraft(undefined);
       setSubmitted(draft);
+      setEditing(undefined);
       onSaved();
     }
   }
 
   return (
     <>
-      <form className={styles.editor} onSubmit={saveCorrection}>
-        <fieldset disabled={!available || busy || waiting}>
-          <label className={styles.wide}>Memo <textarea name="memo" rows={3} maxLength={1000} value={values.memo}
-            onChange={(event) => changeValue("memo", event.target.value)} /></label>
-          <label>Tags <input name="tags" maxLength={250} value={values.tags}
-            onChange={(event) => changeValue("tags", event.target.value)} /></label>
-          <button className={styles.primary} type="submit" disabled={!draft || Boolean(conflict)}>{busy ? "Saving…" : "Save correction"}</button>
-        </fieldset>
-      </form>
-      <TransactionSaveStatus feedback={feedback} />
-      {!available && <p className={styles.muted} role="status">The latest correction details are unavailable.</p>}
-      {stale && <p className={styles.muted} role="status">The saved memo or tags changed while you were editing.</p>}
-      {conflict && <button className="account-action" type="button" disabled={busy} onClick={() => {
-        setDraft(undefined);
-        setFeedback(null);
-        onReload();
-      }}>Discard correction draft and reload</button>}
-      {(!available || waiting) && <button className="account-action" type="button" onClick={onReload}>Reload saved corrections</button>}
+      {editing ? <div className={styles.wide}>
+        <dt>Memo and tags</dt>
+        <dd>
+          <form className={styles.editor} onSubmit={saveCorrection}>
+            <fieldset disabled={!available || busy || waiting}>
+              <label className={styles.wide}>Memo
+                <textarea autoFocus={editing === "memo"} name="memo" rows={3} maxLength={1000} value={values.memo}
+                  onChange={(event) => changeValue("memo", event.target.value)} />
+              </label>
+              <label>Tags
+                <input autoFocus={editing === "tags"} name="tags" maxLength={250} value={values.tags}
+                  onChange={(event) => changeValue("tags", event.target.value)} />
+              </label>
+              <div className={styles.actions}>
+                <button className={styles.primary} type="submit" disabled={!draft || Boolean(conflict)}>{busy ? "Saving…" : "Save changes"}</button>
+                <button className="account-action" type="button" onClick={() => {
+                  setDraft(undefined);
+                  setFeedback(null);
+                  setEditing(undefined);
+                }}>Cancel</button>
+              </div>
+            </fieldset>
+          </form>
+        </dd>
+      </div> : fields.map((field) => (
+        <div key={field} className={field === "memo" ? styles.wide : undefined}>
+          <dt className={styles.editLabel}>
+            {field === "memo" ? "Memo" : "Tags"}
+            <button type="button" title={`${values[field] ? "Edit" : "Add"} ${field}`}
+              aria-label={`${values[field] ? "Edit" : "Add"} ${field}`} disabled={!available || waiting} onClick={() => {
+              setFeedback(null);
+              setEditing(field);
+            }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                <path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4" />
+              </svg>
+            </button>
+          </dt>
+          <dd className={styles.memo}>{values[field] || "None"}</dd>
+        </div>
+      ))}
+      <div className={styles.wide}>
+        <dt className="sr-only">Correction status</dt>
+        <dd>
+          {editor.edited && <p className={styles.muted}>Edited in Beans Counter</p>}
+          <TransactionSaveStatus feedback={feedback} />
+          {!available && <p className={styles.muted} role="status">The latest correction details are unavailable.</p>}
+          {stale && <p className={styles.muted} role="status">The saved memo or tags changed while you were editing.</p>}
+          {conflict && <button className="account-action" type="button" disabled={busy} onClick={() => {
+            setDraft(undefined);
+            setFeedback(null);
+            onReload();
+          }}>Discard correction draft and reload</button>}
+          {(!available || waiting) && <button className="account-action" type="button" onClick={onReload}>Reload saved corrections</button>}
+        </dd>
+      </div>
     </>
   );
 }

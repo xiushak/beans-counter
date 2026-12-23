@@ -53,8 +53,27 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
           <div><dt>Type</dt><dd>{transaction.type}</dd></div>
           <div><dt>Status</dt><dd>{transaction.status ?? "Unspecified"}</dd></div>
           <div><dt>Category</dt><dd><TransactionCategory category={transaction.category} subcategory={transaction.subcategory} /></dd></div>
-          {transaction.tags && <div><dt>Tags</dt><dd>{transaction.tags}</dd></div>}
-          {transaction.memo && <div className={styles.wide}><dt>Memo</dt><dd className={styles.memo}>{transaction.memo}</dd></div>}
+          {!deletion?.deleted && editorSnapshot ? (
+            <TransactionEditor editor={editorSnapshot} available={Boolean(editor)} onSaved={refresh} onReload={reload} />
+          ) : <>
+            {transaction.tags && <div><dt>Tags</dt><dd>{transaction.tags}</dd></div>}
+            <div className={styles.wide}>
+              <dt>Memo</dt>
+              <dd>
+                <p className={styles.memo}>{transaction.memo || "No memo"}</p>
+                {!deletion?.deleted && <>
+                  <p className={styles.muted}>{transaction.memoUnavailable}</p>
+                  {transaction.memoRowHref && <p>
+                    <a className={styles.textLink} href={transaction.memoRowHref} target="_blank" rel="noreferrer">
+                      {transaction.memo ? "Edit memo" : "Add memo"} in Google Sheets
+                    </a>
+                    {" "}— verify the transaction, then use the Memo cell in column O.
+                  </p>}
+                  <Link className={styles.textLink} href="/settings" prefetch={false}>Workbook settings</Link>
+                </>}
+              </dd>
+            </div>
+          </>}
         </dl>
         {!deletion?.deleted && <RefundLinks links={transaction.refundLinks} />}
         {transaction.sources.length > 0 && <ul className={styles.sources} aria-label="Source evidence">
@@ -92,13 +111,6 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
             {reimbursement.issue && <p className={styles.muted}>The reimbursement balance could not be verified.</p>}
             <ReimbursementAmounts reimbursement={reimbursement} />
           </>}
-        </section>
-      )}
-      {!deletion?.deleted && editorSnapshot && (
-        <section className={styles.panel} aria-label="Corrections">
-          <h2>Corrections</h2>
-          {editorSnapshot.edited && <p className={styles.muted}>Edited in Beans Counter</p>}
-          <TransactionEditor editor={editorSnapshot} available={Boolean(editor)} onSaved={refresh} onReload={reload} />
         </section>
       )}
       {deletion ? (

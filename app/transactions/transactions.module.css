@@ -239,3 +239,29 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
+
+.editLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.editLabel button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-inline: 0.5rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.editLabel button:hover {
+  background: var(--border);
+}
+
+.editLabel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

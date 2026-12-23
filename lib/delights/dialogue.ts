@@ -1,8 +1,28 @@
+import { officeEggLines } from "./subscriptions/easter-eggs/lines";
+
 // One scene per moment. Add a string for another possible reply.
 // Use \n inside a string for a two-line reply in <BeansproutLine />.
 // To add a scene, copy a block and use its key in <BeansproutLine scene="..." />.
 // Keep pet reactions short enough for the portrait bubble.
 export const dialogue = {
+  ...officeEggLines,
+  recurringClue: ["A pattern emerges. I am an excellent detective.", "A clue! Fetch my smaller notebook.", "The evidence is compelling."],
+  familiarClue: ["I've seen this one before…", "These paw prints look familiar.", "A repeat visitor to my desk."],
+  annualSoon: ["This one's been hibernating.", "A whole year between naps. Imagine."],
+  moreBeans: ["Excuse me. That was fewer beans last time.", "A larger pawful than last time."],
+  confirmedCharge: ["Into the extremely important book.", "Another entry for the archives.", "Officially paw-stamped."],
+  addedEntry: ["Filed with exceptional professionalism.", "A fresh page in the bean ledger.", "I used my best ink."],
+  unlinkedCharge: ["False alarm. Carry on.", "A loose thread, neatly snipped."],
+  noRenewals: ["Suspiciously peaceful.", "No receipts on my line. Can I hang a sock?"],
+  filesClear: ["All filed. Time for a nap.", "Wake me if anything becomes monthly.", "The desk is mine again."],
+  payday: ["The bean harvest approaches.", "Incoming beans!", "A delivery of great importance."],
+  oldFriend: ["An old friend. An expensive friend.", "I know this folder by scent."],
+  archives: ["Let me consult the ancient records.", "Somewhere under my emergency pencil…", "Drawer three. Behind the treats."],
+  variableBill: ["An unpredictable quantity of beans.", "I shall keep my pencil sharpened."],
+  busyDate: ["A very busy day for the bean department.", "I will need both paws for that date."],
+  monthlyBill: ["Right on schedule. Again.", "A monthly appointment with my ledger."],
+  yearlyBill: ["See you next year, probably.", "An annual visitor to the bean department."],
+  ledger: ["I have a paperclip for this.", "Right here in my little book.", "I saved your place."],
   settings: [
     "Can we set lunch to now?",
     "Please enable second breakfast.",

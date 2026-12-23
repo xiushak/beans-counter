@@ -41,6 +41,8 @@ export type TransactionDetail = TransactionSummary & {
   reimbursement?: TransactionReimbursement;
   deletion?: TransactionDeletion;
   memo?: string;
+  memoUnavailable?: string;
+  memoRowHref?: string;
   sources: { label: string; href: string }[];
   editor?: {
     sheet: string;

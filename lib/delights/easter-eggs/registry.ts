@@ -12,6 +12,27 @@ export const easterEggs = [
   { id: "boop", shortcut: "boop", name: "Boop", description: "A little nose boop.", durationMs: 0, kind: "portrait" },
 ] as const;
 
+export const subscriptionEggs = [
+  { id: "nine", shortcut: "nine", name: "Nine Lives", description: "Inspect a very exclusive membership.", durationMs: 5200 },
+  { id: "audit", shortcut: "audit", name: "Cat Audit", description: "Request a second opinion from the cat.", durationMs: 5200 },
+  { id: "yarn", shortcut: "yarn", name: "Yarn Trouble", description: "Follow a particularly loose thread.", durationMs: 5200 },
+  { id: "tuna", shortcut: "tuna", name: "The Forbidden Subscription", description: "Catch a suspicious delivery request.", durationMs: 7800 },
+  { id: "calendar", shortcut: "calendar", name: "Calendar Attack", description: "Turn just one page. Probably.", durationMs: 5200 },
+] as const;
+
+export type SubscriptionEggId = (typeof subscriptionEggs)[number]["id"];
+export type EggCollection<Id extends string> = {
+  title: string;
+  entries: readonly { id: Id; shortcut: string; name: string; description: string }[];
+  dispatch: (id: Id) => void;
+};
+
+export const classicCollection: EggCollection<EasterEggId> = {
+  title: "Beansprout's Secret Menu",
+  entries: easterEggs,
+  dispatch: dispatchEffect,
+};
+
 export type EasterEggId = (typeof easterEggs)[number]["id"];
 export type VisualEggId = Extract<(typeof easterEggs)[number], { kind: "visual" }>["id"];
 export type EffectId = EasterEggId | "stop";

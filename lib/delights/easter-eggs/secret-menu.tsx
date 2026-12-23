@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent as ReactMouse, type PointerEvent as ReactPointer, type KeyboardEvent as ReactKey } from "react";
 import { createPortal } from "react-dom";
-import { dispatchEffect, easterEggs, EGG_TIMING, type EasterEggId } from "./registry";
+import { EGG_TIMING, type EggCollection } from "./registry";
 import { withinLongPressTravel } from "./long-press";
 import styles from "./secret-menu.module.css";
 
 /** Long-press or Shift+Enter on the portrait. The hook owns click suppression
  * so interacting with the menu never also pets Beansprout. */
-export function useSecretMenu(pet: () => void) {
+export function useSecretMenu<Id extends string>(pet: () => void, collection: EggCollection<Id>) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const portraitRef = useRef<HTMLButtonElement>(null);
@@ -112,11 +112,11 @@ export function useSecretMenu(pet: () => void) {
     event.preventDefault();
     if (!press.current && event.button === 2 && !open && !suppressClick.current) showMenu();
   }
-  function select(id: EasterEggId) {
+  function select(id: Id) {
     close(true);
     // Restore focus before dispatch, so a selected nap isn't immediately
     // interrupted by the focus event or the activating click.
-    queueMicrotask(() => dispatchEffect(id));
+    queueMicrotask(() => collection.dispatch(id));
   }
 
   const menu = open ? createPortal(
@@ -126,7 +126,7 @@ export function useSecretMenu(pet: () => void) {
         <button type="button" className={styles.close} onClick={() => close(true)} aria-label="Close secret menu">×</button>
       </div>
       <div className={styles.actions}>
-        {easterEggs.map((egg, index) => (
+        {collection.entries.map((egg, index) => (
           <button key={egg.id} ref={index === 0 ? firstActionRef : undefined} type="button" className={styles.action}
             onClick={() => select(egg.id)}>
             <span>
