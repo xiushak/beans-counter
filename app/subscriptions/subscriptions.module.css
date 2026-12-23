@@ -1,0 +1,37 @@
+.panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.panel article {
+  border-top: 1px solid var(--border);
+  padding-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.panel h3 { font-weight: 700; }
+.panel article p, .panel label { font-size: .88rem; color: var(--muted); }
+.panel summary, .panel button { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.panel summary { padding-block: .55rem; }
+.panel details[open] { padding: .65rem; background: var(--surface-soft); border-radius: .75rem; }
+.panel input, .panel select, .panel button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  border-radius: .55rem;
+  padding: .5rem .75rem;
+}
+.panel button:hover, .panel form button { background: var(--accent-soft); }
+.panel button:disabled { opacity: .6; cursor: default; }
+.panel input, .panel select { width: 100%; min-width: 0; display: block; }
+.panel form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: .8rem;
+  align-items: end;
+}
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; }
+.row > :first-child { flex: 1 1 14rem; }
+.panel li { padding-block: .5rem; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.panel a { text-decoration: underline; }
+.panel [role=status]:empty { display: none; }
+.panel [role=status] { position: sticky; top: 1rem; z-index: 2; background: var(--surface); padding: .7rem; border: 1px solid var(--border); }

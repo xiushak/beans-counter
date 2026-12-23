@@ -12,34 +12,37 @@ import {
   readReimbursements, readSubscriptions, RECURRING_HEADERS, REIMBURSEMENT_HEADERS, SCHEDULE_HEADERS, SPLIT_HEADERS,
 } from "./data";
 
-async function loadForOwner<T>(
-  ranges: string[],
-  parse: (rows: readonly (readonly (readonly unknown[])[])[]) => T,
-  samples: unknown[][][],
-) {
+import { transactionFixture } from "../transactions/fixtures";
+import { subscriptionState, transactionChoices, type SubscriptionData } from "./subscriptions";
+
+export async function getSubscriptionsForOwner() {
   const source = await getOwnerWorkbookSource();
   if (source.kind === "signed-out") return { status: "signed-out" } as const;
-  if (source.kind === "fixture") return { status: "ready", source: "fixture", data: parse(samples) } as const;
-  if (source.kind === "sheets") {
+  if (source.kind === "fixture") {
+    const data: SubscriptionData = {
+      ...readSubscriptions([
+        [SCHEDULE_HEADERS, ["Sample internet", "Outflow", 40, "Monthly", 46374, "", "Sample card", true, "Upcoming", ""]],
+        [RECURRING_HEADERS, ["Sample music", 3, 46347, 9.99, 46349, 9.99, "Monthly", 46377, 9.99, "Detected"]],
+      ]),
+      links: [], prepared: true, revision: "",
+      transactions: transactionChoices([...transactionFixture,
+        [46347, "", "Sample card", "", "Sample music", "Charge", 9.99, "", "", "", "", "music"],
+        [46345, "", "Sample card", "", "Sample internet", "Charge", 42, "", "", "", "", "internet"],
+      ], () => false, true),
+    };
+    return { status: "ready", source: "fixture", data } as const;
+  }
+  const id = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
+  if (source.kind === "sheets" && id) {
     try {
-      const result = await readReportRanges(ranges, source.accessToken);
-      if (result.ok) return { status: "ready", source: "sheets", data: parse(result.ranges) } as const;
+      const access = { id, token: source.accessToken };
+      const { data } = await subscriptionState(access, await workbookTabs(access));
+      return { status: "ready", source: "sheets", data } as const;
     } catch {
-      // A schema failure must stay distinct from a successful empty view.
+      // Avoid presenting incomplete links as an empty history.
     }
   }
   return { status: "unavailable" } as const;
-}
-
-export function getSubscriptionsForOwner() {
-  return loadForOwner(
-    ["'Bills & Subscriptions'!A6:J200", "'Bills & Subscriptions'!L6:V200"],
-    readSubscriptions,
-    [
-      [SCHEDULE_HEADERS, ["Sample internet", "Outflow", 40, "Monthly", 46374, "", "Sample card", true, "Upcoming", ""]],
-      [RECURRING_HEADERS, ["Sample music", 3, 46347, 9.99, 46349, 9.99, "Monthly", 46377, 9.99, "Detected"]],
-    ],
-  );
 }
 
 export async function getReimbursementsForOwner() {

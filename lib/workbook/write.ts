@@ -1,5 +1,6 @@
 import "server-only";
 
+import { linkTab, planSubscription, subscriptionState } from "../planning/subscriptions";
 import { createHash, randomUUID } from "node:crypto";
 import { attachReviewDecisions, buildReviewQueue, matchesReviewSnapshot, reviewDecisionHeader, reviewDecisionRange } from "@/lib/review/queue";
 import {
@@ -29,6 +30,7 @@ import {
 
 const layoutHeaders = ["Revision", "Charts"];
 const tabDefinitions = [
+  linkTab,
   { title: "Change History", headers: auditHeaders, rowCount: 5002 },
   { title: "Dashboard Config", headers: layoutHeaders, rowCount: 2 },
   { title: "Review Decisions", headers: reviewDecisionHeader, rowCount: 5002 },
@@ -441,6 +443,11 @@ async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: 
   if (edit.type === "category.add") return addCategory(access, tabs, edit.payload);
   if (edit.type === "merchant.rule.add" || edit.type === "merchant.rule.update" || edit.type === "merchant.rule.delete") {
     return changeMerchantRule(access, tabs, edit);
+  }
+  if (edit.type === "subscription.change") {
+    const schedule = tab(tabs, "Bills & Subscriptions");
+    const links = tab(tabs, linkTab.title);
+    return planSubscription(await subscriptionState(access, tabs), edit.payload, schedule.sheetId, links.sheetId);
   }
   if (edit.type === "dashboard.save") {
     const layout = tab(tabs, "Dashboard Config");

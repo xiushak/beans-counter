@@ -37,7 +37,9 @@ Enable the Google Drive and Google Picker APIs in the sign-in client’s Cloud p
 
 Under **Settings**, select the configured workbook in Google Picker and enable editing with the same Google account. After first setup, choose **Reconnect an already selected workbook** if Google needs a new authorization. Beans Counter uses a retained refresh token to renew access during a signed-in session.
 
-**Prepare edit tabs** creates the audit, review, chart, transaction reimbursement, and transaction deletion tabs. Chart layouts and review decisions save directly. In **Transaction review**, an exact merchant rule can set the category and optional subcategory for past and future matches. The workbook's existing rule table applies the rule.
+Run **Prepare edit tabs** in Settings after upgrading to create the Subscription Links tab alongside the audit, review, chart, transaction reimbursement, and transaction deletion tabs. Subscriptions writes confirmed entries to Bills & Subscriptions A7:J200 and reads detection evidence from L7:V200. Use distinct service names. Exact merchant names match regardless of amount or capitalization. Manual links and exclusions use the service name and verified transaction ID. Deleting a schedule entry keeps the transactions and exposes any matching detection again.
+
+Chart layouts and review decisions save directly. In **Transaction review**, an exact merchant rule can set the category and optional subcategory for past and future matches. The workbook's existing rule table applies the rule.
 
 Keep `BUDGET_RECORD_ID_COLUMN` unset in production until a test on a private workbook copy confirms that the Gmail importer preserves the association between transactions and columns AB and AC during late arrivals and month rollover. When transaction row editing is enabled with `BUDGET_RECORD_ID_COLUMN=AB`, column AB holds a literal UUID and AC records `Edited` on corrections. Change History records the before and after values in the same save. Run **Assign missing transaction IDs** to backfill new monthly rows if needed. Move complete rows if manually sorting, and coordinate direct structural changes with web saves.
 
