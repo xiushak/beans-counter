@@ -29,6 +29,7 @@ export function usePortraitReactions(filterKey?: string) {
   const transitionTimer = useRef<number | undefined>(undefined);
   const serial = useRef(0);
   const petCount = useRef(0);
+  const previousLine = useRef<string | undefined>(undefined);
 
   const publish = useCallback((pose: Pose, text?: string) => {
     window.clearTimeout(transitionTimer.current);
@@ -48,7 +49,8 @@ export function usePortraitReactions(filterKey?: string) {
 
   const begin = useCallback((pose: Pose) => {
     if (!canInterrupt(current.current.pose, pose)) return false;
-    const text = pose === "rest" || pose === "sleeping" ? undefined : pickLine(pose);
+    const text = pose === "rest" || pose === "sleeping" ? undefined : pickLine(pose, Math.random, previousLine.current);
+    if (text) previousLine.current = text;
     publish(pose, text);
     return true;
   }, [publish]);

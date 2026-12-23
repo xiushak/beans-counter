@@ -27,7 +27,12 @@
   margin-block-end: -0.37rem;
   border-radius: 45% 45% 0.75rem 0.75rem;
   cursor: pointer;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
+
+.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
 .art {
   position: relative;
@@ -35,35 +40,63 @@
   aspect-ratio: 448 / 502;
 }
 
-.upright {
+.upright, .wake {
   position: absolute;
   inset: 0;
   transform-origin: bottom center;
-  transition: transform 180ms ease-out;
 }
+
+.upright { transition: transform 180ms ease-out; }
 
 .upright img,
 .flop {
   width: 100%;
   height: auto;
+  -webkit-user-drag: none;
+  pointer-events: none;
 }
 
-.button:hover .upright,
-.button:focus-visible .upright {
+.button:hover .upright[data-pose="rest"],
+.button:focus-visible .upright[data-pose="rest"] {
   transform: rotate(-2deg);
 }
 
-.upright[data-pose="pet"] {
-  animation: lean-in 1.25s ease-in-out;
-}
-
-.upright[data-pose="swat"] {
-  animation: swat 470ms ease-out;
-}
+.upright[data-pose="pet"] { animation: lean-in 1.25s ease-in-out; }
+.upright[data-pose="swat"] { animation: swat 470ms ease-out; }
+.upright[data-pose="headTilt"] { animation: consider var(--pose-duration) ease-in-out; }
+.upright[data-pose="pspsps"] { animation: approach var(--pose-duration) ease-in-out; }
+.upright[data-pose="tuna"] { animation: track-fish var(--pose-duration) ease-in-out; }
+.upright[data-pose="catnip"] { animation: excited 450ms ease-in-out 3; }
+.upright[data-pose="meow"] { animation: meow var(--pose-duration) ease-in-out; }
 
 @keyframes swat {
   30% { transform: translateX(-6%) rotate(-9deg); }
   55% { transform: translateX(4%) rotate(5deg); }
+}
+
+@keyframes consider {
+  20%, 65% { transform: rotate(12deg) translateX(2%); }
+  82% { transform: rotate(-3deg); }
+}
+
+@keyframes approach {
+  12% { transform: translateY(-3%) rotate(-3deg); }
+  36%, 72% { transform: translateY(-2%) scale(1.08) rotate(-5deg); }
+}
+
+@keyframes track-fish {
+  17%, 35% { transform: rotate(-8deg); }
+  55%, 75% { transform: rotate(7deg); }
+  88% { transform: rotate(-4deg); }
+}
+
+@keyframes excited {
+  35% { transform: translateY(-3%) rotate(-5deg); }
+  65% { transform: translateY(-1%) rotate(4deg); }
+}
+
+@keyframes meow {
+  25%, 60% { transform: translateY(-2%) rotate(-3deg); }
 }
 
 .flop {
@@ -74,11 +107,106 @@
   animation: flop-in 400ms ease-out;
 }
 
+.wakingNap, .sideEye {
+  position: absolute;
+  width: 100%;
+  height: auto;
+  inset-inline: 0;
+  inset-block-end: 0;
+  transform-origin: bottom center;
+  pointer-events: none;
+}
+
+.wakingNap { animation: nap-fades 700ms ease-in forwards; }
+.sideEye { animation: suspicious 4.5s ease-out both; }
+@keyframes nap-fades { 0%, 55% { opacity: 1; } to { opacity: 0; } }
+@keyframes suspicious {
+  0%, 10% { opacity: 0; transform: translateY(8%) scale(.92); }
+  22% { opacity: 1; transform: translateY(-2%) scale(1.03); }
+  28%, 49% { opacity: 1; transform: scale(1.00); }
+  62%, 92% { opacity: 1; transform: rotate(-4deg); }
+  100% { opacity: .15; transform: translateY(3%); }
+}
+
+.sprite {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  background: url("/delights/beansprout-reaction-poses.webp") no-repeat 0 0 / 200% 200%;
+  pointer-events: none;
+  transform-origin: bottom center;
+  animation: pose-in 250ms ease-out both;
+}
+
+.sprite[data-sprite="yawn"] { background-position: 100% 0; }
+.sprite[data-sprite="grooming"] { background-position: 0 100%; animation: groom var(--pose-duration) ease-in-out both; }
+.sprite[data-sprite="blep"] { background-position: 100% 100%; }
+.sprite[data-sprite="stretch"] { animation: stretch var(--pose-duration) ease-in-out both; }
+
+@keyframes pose-in { from { opacity: .65; } to { opacity: 1; } }
+@keyframes stretch {
+  0%, 100% { opacity: .4; }
+  17%, 68% { opacity: 1; transform: translateY(-1%); }
+  85% { transform: translateY(0); opacity: 1; }
+}
+@keyframes groom {
+  0%, 100% { opacity: .5; }
+  13%, 90% { opacity: 1; }
+  30%, 62% { transform: rotate(-2deg); }
+  42%, 78% { transform: rotate(1deg); }
+}
+
+.sign {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: -2%;
+  inset-block-end: 10%;
+  display: grid;
+  place-items: center;
+  max-width: 65%;
+  min-width: 4.2rem;
+  min-height: 2.5rem;
+  padding: .35rem .55rem;
+  color: #4c3024;
+  background: repeating-linear-gradient(95deg, #d4aa7c 0 3px, #d9b183 3px 5px);
+  border: 1px solid #997352;
+  border-radius: .2rem;
+  box-shadow: inset 0 0 5px #a67a4c66, 1px 2px 2px #6c4d3e33;
+  font: 700 clamp(.65rem, 2vw, .87rem)/1.1 Georgia, serif;
+  letter-spacing: .02em;
+  text-align: center;
+  transform: rotate(-5deg);
+  animation: sign-lift var(--pose-duration) ease-out both;
+}
+@keyframes sign-lift {
+  0%, 100% { opacity: 0; translate: 0 15%; }
+  7%, 92% { opacity: 1; translate: 0 0; }
+}
+
+.heart {
+  position: absolute;
+  width: 16%;
+  inset-inline-start: 23%;
+  inset-block-start: 22%;
+  pointer-events: none;
+  animation: heart-float 2s ease-out both;
+}
+@keyframes heart-float {
+  0% { opacity: 0; transform: scale(.4); }
+  15% { opacity: 1; transform: scale(1.1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-65%) scale(.9); }
+}
+
 .purr {
   position: absolute;
   inset-block-start: 18%;
   inset-inline-start: -0.7rem;
+  max-width: min(100%, 11rem);
   white-space: pre-line;
+  overflow-wrap: break-word;
   padding: 0.25rem 0.55rem;
   border: 1px solid var(--border);
   border-radius: 0.7rem 0.7rem 0.2rem;
@@ -87,30 +215,32 @@
   font-size: 0.85rem;
   font-weight: 700;
   pointer-events: none;
-  animation: purr 1.45s ease-out both;
+  animation: purr var(--pose-duration) ease-out both;
 }
 
-.purr[data-flopped="true"] {
-  inset-block-start: 20%;
+.purr[data-flopped="true"] { inset-block-start: 20%; }
+.purr[data-side-eye="true"] {
+  inset-block-start: 10%;
+  color: #803a31;
+  background: #fff0dd;
+  border: 1px solid #b97f65;
+  font: 700 .95rem/1.2 Georgia, serif;
 }
 
 @keyframes lean-in {
   35%, 65% { transform: translateY(-2%) rotate(-5deg); }
 }
-
 @keyframes flop-in {
   from { opacity: 0; transform: translateY(-0.6rem) rotate(-8deg); }
 }
-
 @keyframes purr {
   0%, 100% { opacity: 0; transform: translateY(0.25rem); }
-  15%, 80% { opacity: 1; transform: translateY(0); }
+  10%, 87% { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 34rem) {
-  .portrait::before {
-    inset-block-end: 0.4rem;
-  }
+  .portrait::before { inset-block-end: 0.4rem; }
+  .purr { inset-inline-start: 0; font-size: .78rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -120,10 +250,8 @@
     transform: none;
     transition: none;
   }
-
-  .upright[data-pose],
-  .flop,
-  .purr {
-    animation: none;
-  }
+  .upright[data-pose], .flop, .purr, .heart, .sprite,
+  .sprite[data-sprite], .sign, .sideEye { animation: none; }
+  .wakingNap { display: none; }
+  .sideEye { opacity: 1; }
 }
