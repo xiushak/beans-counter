@@ -38,7 +38,7 @@ Overview and Transactions share `components/filter-choices.tsx` and `lib/reports
 ## Beansprout
 
 - Find all delight components, CSS modules, dialogue and tests in `lib/delights/`. Artwork lives in `public/delights/`. The spending card uses `tail.module.css`, and confirmed saves use `paw-stamp.tsx`.
-- On Overview, double-tap B within 400 ms outside text fields to trigger a surprise paw. Each pair adds an independent bat. Reduced motion disables the effect.
+- On Overview, tap the tail to wiggle it and summon a paw, or double-tap B within 400 ms outside text fields to trigger a surprise paw. Each pair adds an independent bat. Reduced motion disables the effect.
 - Edit dialogue in `lib/delights/dialogue.ts`. Add strings to a scene for random replies or use `\n` within a reply for multiple lines. Use `<BeansproutLine scene="caughtUp" />` in JSX or `pickLine("pet")` in event handlers. Keep factual save and error messages separate.
 - Page Suspense fallbacks use `lib/delights/beansprout-loading.tsx` with `animation="biscuits"` (default) or `animation="curled"`. Register new SVG components in its animations map. Dashboard interactions live in `lib/delights/beansprout-portrait.tsx` and `lib/delights/surprise-paw.tsx`.
 

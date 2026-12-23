@@ -1,6 +1,7 @@
+.trigger,
 .flick::after {
   position: absolute;
-  z-index: -1;
+  z-index: 0;
   inset-inline-end: clamp(0.45rem, 2.5vw, 1.3rem);
   inset-block-end: -0.25rem;
   width: 7.6rem;
@@ -9,16 +10,42 @@
   background: url("/delights/beansprout-tail.png") right bottom / contain no-repeat;
   opacity: 0.33;
   pointer-events: none;
-  content: "";
+}
+
+.trigger {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  border: 0;
+  padding: 0;
+}
+
+/* Leave the empty space inside the curl available to the card. */
+.trigger:not(:focus-visible) {
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 76% 100%, 40% 100%, 62% 53%, 58% 30%, 42% 27%, 33% 53%, 0 53%);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -6px;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger { display: none; }
+  .flick::after {
+    content: "";
+    z-index: -1;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .flick::after {
+  .trigger {
     animation: tail-flick 7s ease-in-out infinite;
   }
 
   @media (hover: hover) {
-    .flick:hover::after {
+    .flick:hover .trigger {
       animation: tail-wiggle 1.1s ease-in-out infinite;
     }
   }
