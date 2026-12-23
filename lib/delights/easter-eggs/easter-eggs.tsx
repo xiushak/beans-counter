@@ -152,7 +152,9 @@ export function EasterEggs() {
     function handleKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         resetShortcut();
-        if (visualTimers.size || catnipUntil) dispatchEffect("stop");
+        // Also clear independent paws and overloads, without stealing Escape
+        // from an open transaction or review dialog.
+        if (visualTimers.size || catnipUntil || !activeDialog()) dispatchEffect("stop");
         return;
       }
       if (shouldIgnoreShortcut(event,

@@ -4,6 +4,7 @@ export type ShortcutState = { buffer: string; lastAt: number };
 export const initialShortcutState: ShortcutState = { buffer: "", lastAt: 0 };
 
 const maxLength = Math.max(...easterEggs.map(egg => egg.shortcut.length));
+const doubleTapShortcut = easterEggs.find(egg => egg.id === "bb")!.shortcut;
 
 export type ShortcutKey = Pick<KeyboardEvent, "key" | "repeat" | "isComposing" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "defaultPrevented">;
 
@@ -22,7 +23,9 @@ export function recognizeShortcut(state: ShortcutState, key: string, at: number)
 
   const letter = key.toLowerCase();
   const elapsed = at - state.lastAt;
-  const timeout = state.buffer === "b" ? EGG_TIMING.doubleBTapMs : EGG_TIMING.typingTimeoutMs;
+  // Only the actual double tap uses the shorter window. The same prefix
+  // may begin a longer shortcut (e.g. beans or boop).
+  const timeout = state.buffer + letter === doubleTapShortcut ? EGG_TIMING.doubleBTapMs : EGG_TIMING.typingTimeoutMs;
   const prefix = elapsed >= 0 && elapsed <= timeout ? state.buffer : "";
   const sequence = (prefix + letter).slice(-maxLength);
 
