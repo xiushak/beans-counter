@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ScrollToTop } from "../components/scroll-to-top";
 import "./globals.css";
+import { ConfirmedDelights } from "@/lib/delights/contextual/confirmed-delights";
 
 export const metadata: Metadata = {
   title: "Beans Counter",
@@ -15,6 +16,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         {children}
         <ScrollToTop />
+        <ConfirmedDelights />
       </body>
     </html>
   );
