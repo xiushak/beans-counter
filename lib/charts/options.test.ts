@@ -98,3 +98,13 @@ test("selected totals reject unsafe sums", () => {
   ] }] };
   assert.equal(buildPlotSeries(unsafe, { ...chart, cards: "all", showTotal: false, showSelectedTotal: true }), null);
 });
+
+test("daily lines drop to zero on idle days while unavailable cards stay empty", () => {
+  const result = buildPlotSeries(dataset, {
+    ...chart, kind: "line", metric: "net", cards: ["A", "B", "Missing"],
+    showTotal: true, showSelectedTotal: true, end: "2026-12-03",
+  });
+  assert.deepEqual(result?.map(({ values }) => values.map(({ amountMinor }) => amountMinor)), [
+    [-50, 0, 0], [200, 0, 0], [null, null, null], [450, 0, 0], [150, 0, 0],
+  ]);
+});

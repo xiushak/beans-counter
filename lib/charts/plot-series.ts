@@ -28,10 +28,17 @@ export function buildPlotSeries(dataset: ChartDataset, chart: ChartConfig): Plot
   const selection = chartSelection(dataset, chart);
   const options = dataset.cards[chart.metric];
   const result: PlotSeries[] = [];
+  const dailyLines = chart.period === "day" && chart.kind === "line";
+  const dailyTotals = dailyLines || (chart.period === "day" && chart.kind === "combo");
+  let hasAvailableCard = false;
   for (const card of selection.cards) {
     const values = buildChartSeries(dataset, { ...chart, card });
     if (!values) return null;
     const index = options.findIndex(({ value }) => value === card);
+    if (index >= 0) {
+      hasAvailableCard = true;
+      if (dailyLines) fillIdleDays(values);
+    }
     result.push({
       id: `card:${card}`, label: index < 0 ? `${card} (unavailable)` : options[index].label,
       color: colors[(index < 0 ? 0 : index) % colors.length], total: false, values,
@@ -48,13 +55,19 @@ export function buildPlotSeries(dataset: ChartDataset, chart: ChartConfig): Plot
       return { startsOn, amountMinor };
     });
     if (values.some(({ amountMinor }) => Number.isNaN(amountMinor))) return null;
+    if (dailyTotals && hasAvailableCard) fillIdleDays(values);
     result.push({ id: "selected-total", label: "Total — selected cards", color: "#995326", total: true, values });
   }
   if (selection.showTotal) {
     const values = buildChartSeries(dataset, { ...chart, card: undefined });
     if (!values) return null;
+    if (dailyTotals) fillIdleDays(values);
     // Totals follow the individual cards in the legend; draw them last above bars.
     result.splice(selection.cards.length, 0, { id: "total", label: "Total — all cards", color: "#243e53", total: true, values });
   }
   return result;
+}
+
+function fillIdleDays(values: ChartBucket[]) {
+  for (const bucket of values) bucket.amountMinor ??= 0;
 }
