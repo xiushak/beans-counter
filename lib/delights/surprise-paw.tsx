@@ -1,113 +1,142 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { pickLine } from "./dialogue";
+import { BatScene, type BatSpec } from "./paws/bat-scene";
+import { beanColors, pawConfig } from "./paws/paw-config";
+import { chooseDoubleTrouble, chooseElusiveTail, recordPawTrigger, type TriggerHistory } from "./paws/triggers";
+import { canAnimateDelights, motionPreference } from "./shared/motion";
 import tail from "./tail.module.css";
 import styles from "./surprise-paw.module.css";
 
-const colors = ["#f6ad79", "#a3d8a0", "#f5cf69", "#ed94ac", "#bca9fc", "#83d8df"];
-
-function randomBat(id: number) {
-  // Rotate the entire scene so the local positive Y axis always points inward.
-  const edge = Math.floor(Math.random() * 4);
-  const position = `calc(50px + (100% - 100px) * ${Math.random()})`;
-  const style = {
-    left: [position, "100%", position, "0%"][edge],
-    top: ["0%", position, "100%", position][edge],
-    transform: `translate(-50%, -50%) rotate(${edge * 90}deg) translateY(30px) scaleX(${Math.random() < 0.5 ? -1 : 1})`,
-    "--across": `-${24 + Math.random() * 68}px`,
-    "--inward": `${12 + Math.random() * 78}px`,
-  } as CSSProperties;
-  return { id, style, color: colors[Math.floor(Math.random() * colors.length)] };
+function buttonWiggle(button: HTMLButtonElement) {
+  button.getAnimations().find(animation => animation.id === "tap-wiggle")?.cancel();
+  button.animate(
+    [0, -16, 12, -9, 5, 0].map(angle => ({ rotate: angle + "deg" })),
+    { id: "tap-wiggle", duration: pawConfig.tailWiggleDuration, easing: "ease-in-out" },
+  );
 }
 
 export function SurprisePaw() {
-  const [bats, setBats] = useState<ReturnType<typeof randomBat>[]>([]);
-
+  const [bats, setBats] = useState<BatSpec[]>([]);
+  const [overloadLine, setOverloadLine] = useState<string>();
+  const [away, setAway] = useState(false);
+  const [paused, setPaused] = useState(false);
   const nextId = useRef(0);
+  const history = useRef<TriggerHistory>({ recent: [] });
+  const overloadTimer = useRef(0);
+  const awayTimer = useRef(0);
+  const tailRef = useRef<HTMLButtonElement>(null);
 
-  const launch = useCallback(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-        document.hidden || document.querySelector("dialog[open]")) return;
-    const bat = randomBat(nextId.current++);
-    setBats(current => [...current, bat]);
+  const removeBat = useCallback((id: number) => {
+    setBats(current => current.filter(bat => bat.id !== id));
   }, []);
 
+  const stop = useCallback(() => {
+    window.clearTimeout(overloadTimer.current);
+    window.clearTimeout(awayTimer.current);
+    history.current = { recent: [] };
+    tailRef.current?.getAnimations().find(animation => animation.id === "tap-wiggle")?.cancel();
+    setBats([]);
+    setOverloadLine(undefined);
+    setAway(false);
+  }, []);
+
+  const launch = useCallback((automatic = false) => {
+    if (!canAnimateDelights() || document.querySelector("dialog[open]")) return;
+
+    const trigger = recordPawTrigger(history.current, performance.now(), automatic);
+    history.current = trigger.history;
+    const count = trigger.overload ? 1 + pawConfig.overload.extraBats : 1;
+    const additions: BatSpec[] = Array.from({ length: count }, (_, index) => ({
+      id: nextId.current++,
+      seed: Math.floor(Math.random() * 4294967296),
+      color: beanColors[Math.floor(Math.random() * beanColors.length)],
+      // Extras stay simple, so overload can't cascade or crowd the card.
+      doubleTrouble: index === 0 && chooseDoubleTrouble(),
+    }));
+    setBats(current => [...current, ...additions].slice(-pawConfig.maxActiveBats));
+
+    if (trigger.overload) {
+      setOverloadLine(pickLine("overload"));
+      window.clearTimeout(overloadTimer.current);
+      overloadTimer.current = window.setTimeout(() => setOverloadLine(undefined), pawConfig.overload.duration);
+    }
+  }, []);
+
+  function resetTail() {
+    window.clearTimeout(awayTimer.current);
+    setAway(false);
+  }
+
   function tapTail(button: HTMLButtonElement) {
+    if (!canAnimateDelights()) return;
     launch();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    button.getAnimations().find(animation => animation.id === "tap-wiggle")?.cancel();
-    button.animate(
-      [0, -16, 12, -9, 5, 0].map(angle => ({ rotate: `${angle}deg` })),
-      { id: "tap-wiggle", duration: 650, easing: "ease-in-out" },
-    );
+    buttonWiggle(button);
+    if (away) {
+      resetTail();
+      return;
+    }
+    // The tail never evades a keyboard activation or a visible focus ring.
+    if (!button.matches(":focus-visible") && chooseElusiveTail()) {
+      setAway(true);
+      awayTimer.current = window.setTimeout(resetTail, pawConfig.elusiveTailDuration);
+    }
   }
 
   useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let firstTap: number | undefined;
-
-    function resetTap() {
-      firstTap = undefined;
-    }
-
-    function keyDown(event: KeyboardEvent) {
-      const target = event.target;
-      if (event.key.toLowerCase() !== "b" || event.repeat || event.isComposing ||
-          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented ||
-          (target instanceof HTMLElement && (target.isContentEditable ||
-            target.closest('input, textarea, select, [role="textbox"], [role="combobox"]')))) {
-        resetTap();
-        return;
-      }
-
-      if (firstTap !== undefined && event.timeStamp - firstTap <= 400) {
-        resetTap();
-        launch();
-      } else {
-        firstTap = event.timeStamp;
-      }
-    }
-
+    const reduced = motionPreference();
     function motionChanged() {
-      if (reduced.matches) setBats([]);
+      if (reduced.matches) stop();
+    }
+    function visibilityChanged() {
+      setPaused(document.hidden);
+      if (document.hidden) stop();
+    }
+    function effectActivated(event: Event) {
+      const { id, automatic } = (event as CustomEvent<{ id: string; automatic?: boolean }>).detail ?? {};
+      if (id === "bb") launch(automatic === true);
+      else if (id === "stop") stop();
+      else if (id === "catnip" && canAnimateDelights() && tailRef.current) buttonWiggle(tailRef.current);
     }
 
-    const first = window.setTimeout(launch, 7000);
-    const interval = window.setInterval(launch, 43000);
-    window.addEventListener("keydown", keyDown);
-    window.addEventListener("blur", resetTap);
+    const first = window.setTimeout(() => launch(true), pawConfig.firstAutomaticDelay);
+    const interval = window.setInterval(() => launch(true), pawConfig.automaticInterval);
+    window.addEventListener("beansprout:effect", effectActivated);
     reduced.addEventListener("change", motionChanged);
+    document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(interval);
-      window.removeEventListener("keydown", keyDown);
-      window.removeEventListener("blur", resetTap);
+      window.clearTimeout(overloadTimer.current);
+      window.clearTimeout(awayTimer.current);
+      window.removeEventListener("beansprout:effect", effectActivated);
       reduced.removeEventListener("change", motionChanged);
+      document.removeEventListener("visibilitychange", visibilityChanged);
     };
-  }, [launch]);
+  }, [launch, stop]);
 
   return (
     <>
       <button
+        ref={tailRef}
         type="button"
         className={tail.trigger}
+        data-tail-away={away || undefined}
+        data-paused={paused || undefined}
         aria-label="Wiggle Beansprout’s tail and summon a paw"
         onClick={event => tapTail(event.currentTarget)}
+        onFocus={event => {
+          if (event.currentTarget.matches(":focus-visible")) resetTail();
+        }}
       />
-      {bats.map(({ id, style, color }) => (
-        <svg key={id} className={styles.peek} style={style} viewBox="0 0 100 60" aria-hidden="true">
-          <g className={styles.bean} onAnimationEnd={() => setBats(current => current.filter(bat => bat.id !== id))}>
-            <ellipse cx="48" cy="37" rx="6" ry="9" fill={color} />
-            <path d="M48 29c-6 6 6 10 0 16" stroke="#302a28" strokeOpacity=".55" fill="none" />
-          </g>
-          <g className={styles.leg} stroke="#483a34" strokeWidth="1.6" strokeLinejoin="round">
-            <path d="M66 -45h28v76H66Z" fill="#aa9b90" />
-            <path d="M66 3l16 4-16 3m28 3-15 4 15 3" fill="#665852" />
-            <path d="M66 25q6 4 12 0t16 1c12 28-36 30-31 7Z" fill="#fff6e8" />
-            <path d="M74 46q-3-4 0-8m9 8q-2-4 0-8" fill="none" strokeLinecap="round" />
-          </g>
-        </svg>
-      ))}
+      {bats.map(bat => <BatScene key={bat.id} bat={bat} onComplete={removeBat} />)}
+      {overloadLine && (
+        <div className={styles.overload} aria-hidden="true">
+          <span className={styles.overloadLine}>{overloadLine}</span>
+          <span className={styles.overloadHead} />
+        </div>
+      )}
     </>
   );
 }
