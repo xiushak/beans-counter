@@ -1,7 +1,7 @@
 import "server-only";
 import { planVenmo } from "../review/venmo-write";
 
-import { linkTab, planSubscription, subscriptionState } from "../planning/subscriptions";
+import { dismissalTab, linkTab, planSubscription, subscriptionState } from "../planning/subscriptions";
 import { createHash, randomUUID } from "node:crypto";
 import { attachReviewDecisions, buildReviewQueue, matchesReviewSnapshot, reviewDecisionHeader, reviewDecisionRange } from "@/lib/review/queue";
 import {
@@ -32,6 +32,7 @@ import {
 const layoutHeaders = ["Revision", "Charts"];
 const tabDefinitions = [
   linkTab,
+  dismissalTab,
   { title: "Change History", headers: auditHeaders, rowCount: 5002 },
   { title: "Dashboard Config", headers: layoutHeaders, rowCount: 2 },
   { title: "Review Decisions", headers: reviewDecisionHeader, rowCount: 5002 },

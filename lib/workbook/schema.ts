@@ -1,4 +1,4 @@
-import { accounts, directions, frequencies, isChoice } from "../planning/schedule";
+import { accounts, dismissalReasons, directions, frequencies, isChoice } from "../planning/schedule";
 import type { ChartConfig } from "../charts/config";
 import { chartBucketStarts } from "../charts/series";
 import { chartToday, resolveChartRange } from "../charts/ranges";
@@ -20,6 +20,8 @@ type CorrectionValues = Partial<Record<CorrectionField, string>>;
 export type SubscriptionChange = { name: string; expectedRevision: string } & (
   | { action: "add"; direction: typeof directions[number]; amount: number; frequency: typeof frequencies[number];
       nextDate: string; account: typeof accounts[number]; card: string }
+  | { action: "dismiss"; reason: typeof dismissalReasons[number] }
+  | { action: "restore" }
   | { action: "delete"; key: number }
   | { action: "link" | "unlink"; transactionId: string }
 );
@@ -229,6 +231,10 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       if (!limitedText(name, 300) || !name.trim() || isSheetErrorText(name.trim()) ||
           typeof expectedRevision !== "string" || !/^[a-f0-9]{64}$/.test(expectedRevision)) return null;
       const common = { name: name.trim(), expectedRevision };
+      if (action === "dismiss" && permittedKeys(payload, [...base, "reason"]) && isChoice(dismissalReasons, payload.reason))
+        return { requestId, type, payload: { ...common, action, reason: payload.reason } };
+      if (action === "restore" && permittedKeys(payload, base))
+        return { requestId, type, payload: { ...common, action } };
       if (action === "delete" && permittedKeys(payload, [...base, "key"]) &&
           typeof key === "number" && Number.isInteger(key) && key >= 0 && key < 194)
         return { requestId, type, payload: { ...common, action, key } };

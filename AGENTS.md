@@ -35,6 +35,8 @@ Use the map below to find the feature's UI and data service before changing shar
 
 Overview and Transactions share `components/filter-choices.tsx` and `lib/reports/category-filters.ts`. Repeated `card`, `category` (whole parent), and `child` (JSON pair of parent and subcategory) parameters preserve selections. Transactions also accepts older flat `subcategory` links. Overview uses net contributions for filter options, totals, the running total, category and card breakdowns, and transaction list. The monthly report API retains separate gross and net figures.
 
+Subscription dismissals live in Subscription Dismissals A2:B5001, keyed by `serviceKey` in `lib/planning/matching.ts`. Both reasons suppress suggestions until restored. Keep detection formulas and individual transaction links independent of dismissals.
+
 ## Beansprout
 
 - See `lib/delights/README.md` for architecture, settings, testing, and extension guidance. Components and CSS live in `lib/delights/`, artwork in `public/delights/`.

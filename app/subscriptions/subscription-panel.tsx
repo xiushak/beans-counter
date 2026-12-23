@@ -6,7 +6,7 @@ import { displayAmount, displayDay } from "@/lib/format";
 import type { SubscriptionData } from "@/lib/planning/subscriptions";
 import type { SubscriptionChange } from "@/lib/workbook/schema";
 import { saveWorkbookEdit } from "@/lib/workbook/save";
-import { accounts, directions, frequencies, isChoice, suggestedFrequency } from "@/lib/planning/schedule";
+import { accounts, dismissalReasons, directions, frequencies, isChoice, suggestedFrequency } from "@/lib/planning/schedule";
 import { linkedTransactions, normalize, serviceKey } from "@/lib/planning/matching";
 import styles from "./subscriptions.module.css";
 
@@ -21,6 +21,9 @@ function preview(data: SubscriptionData, change: SubscriptionChange): Subscripti
     return { ...data, bills: [...data.bills, bill] };
   }
   const service = serviceKey(change.name);
+  if (change.action === "dismiss") return { ...data, dismissals: [...data.dismissals,
+    { name: change.name, service, reason: change.reason, row: 0 }] };
+  if (change.action === "restore") return { ...data, dismissals: data.dismissals.filter(d => d.service !== service) };
   if (change.action === "delete") return { ...data, bills: data.bills.filter(b => b.key !== change.key),
     links: data.detected.some(d => serviceKey(d.name) === service) ? data.links : data.links.filter(l => l.service !== service) };
   return { ...data, links: [...data.links, { service, id: change.transactionId, linked: change.action === "link", row: 0 }] };
@@ -35,7 +38,8 @@ export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionDa
   const [message, setMessage] = useState("");
   const retry = useRef({ body: "", id: "" });
   const confirmed = new Set(data.bills.map(b => serviceKey(b.name)));
-  const detected = data.detected.filter(d => !confirmed.has(serviceKey(d.name)));
+  const hidden = new Set([...confirmed, ...data.dismissals.map(d => d.service)]);
+  const detected = data.detected.filter(d => !hidden.has(serviceKey(d.name)));
 
   const save: Save = async change => {
     if (change.action === "add" && confirmed.has(serviceKey(change.name))) {
@@ -92,6 +96,7 @@ export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionDa
     </section>
     <section className="report-panel">
       <h2>Detected recurring charges</h2>
+      {data.prepared && !data.canDismiss && <p>Run <a href="/settings">Prepare edit tabs in Settings</a> to dismiss charges.</p>}
       {!detected.length && <p className="panel-empty">No unconfirmed recurring charges.</p>}
       {detected.map(d => <article key={d.key}>
         <div className={styles.row}>
@@ -104,8 +109,26 @@ export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionDa
             {d.nextRenewal && <p>Renewal {displayDay(d.nextRenewal)}</p>}</div>
         </div>
         <ScheduleForm cards={data.cards} service={d} save={save} revision={data.revision} />
+        {data.canDismiss && <details>
+          <summary>Dismiss charge</summary>
+          <p>Choose a reason to hide future suggestions for {d.name}. You can restore them below. Transactions stay unchanged.</p>
+          <div className={styles.row}>
+            {dismissalReasons.map(reason => <button key={reason} onClick={() => void save({
+              action: "dismiss", name: d.name, reason, expectedRevision: data.revision,
+            })}>{reason}</button>)}
+          </div>
+        </details>}
         <History name={d.name} data={data} save={save} />
       </article>)}
+      {data.dismissals.length > 0 && <details>
+        <summary>Dismissed charges ({data.dismissals.length})</summary>
+        {data.dismissals.map(d => <article key={d.service} className={styles.row}>
+          <div><h3>{d.name}</h3><p>{d.reason}</p></div>
+          <button aria-label={"Restore " + d.name} onClick={() => void save({
+            action: "restore", name: d.name, expectedRevision: data.revision,
+          })}>Restore</button>
+        </article>)}
+      </details>}
     </section>
   </fieldset>;
 }

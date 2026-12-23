@@ -5,10 +5,27 @@ import { readTransactionDeletions } from "../transactions/deletion-workbook";
 import { isTransactionDeleted } from "../transactions/deletion";
 import { readSheetValues, updateRow, WorkbookWriteError, type WorkbookReadAccess, type WorkbookTab } from "../workbook/sheets";
 import type { SubscriptionChange } from "../workbook/schema";
+import { dismissalReasons, isChoice } from "./schedule";
 import { serviceKey } from "./matching";
 import { readSubscriptions } from "./data";
 
 export const linkTab = { title: "Subscription Links", headers: ["Service", "Transaction ID", "Linked"], rowCount: 5001 };
+export const dismissalTab = { title: "Subscription Dismissals", headers: ["Service", "Reason"], rowCount: 5001 };
+
+export function parseDismissals([headers, ...rows]: unknown[][]) {
+  if (!dismissalTab.headers.every((title, i) => headers?.[i] === title)) throw new Error("Invalid dismissal headers");
+  const seen = new Set<string>();
+  return rows.flatMap(([name, reason], index) => {
+    if ([name, reason].every(cell => cell == null || cell === "")) return [];
+    if (typeof name !== "string" || !name.trim() || !isChoice(dismissalReasons, reason))
+      throw new Error("Invalid subscription dismissal");
+    const service = serviceKey(name);
+    if (seen.has(service)) throw new Error("Duplicate subscription dismissal");
+    seen.add(service);
+    return [{ service, name, reason, row: index + 2 }];
+  });
+}
+
 const ranges = ["'Bills & Subscriptions'!A6:J200", "'Bills & Subscriptions'!L6:V200"];
 
 
@@ -36,20 +53,29 @@ export function parseLinks([headers, ...rows]: unknown[][]) {
 
 export async function subscriptionState(access: WorkbookReadAccess, tabs: WorkbookTab[]) {
   const prepared = tabs.some(tab => tab.title === linkTab.title);
-  const [values, [raw, links], deletions] = await Promise.all([
+  const dismissalSheet = tabs.find(tab => tab.title === dismissalTab.title);
+  const [values, [raw, ...extra], deletions] = await Promise.all([
     readSheetValues(access, [...ranges, TRANSACTION_RANGE, "'Category Settings'!D25:D60"]),
-    readSheetValues(access, prepared ? [ranges[0], "'Subscription Links'!A1:C5001"] : [ranges[0]], "FORMULA"),
+    readSheetValues(access, [ranges[0],
+      ...(prepared ? ["'Subscription Links'!A1:C5001"] : []),
+      ...(dismissalSheet ? ["'Subscription Dismissals'!A1:B5001"] : []),
+    ], "FORMULA"),
     readTransactionDeletions(access.token, tabs),
   ]);
+  const links = prepared ? extra[0] : undefined;
+  const dismissed = dismissalSheet ? extra[prepared ? 1 : 0] : undefined;
   return {
     raw,
+    dismissalId: dismissalSheet?.sheetId,
     data: {
       ...readSubscriptions(values),
       cards: [...new Set(values[3].flat().filter((value): value is string =>
         typeof value === "string" && !!value.trim() && !value.startsWith("#")))],
+      dismissals: parseDismissals(dismissed ?? [dismissalTab.headers]),
+      canDismiss: !!dismissalSheet,
       links: parseLinks(links ?? [linkTab.headers]),
       transactions: transactionChoices(values[2], id => isTransactionDeleted(deletions, id)),
-      revision: createHash("sha256").update(JSON.stringify([raw, links, values[1], values[3]])).digest("hex"),
+      revision: createHash("sha256").update(JSON.stringify([raw, links, dismissed, values[1], values[3]])).digest("hex"),
       prepared,
     },
   };
@@ -57,7 +83,7 @@ export async function subscriptionState(access: WorkbookReadAccess, tabs: Workbo
 
 export type SubscriptionData = Awaited<ReturnType<typeof subscriptionState>>["data"];
 
-export function planSubscription({ raw, data }: { raw: unknown[][]; data: SubscriptionData },
+export function planSubscription({ raw, data, dismissalId }: { dismissalId?: number; raw: unknown[][]; data: SubscriptionData },
   change: SubscriptionChange, scheduleId: number, linksId: number) {
   const { name, action } = change;
   const service = serviceKey(name);
@@ -67,6 +93,21 @@ export function planSubscription({ raw, data }: { raw: unknown[][]; data: Subscr
   const links = data.links.filter(l => l.service === service);
   const detected = data.detected.some(d => serviceKey(d.name) === service);
   const audit: [string, string, string] = [name, "", JSON.stringify(change)];
+  if (action === "dismiss" || action === "restore") {
+    if (dismissalId === undefined) throw new WorkbookWriteError("Prepare edit tabs in Settings first.", 422);
+    const existing = data.dismissals.find(d => d.service === service);
+    if (action === "restore") {
+      if (!existing) throw conflict;
+      audit[1] = JSON.stringify(existing);
+      return { audit, requests: [updateRow(dismissalId, existing.row, 1, ["", ""])] };
+    }
+    if (existing || bills.length || !detected) throw conflict;
+    const used = new Set(data.dismissals.map(d => d.row));
+    let row = 2;
+    while (used.has(row)) row++;
+    if (row > dismissalTab.rowCount) throw new WorkbookWriteError("The dismissals tab is full.", 422);
+    return { audit, requests: [updateRow(dismissalId, row, 1, [name, change.reason])] };
+  }
   if (action === "add") {
     if (change.account === "Card" && !data.cards.includes(change.card)) {
       throw new WorkbookWriteError("Select a card from Category Settings.", 422);

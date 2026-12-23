@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { updateRow } from "../workbook/sheets";
 import { parseWorkbookEdit } from "../workbook/schema";
 import { transactionFixture } from "../transactions/fixtures";
 import { readSubscriptions, RECURRING_HEADERS, SCHEDULE_HEADERS } from "./data";
 import { suggestedFrequency } from "./schedule";
 import { linkedTransactions, merchantService, serviceKey } from "./matching";
-import { linkTab, parseLinks, planSubscription, transactionChoices } from "./subscriptions";
+import { dismissalTab, parseDismissals, linkTab, parseLinks, planSubscription, transactionChoices } from "./subscriptions";
 
 const revision = "a".repeat(64);
 const raw = [SCHEDULE_HEADERS, ["Water", "Outflow", 29, "Monthly", "", "", "", true, "=status"]];
 const transactions = transactionChoices(transactionFixture, () => false, true);
 const data = {
   ...readSubscriptions([raw, [RECURRING_HEADERS, ["Music"]]]),
-  cards: ["Sample card"], links: [], transactions, revision, prepared: true,
+  cards: ["Sample card"], dismissals: [], canDismiss: true, links: [], transactions, revision, prepared: true,
 };
 const add = { action: "add", name: "Music", expectedRevision: revision, amount: 1000,
   frequency: "Monthly", nextDate: "2027-01-01", direction: "Money out", account: "Checking", card: "" } as const;
@@ -88,4 +89,32 @@ test("merchant patterns and schedule aliases preserve explicit exclusions", () =
   assert.deepEqual(linkedTransactions(sample, "Spotify USA"), [charge]);
   const links = parseLinks([linkTab.headers, ["Spotify USA", "12345678abcd", false]]);
   assert.deepEqual(linkedTransactions({ transactions: [{ ...charge, id: "12345678abcd" }], links }, "Spotify"), []);
+});
+
+test("dismissals use service identity and can be restored after evidence disappears", () => {
+  const state = { raw, data, dismissalId: 12 };
+  const change = { action: "dismiss", reason: "No longer relevant", name: "Music", expectedRevision: revision } as const;
+  const parse = (payload: unknown) => parseWorkbookEdit({ requestId: "00000000-0000-4000-8000-000000000001",
+    type: "subscription.change", payload });
+  assert.ok(parse(change));
+  assert.ok(parse({ ...change, reason: "Not a recurring charge" }));
+  assert.equal(parse({ ...change, reason: "Other" }), null);
+  const result = planSubscription(state, change, 10, 11);
+  assert.deepEqual(result.requests, [updateRow(12, 2, 1, ["Music", change.reason])]);
+  assert.throws(() => planSubscription(state, { ...change, expectedRevision: "b".repeat(64) }, 10, 11));
+  assert.throws(() => planSubscription(state, { ...change, name: "Unknown" }, 10, 11));
+  assert.throws(() => planSubscription({ raw, data }, change, 10, 11));
+  const row = [" MUSIC ", change.reason];
+  const dismissals = parseDismissals([dismissalTab.headers, [], row]);
+  assert.equal(dismissals[0].row, 3);
+  assert.throws(() => parseDismissals([dismissalTab.headers, row, ["Music", change.reason]]));
+  assert.throws(() => parseDismissals([dismissalTab.headers, ["Music", "Other"]]));
+  const saved = { ...state, data: { ...data, dismissals } };
+  assert.throws(() => planSubscription(saved, change, 10, 11));
+  const restore = { action: "restore", name: "Music", expectedRevision: revision } as const;
+  assert.ok(parse(restore));
+  assert.throws(() => planSubscription(state, restore, 10, 11));
+  const restored = planSubscription({ ...saved, data: { ...saved.data, detected: [] } }, restore, 10, 11);
+  assert.match(restored.audit[1], /No longer relevant/);
+  assert.deepEqual(restored.requests, [updateRow(12, 3, 1, ["", ""])]);
 });

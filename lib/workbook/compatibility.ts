@@ -1,6 +1,6 @@
 import { RECURRING_HEADERS, SCHEDULE_HEADERS } from "../planning/data";
 import { accounts, directions, frequencies } from "../planning/schedule";
-import { linkTab } from "../planning/subscriptions";
+import { dismissalTab, linkTab } from "../planning/subscriptions";
 import { refundHeaders } from "../transactions/refund-links";
 import { readGridRows, readSheetValues, workbookTabs, type WorkbookWriteAccess } from "./sheets";
 
@@ -39,6 +39,7 @@ export async function checkPlanningSetup(access: WorkbookWriteAccess) {
     const tabs = await workbookTabs(access);
     const has = (name: string) => tabs.some(tab => tab.title === name);
     const links = [
+      { name: dismissalTab.title, range: "A1:B1", headers: dismissalTab.headers },
       { name: linkTab.title, range: "A1:C1", headers: linkTab.headers },
       { name: "Refund Links", range: "A1:H1", headers: refundHeaders },
     ];
@@ -49,6 +50,7 @@ export async function checkPlanningSetup(access: WorkbookWriteAccess) {
       readGridRows(access, "'Bills & Subscriptions'!B7:F200", "dataValidation"),
     ]);
     const issues = planningIssues(schedule, forecast, rules);
+    if (!has(dismissalTab.title)) issues.push("Prepare edit tabs to enable recurring charge dismissals.");
     if (!has(linkTab.title)) issues.push("Prepare edit tabs to enable subscription links.");
     present.forEach((link, i) => {
       if (!link.headers.every((v, j) => headers[i][0]?.[j] === v)) issues.push("Check headers in " + link.name + ".");

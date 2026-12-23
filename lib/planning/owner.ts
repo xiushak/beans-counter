@@ -24,7 +24,7 @@ export async function getSubscriptionsForOwner() {
         [SCHEDULE_HEADERS, ["Sample internet", "Money out", 40, "Monthly", 46374, "Card", "Sample card", true, "Upcoming", ""]],
         [RECURRING_HEADERS, ["Sample music", 3, 46347, 9.99, 46349, 9.99, "Monthly", 46377, 9.99, "Detected"]],
       ]),
-      cards: ["Sample card"], links: [], prepared: true, revision: "",
+      cards: ["Sample card"], dismissals: [], canDismiss: true, links: [], prepared: true, revision: "",
       transactions: transactionChoices([...transactionFixture,
         [46347, "", "Sample card", "", "Sample music", "Charge", 9.99, "", "", "", "", "music"],
         [46345, "", "Sample card", "", "Sample internet", "Charge", 42, "", "", "", "", "internet"],

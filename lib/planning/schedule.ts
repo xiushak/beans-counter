@@ -1,3 +1,4 @@
+export const dismissalReasons = ["No longer relevant", "Not a recurring charge"] as const;
 export const directions = ["Money out", "Money in"] as const;
 export const accounts = ["Checking", "Card", "Other"] as const;
 export const frequencies = ["Once", "Weekly", "Every 2 weeks", "Monthly", "Quarterly", "Yearly"] as const;
