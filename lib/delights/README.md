@@ -25,7 +25,7 @@ On the dashboard, type `bb`, `meow`, `zoomies`, `loaf`, `pspsps`, `tuna`, `beans
 
 ## Contextual animations
 
-Call `celebrateConfirmedSave` only after the validated save function returns a receipt. The display survives editor closure and deduplicates receipt IDs. Category creation, merchant rule creation, category assignment, and review proposals are separate operations. A review proposal is **not** an applied change.
+Call `celebrateConfirmedSave` only after the validated save function returns a receipt. The display survives editor closure and deduplicates receipt IDs. The shared transaction write hook triggers the same sorting box for confirmed one-off category assignments (including recategorization and clearing overrides), and merchant rule creation or edits. Rule notices show the saved category/subcategory, not a claim that a particular transaction was changed. Category creation, rule deletion, and review proposals remain separate operations. A review proposal is **not** an applied change.
 
 ## Test
 
