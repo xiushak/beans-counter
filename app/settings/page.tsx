@@ -8,6 +8,7 @@ import { usesLiveSheets } from "@/lib/auth/sheets-grant";
 import { readCategoryOptions } from "@/lib/review/owner-categories";
 import { recordIdColumn } from "@/lib/transactions/data";
 import { checkWorkbookWriteAccess } from "@/lib/workbook/access";
+import { checkPlanningSetup } from "@/lib/workbook/compatibility";
 import { connectWorkbookEditing } from "./actions";
 import { CategoryForm } from "@/components/category-form";
 import { AssignRecordIdsForm, PrepareWorkbookForm } from "./prepare-workbook-form";
@@ -25,7 +26,9 @@ async function OwnerSettings() {
   const [access, renewable] = live ? await Promise.all([
     checkWorkbookWriteAccess(owner), ownerHasRenewableWorkbookGrant(owner),
   ]) : [null, false];
-  const categories = access?.kind === "granted" ? await readCategoryOptions(access.access.token) : [];
+  const [categories, issues] = access?.kind === "granted" ? await Promise.all([
+    readCategoryOptions(access.access.token), checkPlanningSetup(access.access),
+  ]) : [[], []];
   const canAssignIds = recordIdColumn(process.env.BUDGET_RECORD_ID_COLUMN) === "AB";
   const clientId = getOwnerAuthConfig()?.clientId;
   const workbookId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
@@ -51,6 +54,10 @@ async function OwnerSettings() {
                 <button className="account-action" type="submit">Enable automatic renewal</button>
               </form>}
               <PrepareWorkbookForm />
+              {issues.length > 0 && <div role="status">
+                <h3>Workbook setup needs attention</h3>
+                <ul>{issues.map(issue => <li key={issue}>{issue}</li>)}</ul>
+              </div>}
               {canAssignIds ? <>
                 <p>Assign IDs to new transactions before editing them. Existing IDs are kept.</p>
                 <AssignRecordIdsForm />

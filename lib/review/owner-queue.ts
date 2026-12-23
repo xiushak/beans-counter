@@ -3,7 +3,8 @@ import "server-only";
 import { readTransactionDeletions } from "@/lib/transactions/deletion-workbook";
 import { indexTransactionsById, parseTransactions } from "@/lib/transactions/data";
 import { transactionFixture } from "@/lib/transactions/fixtures";
-import { readLiveTransactionIndex } from "@/lib/transactions/service";
+import { readLiveTransactionIndex, readRefundRows } from "@/lib/transactions/service";
+import { indexRefundLinks } from "@/lib/transactions/refund-links";
 import { getWorkbookWriteAccess } from "@/lib/workbook/access";
 import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
@@ -30,7 +31,7 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
   }
   if (source.kind === "sheets") {
     try {
-      const [result, journal, writeAccess, ruleData, categories, transactions, deletions] = await Promise.all([
+      const [result, journal, writeAccess, ruleData, categories, transactions, deletions, refundRows] = await Promise.all([
         readReportRanges(REVIEW_RANGES, source.accessToken),
         readReportRanges([reviewDecisionRange], source.accessToken),
         getWorkbookWriteAccess(source.owner),
@@ -38,6 +39,7 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
         readCategoryOptions(source.accessToken),
         readLiveTransactionIndex(source.accessToken),
         readTransactionDeletions(source.accessToken),
+        readRefundRows(source.accessToken),
       ]);
       if (result.ok) {
         const [rows, evidence] = result.ranges;
@@ -49,7 +51,8 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
           rules, categories, canAdd: Boolean(writeAccess) && ruleData?.ok === true &&
             ruleData.ranges[1][0]?.[0] === "Operation ID",
         } : undefined;
-        const items = attachReviewTransactions(current.items, transactions, deletions);
+        const links = indexRefundLinks(refundRows, transactions, deletions);
+        const items = attachReviewTransactions(current.items, transactions, deletions, links);
         return { ...current, items, ruleEditor, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
       }
     } catch {

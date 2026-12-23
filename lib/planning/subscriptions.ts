@@ -5,7 +5,7 @@ import { readTransactionDeletions } from "../transactions/deletion-workbook";
 import { isTransactionDeleted } from "../transactions/deletion";
 import { readSheetValues, updateRow, WorkbookWriteError, type WorkbookReadAccess, type WorkbookTab } from "../workbook/sheets";
 import type { SubscriptionChange } from "../workbook/schema";
-import { normalize } from "./matching";
+import { serviceKey } from "./matching";
 import { readSubscriptions } from "./data";
 
 export const linkTab = { title: "Subscription Links", headers: ["Service", "Transaction ID", "Linked"], rowCount: 5001 };
@@ -15,8 +15,8 @@ const ranges = ["'Bills & Subscriptions'!A6:J200", "'Bills & Subscriptions'!L6:V
 export function transactionChoices(rows: Parameters<typeof parseTransactions>[0], deleted: (id: string) => boolean, fixture = false) {
   return [...indexTransactionsById(parseTransactions(rows), fixture)].flatMap(([id, entry]) => {
     if (!entry || deleted(id)) return [];
-    const { date, merchant, card, amountMinor, key, timeEt } = entry.summary;
-    return [{ id, date, merchant, card, amountMinor, key, timeEt }];
+    const { date, merchant, type, card, amountMinor, key, timeEt } = entry.summary;
+    return [{ id, date, merchant, type, card, amountMinor, key, timeEt }];
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -27,7 +27,7 @@ export function parseLinks([headers, ...rows]: unknown[][]) {
     if (name == null && id == null && linked == null) return [];
     if (typeof name !== "string" || !name.trim() || !isCategoryTransactionId(id) || typeof linked !== "boolean")
       throw new Error("Invalid subscription link");
-    const service = normalize(name);
+    const service = serviceKey(name);
     if (seen.has(service + ":" + id)) throw new Error("Duplicate subscription link");
     seen.add(service + ":" + id);
     return [{ service, id, linked, row: index + 2 }];
@@ -37,7 +37,7 @@ export function parseLinks([headers, ...rows]: unknown[][]) {
 export async function subscriptionState(access: WorkbookReadAccess, tabs: WorkbookTab[]) {
   const prepared = tabs.some(tab => tab.title === linkTab.title);
   const [values, [raw, links], deletions] = await Promise.all([
-    readSheetValues(access, [...ranges, TRANSACTION_RANGE]),
+    readSheetValues(access, [...ranges, TRANSACTION_RANGE, "'Category Settings'!D25:D60"]),
     readSheetValues(access, prepared ? [ranges[0], "'Subscription Links'!A1:C5001"] : [ranges[0]], "FORMULA"),
     readTransactionDeletions(access.token, tabs),
   ]);
@@ -45,9 +45,11 @@ export async function subscriptionState(access: WorkbookReadAccess, tabs: Workbo
     raw,
     data: {
       ...readSubscriptions(values),
+      cards: [...new Set(values[3].flat().filter((value): value is string =>
+        typeof value === "string" && !!value.trim() && !value.startsWith("#")))],
       links: parseLinks(links ?? [linkTab.headers]),
       transactions: transactionChoices(values[2], id => isTransactionDeleted(deletions, id)),
-      revision: createHash("sha256").update(JSON.stringify([raw, links, values[1]])).digest("hex"),
+      revision: createHash("sha256").update(JSON.stringify([raw, links, values[1], values[3]])).digest("hex"),
       prepared,
     },
   };
@@ -58,22 +60,25 @@ export type SubscriptionData = Awaited<ReturnType<typeof subscriptionState>>["da
 export function planSubscription({ raw, data }: { raw: unknown[][]; data: SubscriptionData },
   change: SubscriptionChange, scheduleId: number, linksId: number) {
   const { name, action } = change;
-  const service = normalize(name);
+  const service = serviceKey(name);
   const conflict = new WorkbookWriteError("The schedule or transaction changed. Reload and try again.", 409);
   if (change.expectedRevision !== data.revision) throw conflict;
-  const bills = data.bills.filter(b => normalize(b.name) === service);
+  const bills = data.bills.filter(b => serviceKey(b.name) === service);
   const links = data.links.filter(l => l.service === service);
-  const detected = data.detected.some(d => normalize(d.name) === service);
+  const detected = data.detected.some(d => serviceKey(d.name) === service);
   const audit: [string, string, string] = [name, "", JSON.stringify(change)];
   if (action === "add") {
+    if (change.account === "Card" && !data.cards.includes(change.card)) {
+      throw new WorkbookWriteError("Select a card from Category Settings.", 422);
+    }
     if (bills.length) throw new WorkbookWriteError("That name is already on the schedule.", 409);
     const key = Array.from({ length: 194 }, (_, i) => i).find(i =>
       (raw[i + 1] ?? []).every((cell, col) => cell == null || cell === "" ||
         (col === 7 && cell === false) || (col === 8 && String(cell).startsWith("="))));
     if (key === undefined) throw new WorkbookWriteError("No empty schedule row is available.", 422);
-    const date = change.nextDate ? Date.parse(change.nextDate) / 86400000 + 25569 : "";
+    const date = Date.parse(change.nextDate) / 86400000 + 25569;
     return { audit, requests: [updateRow(scheduleId, key + 7, 1, [
-      name, change.direction, change.amount === null ? "" : change.amount / 100, change.frequency, date, change.account, "", true,
+      name, change.direction, change.amount / 100, change.frequency, date, change.account, change.card, true,
     ])] };
   }
   if (!bills.length && !detected) throw conflict;

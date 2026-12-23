@@ -6,7 +6,8 @@ import { displayAmount, displayDay } from "@/lib/format";
 import type { SubscriptionData } from "@/lib/planning/subscriptions";
 import type { SubscriptionChange } from "@/lib/workbook/schema";
 import { saveWorkbookEdit } from "@/lib/workbook/save";
-import { linkedTransactions, normalize } from "@/lib/planning/matching";
+import { accounts, directions, frequencies, isChoice, suggestedFrequency } from "@/lib/planning/schedule";
+import { linkedTransactions, normalize, serviceKey } from "@/lib/planning/matching";
 import styles from "./subscriptions.module.css";
 
 type Service = SubscriptionData["detected"][number];
@@ -16,12 +17,12 @@ type Save = (change: SubscriptionChange) => Promise<boolean>;
 function preview(data: SubscriptionData, change: SubscriptionChange): SubscriptionData {
   if (change.action === "add") {
     const bill = { ...change, key: Math.max(-1, ...data.bills.map(b => b.key)) + 1, cashAccount: change.account,
-      card: "", status: "", notes: "", included: true, nextDate: change.nextDate || null };
+      status: "", notes: "", included: true };
     return { ...data, bills: [...data.bills, bill] };
   }
-  const service = normalize(change.name);
+  const service = serviceKey(change.name);
   if (change.action === "delete") return { ...data, bills: data.bills.filter(b => b.key !== change.key),
-    links: data.detected.some(d => normalize(d.name) === service) ? data.links : data.links.filter(l => l.service !== service) };
+    links: data.detected.some(d => serviceKey(d.name) === service) ? data.links : data.links.filter(l => l.service !== service) };
   return { ...data, links: [...data.links, { service, id: change.transactionId, linked: change.action === "link", row: 0 }] };
 }
 
@@ -33,11 +34,11 @@ export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionDa
   const [refreshing, refresh] = useTransition();
   const [message, setMessage] = useState("");
   const retry = useRef({ body: "", id: "" });
-  const confirmed = new Set(data.bills.map(b => normalize(b.name)));
-  const detected = data.detected.filter(d => !confirmed.has(normalize(d.name)));
+  const confirmed = new Set(data.bills.map(b => serviceKey(b.name)));
+  const detected = data.detected.filter(d => !confirmed.has(serviceKey(d.name)));
 
   const save: Save = async change => {
-    if (change.action === "add" && confirmed.has(normalize(change.name))) {
+    if (change.action === "add" && confirmed.has(serviceKey(change.name))) {
       setMessage("That name is already on the schedule.");
       return false;
     }
@@ -70,8 +71,8 @@ export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionDa
     <p role="status">{saving || refreshing ? "Saving…" : message}</p>
     <section className="report-panel">
       <h2>Confirmed schedule</h2>
-      <p className="report-panel__description">Amounts are optional estimates. Transactions match by exact merchant name even when amounts vary.</p>
-      <ScheduleForm save={save} revision={data.revision} />
+      <p className="report-panel__description">Checking entries feed the cash flow forecast. Card and other entries are tracked separately. Review automatic matches and unlink any unrelated charges.</p>
+      <ScheduleForm cards={data.cards} save={save} revision={data.revision} />
       {!data.bills.length && <p className="panel-empty">No confirmed bills or income yet.</p>}
       {data.bills.map(b => <article key={b.key}>
         <div className={styles.row}>
@@ -102,14 +103,15 @@ export function SubscriptionPanel({ initial, sample }: { initial: SubscriptionDa
           <div>{d.renewalPrice !== null && <strong>{displayAmount(d.renewalPrice)}</strong>}
             {d.nextRenewal && <p>Renewal {displayDay(d.nextRenewal)}</p>}</div>
         </div>
-        <ScheduleForm service={d} save={save} revision={data.revision} />
+        <ScheduleForm cards={data.cards} service={d} save={save} revision={data.revision} />
         <History name={d.name} data={data} save={save} />
       </article>)}
     </section>
   </fieldset>;
 }
 
-function ScheduleForm({ service, save, revision }: { service?: Service; save: Save; revision: string }) {
+function ScheduleForm({ service, save, revision, cards }: { service?: Service; save: Save; revision: string; cards: string[] }) {
+  const [account, setAccount] = useState("");
   const amount = service?.renewalPrice ?? service?.average ?? service?.emailAmount;
   return <details>
     <summary>{service ? "Confirm recurring charge" : "Add subscription, bill or paycheck"}</summary>
@@ -117,22 +119,35 @@ function ScheduleForm({ service, save, revision }: { service?: Service; save: Sa
       event.preventDefault();
       const form = event.currentTarget;
       const fields = new FormData(form);
-      const field = (key: string) => String(fields.get(key)).trim();
-      if (await save({ action: "add", expectedRevision: revision, name: field("name"),
-        direction: field("direction") === "Inflow" ? "Inflow" : "Outflow",
-        amount: field("amount") ? Math.round(Number(field("amount")) * 100) : null,
-        frequency: field("frequency"), nextDate: field("date"), account: field("account") })) {
+      const field = (key: string) => String(fields.get(key) ?? "").trim();
+      const direction = field("direction");
+      const frequency = field("frequency");
+      if (!isChoice(directions, direction) || !isChoice(frequencies, frequency) || !isChoice(accounts, account)) return;
+      if (await save({ action: "add", expectedRevision: revision, name: field("name"), direction,
+        amount: Math.round(Number(field("amount")) * 100), frequency, nextDate: field("date"), account,
+        card: account === "Card" ? field("card") : "" })) {
+        setAccount("");
         form.reset();
         form.closest("details")?.removeAttribute("open");
       }
     }}>
       <label>Name<input required pattern=".*\S.*" name="name" maxLength={300} defaultValue={service?.name} readOnly={!!service} /></label>
-      <label>Direction<select name="direction"><option>Outflow</option><option>Inflow</option></select></label>
-      <label>Estimate (USD)<input name="amount" type="number" min="0" step="0.01" placeholder="Variable"
-        defaultValue={amount == null ? "" : Math.abs(amount) / 100} /></label>
-      <label>Frequency<input required name="frequency" maxLength={100} defaultValue={service?.frequency || "Monthly"} /></label>
-      <label>Next date<input type="date" min="1900-01-01" name="date" defaultValue={service?.nextRenewal ?? ""} /></label>
-      <label>Cash account<input name="account" maxLength={250} placeholder="Optional" /></label>
+      <label>Direction<select required name="direction">{directions.map(d => <option key={d}>{d}</option>)}</select></label>
+      <label>Estimate (USD)<input required name="amount" type="number" min="0.01" max="10000000000" step="0.01"
+        defaultValue={amount ? Math.abs(amount) / 100 : ""} /></label>
+      <label>Frequency<select required name="frequency" defaultValue={service ? suggestedFrequency(service.frequency) : "Monthly"}>
+        <option value="">Choose frequency</option>
+        {frequencies.map(f => <option key={f}>{f}</option>)}
+      </select></label>
+      <label>Next date<input required type="date" min="1900-01-01" name="date" defaultValue={service?.nextRenewal ?? ""} /></label>
+      <label>Account<select required name="account" value={account} onChange={event => setAccount(event.target.value)}>
+        <option value="">Choose account</option>
+        {accounts.map(a => <option key={a}>{a}</option>)}
+      </select></label>
+      {account === "Card" && <label>Card<select required name="card" defaultValue="">
+        <option value="">{cards.length ? "Choose card" : "Add a card in Category Settings"}</option>
+        {cards.map(card => <option key={card}>{card}</option>)}
+      </select></label>}
       <button>{service ? "Confirm" : "Add to schedule"}</button>
     </form>
   </details>;
