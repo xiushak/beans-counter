@@ -1,0 +1,128 @@
+.workspace {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 52rem) {
+  .workspace {
+    grid-template-columns: minmax(18rem, 2fr) 3fr;
+  }
+}
+
+.creator, .library, .creator fieldset {
+  min-width: 0;
+}
+
+.creator {
+  background: var(--surface-soft);
+  padding: 1rem;
+  border-radius: 0.9rem;
+}
+
+.creator fieldset, .creator label, .library {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.creator legend {
+  font: 1.35rem var(--display-font);
+  margin-bottom: 0.65rem;
+}
+
+.creator label {
+  gap: 0.35rem;
+  font-weight: 650;
+}
+
+.workspace input, .workspace select {
+  min-width: 0;
+  width: 100%;
+  padding: 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-weight: 400;
+  font-size: 1rem;
+}
+
+.switcher {
+  display: flex;
+  padding: 0.2rem;
+  background: var(--surface-hover);
+  border-radius: 0.7rem;
+}
+
+.switcher button {
+  flex: 1;
+  padding: 0.55rem 0.2rem;
+  border-radius: 0.55rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.switcher [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #302a2826;
+}
+
+.creator [role="alert"], .row button {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.library ul {
+  max-height: 26rem;
+  overflow: auto;
+}
+
+.library li {
+  padding: 0.5rem 0.65rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.library .selected {
+  background: var(--surface-soft);
+  border-radius: 0.7rem;
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.row, .chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.row {
+  justify-content: space-between;
+  font-size: 1rem;
+}
+
+.row button {
+  font-size: 0.85rem;
+  padding: 0.6rem 0.35rem;
+  cursor: pointer;
+}
+
+.row button:hover {
+  text-decoration: underline;
+}
+
+.chips span {
+  border-radius: 1rem;
+  padding: 0.2rem 0.65rem;
+  background: var(--surface-hover);
+  font-size: 0.83rem;
+}
+
+.library li:nth-child(3n+2) .chips span {
+  background: #e1ebdf;
+}
+
+.library li:nth-child(3n) .chips span {
+  background: #eee6f4;
+}

@@ -22,36 +22,21 @@ export function CategoryForm(props: CategoryFormProps) {
     <>
       <CategoryInputs key={props.initialParent} {...props} setFeedback={setFeedback} />
       <TransactionSaveStatus feedback={feedback} />
-      {!props.onAdded && <details>
-        <summary className="cursor-pointer">View categories and subcategories</summary>
-        <dl className="mt-2 grid gap-2 text-sm">
-          {props.categories.map(({ category, subcategories }) => (
-            <div key={category} className="break-words">
-              <dt className="font-semibold">{category}</dt>
-              {subcategories.length > 0 && <dd>{subcategories.join(", ")}</dd>}
-            </div>
-          ))}
-        </dl>
-      </details>}
     </>
   );
 }
 
-function CategoryInputs({ categories, initialParent = "", onAdded, setFeedback }: CategoryFormProps & {
-  setFeedback: (feedback: TransactionSaveFeedback | null) => void;
-}) {
+export function useCategorySave(
+  setFeedback: (feedback: TransactionSaveFeedback | null) => void,
+  onAdded: (addition: CategoryAddition) => void,
+) {
   const router = useRouter();
-  const [parent, setParent] = useState(initialParent);
-  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const lastRequest = useRef<{ payload: string; id: string } | null>(null);
-  const limit = parent ? MAX_RULE_SUBCATEGORY_LENGTH : MAX_CATEGORY_LENGTH;
 
-  async function addCategory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving.current || !name.trim() || name.trim().length > limit) return;
-    const payload = { name: name.trim(), parent };
+  async function save(payload: CategoryAddition) {
+    if (saving.current) return;
     const fingerprint = JSON.stringify(payload);
     if (lastRequest.current?.payload !== fingerprint) {
       lastRequest.current = { payload: fingerprint, id: crypto.randomUUID() };
@@ -63,9 +48,8 @@ function CategoryInputs({ categories, initialParent = "", onAdded, setFeedback }
     try {
       const receipt = await saveWorkbookEdit({ requestId: lastRequest.current.id, type: "category.add", payload });
       lastRequest.current = null;
-      setName("");
-      setFeedback({ message: parent ? "Subcategory added." : "Category added.", receiptId: receipt.id });
-      onAdded?.(payload);
+      setFeedback({ message: payload.parent ? "Subcategory added." : "Category added.", receiptId: receipt.id });
+      onAdded(payload);
       router.refresh();
     } catch (error) {
       setFeedback({ message: error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same name." });
@@ -73,6 +57,27 @@ function CategoryInputs({ categories, initialParent = "", onAdded, setFeedback }
       saving.current = false;
       setBusy(false);
     }
+  }
+
+  return { busy, save };
+}
+
+function CategoryInputs({ categories, initialParent = "", onAdded, setFeedback }: CategoryFormProps & {
+  setFeedback: (feedback: TransactionSaveFeedback | null) => void;
+}) {
+  const [parent, setParent] = useState(initialParent);
+  const [name, setName] = useState("");
+  const limit = parent ? MAX_RULE_SUBCATEGORY_LENGTH : MAX_CATEGORY_LENGTH;
+
+  const { busy, save } = useCategorySave(setFeedback, (addition) => {
+    setName("");
+    onAdded?.(addition);
+  });
+
+  function addCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!name.trim() || name.trim().length > limit) return;
+    return save({ name: name.trim(), parent });
   }
 
   return (

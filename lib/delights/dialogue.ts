@@ -3,6 +3,13 @@
 // To add a scene, copy a block and use its key in <BeansproutLine scene="..." />.
 // Keep pet reactions short enough for the portrait bubble.
 export const dialogue = {
+  settings: [
+    "Can we set lunch to now?",
+    "Please enable second breakfast.",
+    "Do naps go under Utilities?",
+    "I’d like a keyboard of my own.",
+    "Can we make tuna a recurring expense?",
+  ],
   pet: ["Purr!", "Meow!", "Mrrp?", "Chin, please.", "Again!"],
   flop: ["Flop!", "Tummy time!", "I surrender."],
   swat: ["Bap!", "Paws off!", "Gotcha!"],

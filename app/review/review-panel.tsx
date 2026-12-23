@@ -35,13 +35,13 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
   const inFlight = useRef(false);
 
   const refreshButton = (
-    <button type="button" className="account-action mb-3" disabled={refreshing || submitting !== null}
+    <button type="button" className="account-action justify-self-start" disabled={refreshing || submitting !== null}
       onClick={() => startRefresh(() => router.refresh())}>{refreshing ? "Refreshing…" : "Refresh queue"}</button>
   );
 
   if (queue.status === "unavailable") {
     return (
-      <section className="report-panel">
+      <section className={`report-panel ${styles.queue}`}>
         <h2>Review queue unavailable</h2>
         <p className="report-panel__description">The workbook queue could not be read. <Link className="underline" href="/" prefetch={false}>Check your Google Sheets connection</Link>.</p>
         {refreshButton}
@@ -128,7 +128,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
   return (
     <>
       {queue.ruleEditor && <MerchantRuleEditor key={ruleDraft.version} editor={queue.ruleEditor} merchantDraft={ruleDraft.merchant} />}
-      <section className="report-panel">
+      <section className={`report-panel ${styles.queue}`}>
         <div className={styles.queueHeading}>
           <div>
             <h2>Transaction review queue</h2>
@@ -141,13 +141,13 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
           )}
         </div>
         {queue.source === "sheets" && !canRecord && (
-          <p className="panel-empty mb-3">
+          <p className="panel-empty">
             <Link className="underline" href="/settings" prefetch={false}>Set up workbook editing</Link> to record review proposals.
           </p>
         )}
         {refreshButton}
         {queue.items.length > 0 && (
-          <div className="flex flex-wrap gap-3 mb-4">
+          <div className={styles.filters}>
             {hasJournal && <label className="grid gap-1 text-sm font-semibold">Decision status
               <select className="account-action" value={view} onChange={(event) => setView(event.target.value)}>
                 <option value="pending">Awaiting decision</option><option value="recorded">Recorded proposals</option><option value="all">All queue items</option>
@@ -163,8 +163,8 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
             </label>
           </div>
         )}
-        <p role="status" className="mb-3 text-sm">{submitting !== null ? "Submitting decision…" : message}</p>
-        {items.length ? <div className="grid gap-3">
+        <p role="status" className="text-sm empty:sr-only">{submitting !== null ? "Submitting decision…" : message}</p>
+        {items.length ? <div className={styles.items}>
           {items.map(({ item, itemKey, key, draft, hasPending, transactionKey }) => (
             <details key={key} className="contributions" onToggle={event => {
               if (event.currentTarget.open) setDetecting(key);
@@ -183,7 +183,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                 </span>
                 <span>{money.format(item.amountMinor / 100)}</span><span aria-hidden="true" className="contributions__chevron" />
               </summary>
-              <div className="px-3 py-4 grid gap-3 text-sm">
+              <div className={styles.body}>
                 {detecting === key && <ReviewDetective />}
                 {item.recordedDecision && <div><strong>Recorded proposal</strong>
                   <p className="capitalize">{item.recordedDecision.decision} · <time dateTime={item.recordedDecision.decidedAt}>{item.recordedDecision.decidedAt.slice(0, 10)}</time></p>
@@ -213,7 +213,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                   </>}
                 </div>
                 {canRecord && (!item.canPropose ? <p className="panel-empty">This item needs a unique transaction ID before it can be reviewed here.</p> :
-                  <form className="grid gap-2 max-w-lg" onSubmit={(event) => void record(event, item, itemKey, draft)}>
+                  <form className="grid gap-3 max-w-lg" onSubmit={(event) => void record(event, item, itemKey, draft)}>
                     <p>Record a proposal for follow-up. The workbook transaction stays in the queue until its review condition clears.</p>
                     {hasPending && <p>A save is unconfirmed. Submit the same decision and note to check it.</p>}
                     <label className="grid gap-1 font-semibold">Decision
@@ -237,7 +237,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                           updateDraft(itemKey, (current) => ({ ...current, note: value }));
                         }} />
                     </label>
-                    <button type="submit" className="account-action justify-self-start" disabled={submitting !== null || refreshing}>Submit proposal</button>
+                    <button type="submit" className="account-action account-action--primary justify-self-start" disabled={submitting !== null || refreshing}>Submit proposal</button>
                   </form>)}
               </div>
             </details>

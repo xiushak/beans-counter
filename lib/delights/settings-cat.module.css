@@ -1,0 +1,54 @@
+.cat {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  cursor: pointer;
+  border-radius: 1rem;
+  color: var(--accent);
+  font: italic 1.05rem/1.25 var(--display-font);
+}
+
+.cat::after {
+  content: "";
+  flex: none;
+  width: 5rem;
+  height: 4.5rem;
+  background: url("/delights/beansprout-loaf.webp") center / contain no-repeat;
+}
+
+.bubble {
+  position: relative;
+  max-width: 14rem;
+  padding: 0.6rem 1rem;
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--border);
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.4rem);
+  left: 100%;
+  border-block: 0.4rem solid transparent;
+  border-left: 0.55rem solid var(--surface);
+}
+
+.cat:is(:hover, :focus-visible) .bubble {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cat::after {
+    transition: transform 160ms ease-out;
+  }
+
+  .cat:is(:hover, :focus-visible)::after {
+    transform: rotate(6deg);
+  }
+
+  .cat:active::after {
+    transform: scale(0.93);
+  }
+}

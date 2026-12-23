@@ -1,4 +1,5 @@
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
+import { SettingsCat } from "@/lib/delights/settings-cat";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { WorkspaceNav } from "@/components/workspace-nav";
@@ -10,7 +11,7 @@ import { recordIdColumn } from "@/lib/transactions/data";
 import { checkWorkbookWriteAccess } from "@/lib/workbook/access";
 import { checkPlanningSetup } from "@/lib/workbook/compatibility";
 import { connectWorkbookEditing } from "./actions";
-import { CategoryForm } from "@/components/category-form";
+import { SettingsCategories } from "./settings-categories";
 import { AssignRecordIdsForm, PrepareWorkbookForm } from "./prepare-workbook-form";
 import { WorkbookPicker } from "./workbook-picker";
 
@@ -40,7 +41,10 @@ async function OwnerSettings() {
     <>
       <WorkspaceNav current="/settings" />
       <main className="dashboard-frame dashboard">
-        <div className="dashboard__intro"><h1>Settings</h1></div>
+        <div className="dashboard__intro">
+          <h1>Settings</h1>
+          <SettingsCat />
+        </div>
         <section className="report-panel grid gap-3">
           <h2>Workbook editing</h2>
           {!live && <p>Workbook editing is available with a live Sheets connection.</p>}
@@ -78,8 +82,8 @@ async function OwnerSettings() {
         </section>
         <section id="categories" className="report-panel grid gap-3 mt-4" aria-labelledby="categories-heading">
           <h2 id="categories-heading">Categories</h2>
-          {categories.length > 0 ? <CategoryForm categories={categories} /> : (
-            <p>{access?.kind === "granted"
+          {categories.length > 0 ? <SettingsCategories categories={categories} /> : (
+            <p className="report-panel__description">{access?.kind === "granted"
               ? "Categories could not be read. Reload Settings to try again."
               : "Connect workbook editing to add categories and subcategories."}</p>
           )}

@@ -15,7 +15,7 @@ Use the map below to find the feature's UI and data service before changing shar
 | Merchant rules | `app/review/merchant-rule-editor.tsx` | `lib/review/merchant-rules.ts` |
 | Transaction list and standalone detail | `components/filter-choices.tsx`, `app/transactions/page.tsx`, `app/transactions/[key]/page.tsx` | `lib/transactions/service.ts`, `lib/transactions/data.ts`, `lib/transactions/types.ts` |
 | Shared transaction dialog | `components/transactions/transaction-dialog.tsx`, `components/transactions/transaction-workspace.tsx` | Detail lookup through `app/api/v1/transactions/[key]/route.ts` |
-| Category assignment and creation | `components/transactions/transaction-category-form.tsx`, `components/category-selection.tsx`, `components/category-form.tsx` | `lib/transactions/category-overrides.ts`, `lib/review/owner-categories.ts`, `lib/review/merchant-rules.ts` |
+| Category assignment and creation | `app/settings/settings-categories.tsx`, `components/transactions/transaction-category-form.tsx`, `components/category-selection.tsx`, `components/category-form.tsx` | `lib/transactions/category-overrides.ts`, `lib/review/owner-categories.ts`, `lib/review/merchant-rules.ts` |
 | Transaction corrections | `components/transactions/transaction-editor.tsx` | `lib/transactions/draft.ts`, `lib/transactions/data.ts` |
 | Transaction reimbursements | `components/transactions/transaction-reimbursement-form.tsx` | `lib/transactions/reimbursements.ts`, `lib/transactions/reimbursement-data.ts` |
 | Delete and restore | `components/transactions/transaction-deletion.tsx`, `components/transactions/restore-deleted-transaction.tsx` | `lib/transactions/deletion.ts`, `lib/transactions/deletion-workbook.ts`, `lib/transactions/report-identity.ts` |

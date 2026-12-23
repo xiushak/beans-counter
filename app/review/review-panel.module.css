@@ -1,3 +1,130 @@
+.page,
+.queue,
+.items,
+.body,
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.page {
+  gap: clamp(1rem, 3vw, 1.6rem);
+  overflow-wrap: anywhere;
+}
+
+.page > :global(.dashboard__intro) {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+
+.page :global(.report-panel__description),
+.items > details + details {
+  margin-block: 0;
+}
+
+.page :global(.report-panel) {
+  gap: 1rem;
+}
+
+.page :is(fieldset, label, select, textarea, input) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.page :is(input[type="search"], select, textarea) {
+  background-color: var(--surface);
+  font-weight: 400;
+}
+
+.page section > details {
+  padding-block-start: 0.85rem;
+  border-top: 1px dashed var(--border);
+}
+
+.page section > details > summary {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.trail {
+  flex: none;
+  width: clamp(5rem, 16vw, 9rem);
+  color: var(--accent);
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trail g {
+    animation: stamp 200ms ease-out backwards;
+  }
+
+  .trail g:nth-child(2) { animation-delay: 120ms; }
+  .trail g:nth-child(3) { animation-delay: 240ms; }
+  .trail g:nth-child(4) { animation-delay: 360ms; }
+
+  @keyframes stamp {
+    from { opacity: 0; }
+  }
+}
+
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  padding: 1rem;
+  border-radius: 0.8rem;
+  background: var(--surface-soft);
+}
+
+.items {
+  gap: 0.75rem;
+}
+
+.items > details {
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+}
+
+.items > details[open] {
+  border-color: var(--accent);
+}
+
+.items > details > summary {
+  padding: 0.9rem 1rem;
+  border: none;
+  border-radius: 0.8rem;
+  background: var(--surface);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.items > details > summary:hover {
+  background: var(--surface-hover);
+}
+
+.items > details[open] > summary {
+  background: var(--surface-soft);
+  border-radius: 0.8rem 0.8rem 0 0;
+}
+
+.items small {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.825rem;
+}
+
+.body {
+  padding: 1rem;
+  font-size: 0.875rem;
+}
+
+.body form {
+  padding-block-start: 1rem;
+  border-top: 1px dashed var(--border);
+}
+
 .queueHeading {
   display: flex;
   align-items: center;
@@ -9,7 +136,6 @@
   align-self: end;
   flex: none;
   width: clamp(3.65rem, 16vw, 6.25rem);
-  margin-block-end: 0.5rem;
   overflow: hidden;
   border-block-end: 1px solid var(--border);
 }
