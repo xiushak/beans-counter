@@ -3,11 +3,11 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { preload } from "react-dom";
-import { pickLine } from "@/lib/beansprout/dialogue";
+import { pickLine } from "./dialogue";
 import styles from "./beansprout-portrait.module.css";
 
-const flopImage = "/beansprout-nap.png";
-const loafImage = "/beansprout-loaf.webp";
+const flopImage = "/delights/beansprout-nap.png";
+const loafImage = "/delights/beansprout-loaf.webp";
 const napDelay = 3 * 60 * 1000;
 
 function useIdleNap() {
@@ -85,7 +85,7 @@ export function BeansproutPortrait() {
           ) : (
             <span key={petCount} className={styles.upright} data-pose={reaction?.pose}>
               <Image
-                src="/beansprout-portrait.png"
+                src="/delights/beansprout-portrait.png"
                 alt=""
                 width={448}
                 height={502}

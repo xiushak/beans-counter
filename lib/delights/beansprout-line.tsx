@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { dialogue, pickLine, type Scene } from "@/lib/beansprout/dialogue";
+import { dialogue, pickLine, type Scene } from "./dialogue";
 
 export function BeansproutLine({ scene }: { scene: Scene }) {
   // Keep the server and hydration text identical, then choose once per scene.

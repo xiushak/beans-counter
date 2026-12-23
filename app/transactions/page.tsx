@@ -1,4 +1,4 @@
-import { BeansproutLoading } from "@/components/beansprout-loading";
+import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
 import { Choices } from "@/components/filter-choices";
 import Link from "next/link";
 import { redirect } from "next/navigation";

@@ -1,4 +1,4 @@
-import { BeansproutLoading } from "@/components/beansprout-loading";
+import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 

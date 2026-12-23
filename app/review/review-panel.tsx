@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { BeansproutLine } from "@/components/beansprout-line";
+import { BeansproutLine } from "@/lib/delights/beansprout-line";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
@@ -131,7 +131,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
           </div>
           {showPeek && (
             <div className={styles.peek} aria-hidden="true">
-              <Image src="/beansprout-side-eye.png" alt="" width={240} height={219} unoptimized />
+              <Image src="/delights/beansprout-side-eye.png" alt="" width={240} height={219} unoptimized />
             </div>
           )}
         </div>
@@ -234,7 +234,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
           ))}
         </div> : caughtUp ? (
           <div className={`review-empty ${styles.nap}`}>
-            <Image src="/beansprout-nap.png" alt="Beansprout napping belly-up in her cardboard tray" width={480} height={270} unoptimized />
+            <Image src="/delights/beansprout-nap.png" alt="Beansprout napping belly-up in her cardboard tray" width={480} height={270} unoptimized />
             <div>
               <p className="review-empty__title">{queue.items.length ? "All decisions recorded" : "No transactions need review"}</p>
               <p className="panel-empty"><BeansproutLine scene="caughtUp" /> — Beansprout</p>

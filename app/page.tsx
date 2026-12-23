@@ -1,4 +1,4 @@
-import { BeansproutLoading } from "@/components/beansprout-loading";
+import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
 import { childKey, parseChild } from "@/lib/reports/category-filters";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";

@@ -1,13 +1,14 @@
 import { categoryGroups } from "@/lib/reports/category-filters";
 import type { ReactNode } from "react";
 import Form from "next/form";
-import { BeansproutLine } from "@/components/beansprout-line";
+import { BeansproutLine } from "@/lib/delights/beansprout-line";
 import Link from "next/link";
 import { displayAmount } from "@/lib/format";
 import { categoryTotals, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
-import { BeansproutPortrait } from "./beansprout-portrait";
-import { SurprisePaw } from "./surprise-paw";
+import { BeansproutPortrait } from "@/lib/delights/beansprout-portrait";
+import tail from "@/lib/delights/tail.module.css";
+import { SurprisePaw } from "@/lib/delights/surprise-paw";
 import { Choices } from "@/components/filter-choices";
 import { ContributionList } from "./contribution-list";
 import { SpendingBreakdown } from "./spending-breakdown";
@@ -97,7 +98,7 @@ function MetricCard({ month, rows, title, amountMinor, explanation }: {
   const y = (amount: number) => 60 - 56 * (amount - low) / (high - low || 1);
   const points = totals.map((amount, day) => `${day * 300 / (totals.length - 1)},${y(amount)}`);
   return (
-    <article className="metric-card metric-card--emphasis">
+    <article className={`metric-card metric-card--emphasis ${tail.flick}`}>
       <SurprisePaw />
       <h2>{title}</h2>
       <p className="metric-card__amount">{displayAmount(amountMinor)}</p>

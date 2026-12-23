@@ -1,4 +1,4 @@
-import { BeansproutLine } from "@/components/beansprout-line";
+import { BeansproutLine } from "./beansprout-line";
 import styles from "./beansprout-loading.module.css";
 
 function SleepyFace() {

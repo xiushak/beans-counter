@@ -42,7 +42,7 @@ export default function SignInPage(props: PageProps<"/sign-in">) {
           </Suspense>
         </div>
         <div className="sign-in__art">
-          <Image src="/beansprout-portrait.png" alt="Beansprout, a gray tabby with white paws" width={448} height={502} preload unoptimized />
+          <Image src="/delights/beansprout-portrait.png" alt="Beansprout, a gray tabby with white paws" width={448} height={502} preload unoptimized />
         </div>
       </section>
     </main>
