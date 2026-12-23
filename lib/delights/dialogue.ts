@@ -41,7 +41,8 @@ export const dialogue = {
 export type Scene = keyof typeof dialogue;
 
 // Pick in an event handler (e.g. pickLine("pet")), never during server rendering.
-export function pickLine(scene: Scene, random = Math.random): string {
-  const lines = dialogue[scene];
+export function pickLine(scene: Scene, random = Math.random, previous?: string): string {
+  const all: readonly string[] = dialogue[scene];
+  const lines = previous && all.length > 1 ? all.filter(line => line !== previous) : all;
   return lines[Math.floor(random() * lines.length)];
 }

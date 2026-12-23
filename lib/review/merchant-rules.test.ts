@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { categoryRuleOptions, merchantRuleKey } from "./merchant-rules";
+import { categoryRuleOptions, merchantRuleKey, merchantRuleHeaders, readMerchantRules } from "./merchant-rules";
 
 test("reads subcategories that extend beyond the main category table", () => {
   const rows: unknown[][] = Array.from({ length: 20 }, () => []);
@@ -29,5 +29,17 @@ test("combines additional categories and subcategories with the existing workboo
   assert.deepEqual(categoryRuleOptions(base, additions), [
     { category: "Shopping", subcategories: ["Clothing", "Books"] },
     { category: "Pets", subcategories: ["Vet"] },
+  ]);
+});
+
+test("merchant rule snapshots retain workbook positions across cleared rows", () => {
+  assert.deepEqual(readMerchantRules([
+    merchantRuleHeaders,
+    ["Cafe", "Food", "Coffee", true],
+    ["", "", "", false],
+    ["Market", "Groceries"],
+  ]), [
+    { row: 7, merchant: "Cafe", category: "Food", subcategory: "Coffee", enabled: true },
+    { row: 9, merchant: "Market", category: "Groceries", subcategory: "", enabled: false },
   ]);
 });

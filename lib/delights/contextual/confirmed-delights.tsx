@@ -14,7 +14,7 @@ export function ConfirmedDelights() {
     let timeout: number | undefined;
     function dismiss() {
       window.clearTimeout(timeout);
-      if (panel.current?.matches(":popover-open")) panel.current.hidePopover();
+      if (panel.current?.hidePopover && panel.current.matches(":popover-open")) panel.current.hidePopover();
       setNotice(undefined);
     }
     function receive(event: Event) {
@@ -22,7 +22,7 @@ export function ConfirmedDelights() {
       if (!accept.current(detail.id) || document.hidden) return;
       window.clearTimeout(timeout);
       setNotice(detail);
-      panel.current?.showPopover?.();
+      if (panel.current?.showPopover && !panel.current.matches(":popover-open")) panel.current.showPopover();
       timeout = window.setTimeout(dismiss, contextual.noticeMs);
     }
     function visibility() { if (document.hidden) dismiss(); }
@@ -36,7 +36,7 @@ export function ConfirmedDelights() {
   }, []);
 
   return (
-    <div ref={panel} popover="manual" className={styles.notice} aria-hidden="true">
+    <div ref={panel} popover="manual" className={styles.notice} data-visible={Boolean(notice)} aria-hidden="true">
       {notice && <div key={notice.id} className={styles.noticeContent}>
         {notice.kind === "category" ? <>
           <svg viewBox="0 0 108 86" className={styles.sortBox} aria-hidden="true">

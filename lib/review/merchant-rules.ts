@@ -10,7 +10,7 @@ export const categoryAdditionHeaders = ["Additional category", "Subcategory pare
 export const merchantRuleHeaders = ["Merchant exactly as shown", "Category", "Subcategory", "Apply rule"] as const;
 
 export type RuleCategory = { category: string; subcategories: string[] };
-export type MerchantRule = { merchant: string; category: string; subcategory: string; enabled: boolean };
+export type MerchantRule = { row: number; merchant: string; category: string; subcategory: string; enabled: boolean };
 
 export function merchantRuleKey(merchant: string) {
   // Match the workbook's LOWER(TRIM(...)) lookup.
@@ -47,10 +47,10 @@ export function categoryRuleOptions(
 
 export function readMerchantRules(rows: readonly (readonly unknown[])[]): MerchantRule[] | null {
   if (!merchantRuleHeaders.every((name, index) => rows[0]?.[index] === name)) return null;
-  return rows.slice(1).flatMap(([merchant, category, subcategory, enabled]) => {
+  return rows.slice(1).flatMap(([merchant, category, subcategory, enabled], index) => {
     if (typeof merchant !== "string" || !merchant.trim()) return [];
     return [{
-      merchant, category: typeof category === "string" ? category : "",
+      row: index + 7, merchant, category: typeof category === "string" ? category : "",
       subcategory: typeof subcategory === "string" ? subcategory : "", enabled: enabled === true,
     }];
   });

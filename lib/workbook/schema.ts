@@ -2,7 +2,7 @@ import type { ChartConfig } from "../charts/config";
 import { chartBucketStarts } from "../charts/series";
 import { chartToday, resolveChartRange } from "../charts/ranges";
 import { isIsoDay, isMonth } from "../reports/date-filters";
-import { MAX_RULE_SUBCATEGORY_LENGTH } from "../review/merchant-rules";
+import { type MerchantRule, MAX_RULE_SUBCATEGORY_LENGTH } from "../review/merchant-rules";
 import { isDecision, type DecisionKind, type ReviewSnapshot } from "../review/queue";
 import { isSheetErrorText } from "../sheets/cells";
 import { isCategoryTransactionId, type CategorySelection } from "../transactions/category-overrides";
@@ -10,7 +10,7 @@ import { isReimbursementAmount, isReimbursementBalanceSnapshot, reimbursementSna
 import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
-const editTypes = ["transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "category.add", "dashboard.save"] as const;
+const editTypes = ["transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "dashboard.save"] as const;
 export type WorkbookEditType = typeof editTypes[number];
 
 export type CorrectionField = "memo" | "category" | "subcategory" | "tags";
@@ -32,6 +32,8 @@ type WorkbookAction =
       note: string;
     } }
   | { type: "category.add"; payload: { name: string; parent: string } }
+  | { type: "merchant.rule.update"; payload: { expected: MerchantRule; replacement: Omit<MerchantRule, "row"> } }
+  | { type: "merchant.rule.delete"; payload: { expected: MerchantRule } }
   | { type: "merchant.rule.add"; payload: { merchant: string; category: string; subcategory: string } }
   | { type: "dashboard.save"; payload: { expectedRevision: string; charts: ChartConfig[] } };
 
@@ -115,6 +117,14 @@ function parseCorrectionValues(value: unknown): CorrectionValues | null {
   return Object.keys(parsed).length ? parsed : null;
 }
 
+function parseRuleFields(payload: Record<string, unknown>) {
+  if (!permittedKeys(payload, ["merchant", "category", "subcategory"])) return null;
+  const { merchant, category, subcategory } = payload;
+  if (!limitedText(merchant, 300) || !merchant.trim() || /[\r\n]/.test(merchant) ||
+      !limitedText(category, MAX_CATEGORY_LENGTH) || !category.trim() || !limitedText(subcategory, MAX_RULE_SUBCATEGORY_LENGTH)) return null;
+  return { merchant: merchant.trim(), category, subcategory };
+}
+
 export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   if (!isObject(value) || !permittedKeys(value, ["requestId", "type", "payload"])) return null;
   const { requestId, type, payload } = value;
@@ -172,12 +182,27 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
           !name.trim() || /[\r\n]/.test(name) || isSheetErrorText(name)) return null;
       return { requestId, type, payload: { name: name.trim(), parent } };
     }
+    case "merchant.rule.update":
+    case "merchant.rule.delete": {
+      const original = payload.expected;
+      if (!isObject(original) || !permittedKeys(original, ["row", "merchant", "category", "subcategory", "enabled"])) return null;
+      const { row, merchant, category, subcategory, enabled } = original;
+      if (typeof row !== "number" || !Number.isInteger(row) || row < 7 || row > 206 ||
+          !limitedText(merchant, 4096) || !merchant.trim() || !limitedText(category, 4096) ||
+          !limitedText(subcategory, 4096) || typeof enabled !== "boolean") return null;
+      const expected = { row, merchant, category, subcategory, enabled };
+      if (type === "merchant.rule.delete") {
+        return permittedKeys(payload, ["expected"]) ? { requestId, type, payload: { expected } } : null;
+      }
+      if (!permittedKeys(payload, ["expected", "replacement"]) || !isObject(payload.replacement)) return null;
+      const { enabled: apply, ...fields } = payload.replacement;
+      const rule = parseRuleFields(fields);
+      if (!rule || typeof apply !== "boolean") return null;
+      return { requestId, type, payload: { expected, replacement: { ...rule, enabled: apply } } };
+    }
     case "merchant.rule.add": {
-      if (!permittedKeys(payload, ["merchant", "category", "subcategory"])) return null;
-      const { merchant, category, subcategory } = payload;
-      if (!limitedText(merchant, 300) || !merchant.trim() || /[\r\n]/.test(merchant) ||
-          !limitedText(category, MAX_CATEGORY_LENGTH) || !category.trim() || !limitedText(subcategory, MAX_RULE_SUBCATEGORY_LENGTH)) return null;
-      return { requestId, type, payload: { merchant: merchant.trim(), category, subcategory } };
+      const rule = parseRuleFields(payload);
+      return rule ? { requestId, type, payload: rule } : null;
     }
     case "dashboard.save": {
       if (!permittedKeys(payload, ["expectedRevision", "charts"])) return null;

@@ -187,3 +187,20 @@ test("chart layouts round-trip multi-card selections and rolling windows", () =>
     { ...chart, period: "day", relative: { count: 367, unit: "day" } },
   ] } }), null);
 });
+
+test("rule updates and deletions require a complete snapshot inside the rule table", () => {
+  const expected = { row: 206, merchant: "Cafe", category: "Food", subcategory: "", enabled: false };
+  const replacement = { merchant: "Cafe West", category: "Food", subcategory: "Coffee", enabled: true };
+  const update = { requestId, type: "merchant.rule.update", payload: { expected, replacement } };
+  const remove = { requestId, type: "merchant.rule.delete", payload: { expected } };
+  assert.deepEqual(parseWorkbookEdit(update), update);
+  assert.deepEqual(parseWorkbookEdit(remove), remove);
+  assert.equal(parseWorkbookEdit({ ...remove, payload: update.payload }), null);
+  for (const row of [6, 7.5, 207]) {
+    assert.equal(parseWorkbookEdit({ ...remove, payload: { expected: { ...expected, row } } }), null);
+  }
+  for (const changes of [{ enabled: undefined }, { merchant: "" }, { category: "" }, { row: 7 }]) {
+    assert.equal(parseWorkbookEdit({ ...update, payload: { expected, replacement: { ...replacement, ...changes } } }), null);
+  }
+  assert.equal(parseWorkbookEdit({ ...remove, payload: { expected: { ...expected, enabled: "false" } } }), null);
+});

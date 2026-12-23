@@ -3,7 +3,7 @@ import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
 import type { WorkbookEdit } from "@/lib/workbook/schema";
 import type { TransactionSaveFeedback } from "./save-status";
 
-type TransactionEditKind = Extract<WorkbookEdit["type"], `transaction.${string}`>;
+type TransactionEditKind = Extract<WorkbookEdit["type"], `transaction.${string}` | `merchant.rule.${string}`>;
 type TransactionWrite = {
   [Kind in TransactionEditKind]: Omit<Extract<WorkbookEdit, { type: Kind }>, "requestId">;
 }[TransactionEditKind];

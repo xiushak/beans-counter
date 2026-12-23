@@ -37,10 +37,12 @@ Overview and Transactions share `components/filter-choices.tsx` and `lib/reports
 
 ## Beansprout
 
-- Find all delight components, CSS modules, dialogue and tests in `lib/delights/`. Artwork lives in `public/delights/`. The spending card uses `tail.module.css`, and confirmed saves use `paw-stamp.tsx`.
-- On Overview, tap the tail to wiggle it and summon a paw, or double-tap B within 400 ms outside text fields to trigger a surprise paw. Each pair adds an independent bat. Reduced motion disables the effect.
-- Edit dialogue in `lib/delights/dialogue.ts`. Add strings to a scene for random replies or use `\n` within a reply for multiple lines. Use `<BeansproutLine scene="caughtUp" />` in JSX or `pickLine("pet")` in event handlers. Keep factual save and error messages separate.
-- Page Suspense fallbacks use `lib/delights/beansprout-loading.tsx` with `animation="biscuits"` (default) or `animation="curled"`. Register new SVG components in its animations map. Dashboard interactions live in `lib/delights/beansprout-portrait.tsx` and `lib/delights/surprise-paw.tsx`.
+- See `lib/delights/README.md` for architecture, settings, testing, and extension guidance. Components and CSS live in `lib/delights/`, artwork in `public/delights/`.
+- Dashboard portrait state lives in `beansprout-portrait.tsx` and `portrait/`; card-contained physics and tail interactions live in `surprise-paw.tsx`, `paws/`, and `tail.module.css`.
+- Edit shortcuts in `easter-eggs/registry.ts`; use one dashboard keyboard listener, shared action dispatch and the long-press menu. Respect inputs, active dialogs, reduced motion, and bounded effects; clean up on unmount.
+- Edit playful scenes in `dialogue.ts`. Use `<BeansproutLine scene="caughtUp" />` or `pickLine("pet")`. Keep factual success and error messages separate.
+- Contextual effects in `contextual/` are decorative; category sorting and review notebook stamps require validated save receipts. A review proposal is not an applied workbook change.
+- Page Suspense fallbacks use `beansprout-loading.tsx` with `animation="biscuits"` or `animation="curled"`. Tests live in `lib/delights/*.test.ts`.
 
 ## Chart details
 
@@ -55,6 +57,7 @@ Overview and Transactions share `components/filter-choices.tsx` and `lib/reports
 - `attachReviewTransactions` in `lib/review/transactions.ts` attaches verified display metadata. Its absence must not silently hide categorization: `reviewTransactionKey` in `lib/review/queue.ts` also supports a valid email-ID lookup, resolved by `getTransactionForOwner` in `lib/transactions/service.ts`.
 - Missing references or unavailable category editors should show an explanation. Preserve identity checks at lookup/save time; opening a dialog is not evidence that a transaction is writable.
 - Category creation (`category.add`), a transaction's category override (`transaction.category.set`), and merchant rules (`merchant.rule.add`) are separate operations. Creating a category selects it in the form; **Save category** assigns it to the transaction.
+- Merchant rule edits and deletions compare the original row and all four literal cells before updating Transaction Review K:N. Deletion clears the rule and unchecks Apply rule.
 - Review decisions are proposals, not category changes or automatic removal from the queue. Gross charges and net spending are distinct report definitions; preserve that distinction when changing totals.
 
 ## Checks and quick searches

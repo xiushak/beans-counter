@@ -6,52 +6,60 @@ import { useRef, useState, type FormEvent } from "react";
 import { CategoryFields, InlineCategoryForm, useCategoryChoices } from "@/components/category-selection";
 import type { CategorySelection } from "@/lib/transactions/category-overrides";
 import type { ReviewQueue } from "@/lib/review/queue";
-import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
+import type { MerchantRule } from "@/lib/review/merchant-rules";
+import { useTransactionWrite } from "@/components/transactions/use-transaction-write";
+import { TransactionSaveStatus } from "@/components/transactions/save-status";
 
 export function MerchantRuleEditor({ editor, merchantDraft }: {
   editor: NonNullable<ReviewQueue["ruleEditor"]>;
   merchantDraft: string;
 }) {
   const router = useRouter();
-  const inFlight = useRef(false);
-  const lastRequest = useRef<{ fingerprint: string; id: string } | null>(null);
+  const { write, busy, feedback, setFeedback } = useTransactionWrite();
+  const [editing, setEditing] = useState<MerchantRule>();
+  const [deleting, setDeleting] = useState<MerchantRule>();
   const [choice, setChoice] = useState<CategorySelection>({ category: "", subcategory: "" });
   const [categories, addCategory] = useCategoryChoices(editor.categories);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [merchant, setMerchant] = useState(merchantDraft);
+
+  const draft = useRef({ merchant, choice });
+  const status = useRef<HTMLDivElement>(null);
+
+  function startEdit(rule?: MerchantRule) {
+    setFeedback(null);
+    if (rule) draft.current = { merchant, choice };
+    setEditing(rule);
+    setMerchant(rule?.merchant ?? draft.current.merchant);
+    setChoice(rule ? { category: rule.category, subcategory: rule.subcategory } : draft.current.choice);
+    if (rule) document.getElementById("rule-merchant")?.focus();
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editor.canAdd || inFlight.current) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const payload = {
-      merchant: String(data.get("merchant") ?? "").trim(),
-      ...choice,
-    };
+    if (!editor.canAdd || busy || deleting) return;
+    const payload = { merchant: merchant.trim(), ...choice };
     if (!payload.merchant) {
-      setMessage("Enter the merchant name as shown on the transaction.");
+      setFeedback({ message: "Enter the merchant name as shown on the transaction." });
       return;
     }
-
-    const fingerprint = JSON.stringify(payload);
-    if (lastRequest.current?.fingerprint !== fingerprint) lastRequest.current = { fingerprint, id: crypto.randomUUID() };
-    inFlight.current = true;
-    setBusy(true);
-    setMessage("");
-    try {
-      await saveWorkbookEdit({ requestId: lastRequest.current.id, type: "merchant.rule.add", payload });
-      lastRequest.current = null;
-      form.reset();
-      setChoice({ category: "", subcategory: "" });
-      setMessage("Rule enabled. Matching transactions now use this category in reports.");
+    const enabled = new FormData(event.currentTarget).has("enabled");
+    const receipt = editing
+      ? await write({ type: "merchant.rule.update", payload: { expected: editing, replacement: { ...payload, enabled } } }, "Rule updated.")
+      : await write({ type: "merchant.rule.add", payload }, "Rule enabled. Matching transactions now use this category in reports.");
+    if (receipt) {
+      setEditing(undefined);
+      setMerchant(editing ? draft.current.merchant : "");
+      setChoice(editing ? draft.current.choice : { category: "", subcategory: "" });
       router.refresh();
-    } catch (error) {
-      setMessage(error instanceof SaveError ? error.message : "The save was not confirmed. Retry the same rule.");
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
     }
+  }
+
+  async function remove(expected: MerchantRule) {
+    if (await write({ type: "merchant.rule.delete", payload: { expected } }, `Rule for ${expected.merchant} deleted.`)) {
+      setDeleting(undefined);
+      router.refresh();
+    }
+    status.current?.focus();
   }
 
   return (
@@ -64,24 +72,43 @@ export function MerchantRuleEditor({ editor, merchantDraft }: {
       {editor.canAdd ? (
         <>
           <form onSubmit={save}>
-            <fieldset className="grid gap-3 sm:grid-cols-3" disabled={busy}>
+            <fieldset className="grid gap-3 sm:grid-cols-3" disabled={busy || !!deleting}>
               <label className="grid gap-1 text-sm font-semibold">Merchant as shown
-                <input className="account-action min-w-0" name="merchant" defaultValue={merchantDraft} maxLength={300} required />
+                <input className="account-action min-w-0" id="rule-merchant" value={merchant} onChange={(event) => setMerchant(event.target.value)} maxLength={300} required />
               </label>
               <CategoryFields categories={categories} choice={choice} onChange={setChoice} required />
-              <button className="account-action justify-self-start" type="submit">{busy ? "Saving…" : "Add and enable rule"}</button>
+              {editing && <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="enabled" defaultChecked={editing.enabled} /> Enable rule
+              </label>}
+              <button className="account-action justify-self-start" type="submit">{busy ? "Saving…" : editing ? "Save changes" : "Add and enable rule"}</button>
+              {editing && <button type="button" className="justify-self-start underline" onClick={() => startEdit()}>Cancel</button>}
             </fieldset>
           </form>
           <InlineCategoryForm categories={categories} choice={choice} onAdded={(addition) => setChoice(addCategory(addition))} />
         </>
-      ) : <p><Link className="underline" href="/settings" prefetch={false}>Set up workbook editing</Link> to add rules.</p>}
-      {message && <p role="status" className="text-sm">{message}</p>}
+      ) : <p><Link className="underline" href="/settings" prefetch={false}>Set up workbook editing</Link> to manage rules.</p>}
+      <div ref={status} tabIndex={-1}><TransactionSaveStatus feedback={feedback} /></div>
       {editor.rules.length > 0 && <details>
         <summary className="cursor-pointer">Existing rules ({editor.rules.length})</summary>
         <ul className="mt-2 grid gap-2 text-sm">
-          {editor.rules.map(({ merchant, category, subcategory, enabled }, index) =>
-            <li key={`${merchant}-${index}`} className="break-words">
-              <strong>{merchant}</strong> · {[category, subcategory, enabled ? "" : "Disabled"].filter(Boolean).join(" · ")}
+          {editor.rules.map((rule) =>
+            <li key={rule.row} className="flex flex-wrap items-center gap-3">
+              <span className="min-w-0 flex-1 break-words">
+                <strong>{rule.merchant}</strong> · {[rule.category, rule.subcategory, rule.enabled ? "" : "Disabled"].filter(Boolean).join(" · ")}
+              </span>
+              {editor.canAdd && !editing && !deleting && <>
+                <button type="button" disabled={busy} className="underline" aria-label={`Edit rule for ${rule.merchant}`}
+                  onClick={() => startEdit(rule)}>Edit</button>
+                <button type="button" disabled={busy} className="underline" aria-label={`Delete rule for ${rule.merchant}`}
+                  onClick={() => { setFeedback(null); setDeleting(rule); }}>Delete</button>
+              </>}
+              {deleting?.row === rule.row && <div className="flex w-full flex-wrap items-center gap-3">
+                <p>Delete the rule for {deleting.merchant}? Past and future matches may change category. Transactions will stay intact.</p>
+                <button type="button" disabled={busy} className="account-action" onClick={() => setDeleting(undefined)}>Cancel</button>
+                <button type="button" disabled={busy} className="underline" onClick={() => remove(deleting)}>
+                  {busy ? "Deleting…" : "Delete rule"}
+                </button>
+              </div>}
             </li>)}
         </ul>
       </details>}
