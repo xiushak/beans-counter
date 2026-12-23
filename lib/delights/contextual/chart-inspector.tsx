@@ -10,10 +10,9 @@ let lastVisit = -Infinity;
 
 export function ChartInspector({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(false);
-  const id = useRef(Symbol());
+  const [token] = useState(() => Symbol());
   const position = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
-  const token = id.current;
   useEffect(() => {
     function hide() {
       window.clearTimeout(timer.current);

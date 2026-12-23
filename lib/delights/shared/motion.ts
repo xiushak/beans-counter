@@ -2,6 +2,9 @@ export const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 export function motionPreference() {
   return window.matchMedia(reducedMotionQuery);
 }
+export function motionAllowed(hidden: boolean, reduced: boolean) {
+  return !hidden && !reduced;
+}
 export function canAnimateDelights() {
-  return !document.hidden && !motionPreference().matches;
+  return motionAllowed(document.hidden, motionPreference().matches);
 }

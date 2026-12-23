@@ -5,8 +5,8 @@ The accountant is decoration, never the authority on financial data or whether a
 ## Where things live
 
 - `dialogue.ts`: scene replies and handwritten signs. Add another string or use a newline for a multiline reply. `pickLine(scene, random, previous)` supports deterministic selection and optional repetition avoidance.
-- `beansprout-portrait.tsx`, `portrait/`: portrait reactions, idle sleep, petting and dramatic wake-up.
-- `surprise-paw.tsx`, `paws/`, `tail.module.css`: bounded bean physics, overload, elusive tail, and double trouble.
+- `beansprout-portrait.tsx`, `portrait/`: portrait reactions, idle sleep, petting and dramatic wake-up. Change probabilities and timings in `portrait/reactions.ts`.
+- `surprise-paw.tsx`, `paws/`, `tail.module.css`: bounded bean physics, overload, elusive tail, and double trouble. Tune `paws/paw-config.ts`.
 - `easter-eggs/registry.ts`: typed keyboard shortcut and menu registry. Edit shortcut names or keys here. The dashboard has one sequence listener, and the secret menu dispatches the same actions.
 - `easter-eggs/`: sequence recognition, mobile menu, and effects. Effects communicate through the dashboard-local `beansprout:effect` custom event. Typed characters are never stored or transmitted.
 - `contextual/`: chart inspector, review detective, and validated-receipt animations. `config/contextual.ts` holds contextual settings.
@@ -21,7 +21,7 @@ Add a scene in `dialogue.ts`, then a named reaction in the portrait state module
 
 Add an action and description to `easter-eggs/registry.ts`. The same registry feeds the secret menu. Add an effect consumer for its ID and deterministic tests for recognition and cleanup. Keep the sequence buffer bounded, don't respond in editing controls and dialogs, and make long effects cancellable.
 
-On the dashboard, type `bb`, `meow`, `zoomies`, `loaf`, `pspsps`, `tuna`, `beans`, `catnip`, `sleep`, or `boop`. Long-press Beansprout for the secret menu. Escape stops large effects.
+On the dashboard, type `bb`, `meow`, `zoomies`, `loaf`, `pspsps`, `tuna`, `beans`, `catnip`, `sleep`, or `boop`. Hold Beansprout for 650 ms for the secret menu; desktop users can right-click or focus the portrait and press Shift+Enter. Escape stops large effects and closes the menu.
 
 ## Contextual animations
 
