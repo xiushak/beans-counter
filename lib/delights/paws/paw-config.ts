@@ -14,6 +14,9 @@ export const pawConfig = {
     cooldown: 12_000,
     duration: 2_850,
     extraBats: 2,
+    // Leave the original right-hand tail zone clear, even on narrow cards.
+    leftMinPercent: 2,
+    leftMaxPercent: 49,
   },
   animation: {
     approach: 0.48,

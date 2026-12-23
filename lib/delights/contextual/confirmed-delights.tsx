@@ -41,8 +41,8 @@ export function ConfirmedDelights() {
         {notice.kind === "category" ? <>
           <svg viewBox="0 0 108 86" className={styles.sortBox} aria-hidden="true">
             <path d="M21 39l32-13 33 13-33 15z" fill="#b68a67" stroke="#856147" />
-            <path d="M21 39l-10 8 24 12 18-5M86 39l10 8-24 12-19-5" fill="#ecd0a4" stroke="#856147" strokeLinejoin="round" />
             <g className={styles.dropBean}><ellipse cx="54" cy="39" rx="8" ry="11" fill="#be7958" stroke="#754d3c" /><path d="M53 30q-5 8 2 17" stroke="#754d3c" fill="none" /></g>
+            <path d="M21 39l-10 8 24 12 18-5M86 39l10 8-24 12-19-5" fill="#ecd0a4" stroke="#856147" strokeLinejoin="round" />
             <path d="M21 45l32 15 33-15v25L53 83 21 69z" fill="#d4aa7c" stroke="#856147" strokeLinejoin="round" />
             <path d="M53 60v23" stroke="#856147" />
             <g className={styles.stamp} fill="#a65344" transform="translate(70 62)"><ellipse cx="-7" cy="-6" rx="2.4" ry="3.4"/><ellipse cx="0" cy="-9" rx="2.4" ry="3.4"/><ellipse cx="7" cy="-6" rx="2.4" ry="3.4"/><path d="M-7 5q7-13 14 0 0 7-7 4-7 3-7-4z"/></g>

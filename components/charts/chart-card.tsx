@@ -6,6 +6,7 @@ import { MAX_CATEGORY_LENGTH } from "@/lib/transactions/types";
 import { ChartPlot } from "./chart-plot";
 import { ChartTimespan } from "./chart-timespan";
 import styles from "./charts.module.css";
+import delightStyles from "@/lib/delights/contextual/contextual.module.css";
 
 const periods = { day: "Daily", week: "Weekly", month: "Monthly", year: "Yearly" };
 
@@ -38,7 +39,7 @@ export function ChartCard({ chart, index, total, dataset, today, editing, onChan
   }
 
   return (
-    <section className={styles.card} aria-labelledby={`chart-${chart.id}`}>
+    <section className={`${styles.card} ${delightStyles.chartScope}`} aria-labelledby={`chart-${chart.id}`}>
       <div className={styles.cardHeader}>
         <h2 id={`chart-${chart.id}`}>{heading}</h2>
         {editing && <div className={styles.cardActions}>

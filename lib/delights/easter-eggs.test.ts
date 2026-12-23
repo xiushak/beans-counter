@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { easterEggs, EGG_TIMING, type EasterEggId } from "./easter-eggs/registry";
+import { easterEggs, CATNIP_VISUALS, effectDuration, EGG_TIMING, type EasterEggId } from "./easter-eggs/registry";
 import { initialShortcutState, recognizeShortcut, shouldIgnoreShortcut, type ShortcutKey } from "./easter-eggs/shortcuts";
 import { withinLongPressTravel, isLongPress } from "./easter-eggs/long-press";
 import { makeRainParticles } from "./easter-eggs/particles";
@@ -81,4 +81,10 @@ test("rain particles are deterministic, finite and capped", () => {
     assert.ok(particle.delay + particle.duration < 3400);
     assert.ok(particle.left >= 3 && particle.left <= 97);
   }
+});
+
+test("catnip lasts five seconds and plays exactly one zoomies and one bean rain", () => {
+  assert.equal(effectDuration("catnip"), 5000);
+  assert.deepEqual(CATNIP_VISUALS, ["zoomies", "beans"]);
+  for (const id of CATNIP_VISUALS) assert.ok(effectDuration(id) <= effectDuration("catnip"));
 });

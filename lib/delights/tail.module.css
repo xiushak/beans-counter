@@ -51,10 +51,10 @@
     }
   }
 
-  /* Slip out of the right edge, then pop out a little higher. The same
+  /* Slip below the bottom edge, then pop out a little to the left. The same
      button stays in the DOM so its accessible name and focus remain stable. */
   .flick .trigger[data-tail-away] {
-    translate: 0 -42%;
+    translate: -66% 0;
     animation: tail-evade 520ms ease-in-out both;
   }
 
@@ -63,7 +63,7 @@
 
 @keyframes tail-evade {
   0% { transform: translateX(0) rotate(0); }
-  30%, 48% { transform: translateX(112%) rotate(9deg); }
+  30%, 48% { transform: translateY(105%) rotate(9deg); }
   78% { transform: translateX(0) rotate(-15deg); }
   91% { transform: translateX(0) rotate(7deg); }
   100% { transform: translateX(0) rotate(0); }

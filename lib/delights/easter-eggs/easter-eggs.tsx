@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { motionPreference } from "../shared/motion";
 import {
-  dispatchEffect, EGG_TIMING, EFFECT_EVENT, effectDuration, type EffectDetail, type VisualEggId,
+  dispatchEffect, CATNIP_VISUALS, EGG_TIMING, EFFECT_EVENT, effectDuration, type EffectDetail, type VisualEggId,
 } from "./registry";
 import { editableShortcutTarget, initialShortcutState, recognizeShortcut, shouldIgnoreShortcut } from "./shortcuts";
 import { makeRainParticles } from "./particles";
@@ -107,20 +107,17 @@ export function EasterEggs() {
 
     function catnip() {
       if (catnipUntil > performance.now()) return;
-      if (motion.matches) {
-        startVisual("beans");
-        return;
-      }
       clearCatnip();
       const duration = effectDuration("catnip");
       catnipUntil = performance.now() + duration;
-      startVisual("zoomies");
-      startVisual("beans");
-      for (let elapsed = 0; elapsed < duration - 600; elapsed += EGG_TIMING.catnipPawIntervalMs) {
-        catnipAfter(elapsed, () => dispatchEffect("bb", true));
+      if (motion.matches) {
+        startVisual("beans");
+      } else {
+        for (const visual of CATNIP_VISUALS) startVisual(visual);
+        for (let elapsed = 0; elapsed < duration - 600; elapsed += EGG_TIMING.catnipPawIntervalMs) {
+          catnipAfter(elapsed, () => dispatchEffect("bb", true));
+        }
       }
-      catnipAfter(4400, () => startVisual("zoomies"));
-      catnipAfter(5200, () => startVisual("beans"));
       // A hard deadline includes any effect that was still playing.
       const stopTimer = window.setTimeout(() => {
         dispatchEffect("stop", true);

@@ -7,7 +7,7 @@ export const easterEggs = [
   { id: "pspsps", shortcut: "pspsps", name: "Pspsps", description: "Call Beansprout over.", durationMs: 0, kind: "portrait" },
   { id: "tuna", shortcut: "tuna", name: "Tuna", description: "A little fish to follow.", durationMs: 3500, kind: "visual" },
   { id: "beans", shortcut: "beans", name: "Bean rain", description: "A colorful accounting spill.", durationMs: 3400, kind: "visual" },
-  { id: "catnip", shortcut: "catnip", name: "Catnip", description: "Ten seconds of unusually enthusiastic accounting.", durationMs: 10000, kind: "mixed" },
+  { id: "catnip", shortcut: "catnip", name: "Catnip", description: "Five seconds of unusually enthusiastic accounting.", durationMs: 5000, kind: "mixed" },
   { id: "sleep", shortcut: "sleep", name: "Nap", description: "Declare an immediate union break.", durationMs: 0, kind: "portrait" },
   { id: "boop", shortcut: "boop", name: "Boop", description: "A little nose boop.", durationMs: 0, kind: "portrait" },
 ] as const;
@@ -16,6 +16,8 @@ export type EasterEggId = (typeof easterEggs)[number]["id"];
 export type VisualEggId = Extract<(typeof easterEggs)[number], { kind: "visual" }>["id"];
 export type EffectId = EasterEggId | "stop";
 export type EffectDetail = { id: EffectId; automatic?: boolean };
+
+export const CATNIP_VISUALS = ["zoomies", "beans"] as const satisfies readonly VisualEggId[];
 
 export const EGG_TIMING = {
   doubleBTapMs: 400,

@@ -17,16 +17,20 @@
 .detectiveArt img { height: 100%; width: 100%; object-fit: contain; }
 .glass { position: absolute; width: 2.4rem; right: -.3rem; bottom: .15rem; transform-origin: bottom right; animation: investigate 1.7s ease-in-out both; }
 .inspectorStage { position: relative; height: 2.5rem; overflow: hidden; pointer-events: none; }
-.inspector { position: absolute; width: 3.8rem; height: 3.45rem; right: .25rem; bottom: -1rem; transform: rotate(var(--inspect-tilt, 0deg)); animation: peek .3s ease-out both; }
+.inspector { position: absolute; width: 3.8rem; height: 3.45rem; right: .25rem; bottom: -1rem; transform: rotate(var(--inspect-tilt, 0deg)); visibility: hidden; }
+/* Keep the stage's geometry stable and show her for the entire card hover. */
+@media (hover: hover) {
+  .chartScope:hover .inspector { visibility: visible; }
+}
+.chartScope:active .inspector { visibility: visible; }
 .inspector img, .glasses { display: block; width: 100%; height: auto; }
 .glasses { position: absolute; inset: 0; }
 @keyframes noticeIn { from { opacity:0; transform: translateY(.5rem); } to { opacity:1; transform: none; } }
-@keyframes drop { 0% { transform: translateY(-3rem) rotate(-35deg); } 65% { transform: translateY(12px) rotate(12deg); } 80% { transform: translateY(-7px) rotate(-5deg); } 100% { transform: translateY(13px); } }
+@keyframes drop { 0% { transform: translateY(-3rem) rotate(-35deg); opacity: 1; } 65% { transform: translateY(22px) rotate(10deg); opacity: 1; } 82% { transform: translateY(28px); opacity: 1; } 100% { transform: translateY(31px); opacity: 0; } }
 @keyframes approve { from { opacity: 0; scale: 1.6; } to { opacity: 1; scale: 1; } }
 @keyframes investigate { 0%,100% { rotate: -8deg; } 50% { rotate: 15deg; } }
-@keyframes peek { from { translate: 0 100%; } to { translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
   .noticeContent,.dropBean,.stamp,.glass,.inspector { animation: none; }
   .inspector { transform: none; }
-  .dropBean { transform: translateY(13px); }
+  .dropBean { opacity: 0; }
 }

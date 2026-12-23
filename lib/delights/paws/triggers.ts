@@ -31,3 +31,9 @@ export function chooseDoubleTrouble(random = Math.random, probability: number = 
 export function chooseElusiveTail(random = Math.random, probability: number = pawConfig.elusiveTailChance): boolean {
   return random() < probability;
 }
+
+/** Choose a new position along the bottom edge for each overload peek. */
+export function chooseOverloadLeft(random = Math.random): number {
+  const { leftMinPercent, leftMaxPercent } = pawConfig.overload;
+  return leftMinPercent + random() * (leftMaxPercent - leftMinPercent);
+}

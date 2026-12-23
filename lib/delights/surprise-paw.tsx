@@ -5,7 +5,7 @@ import { pickLine } from "./dialogue";
 import { EFFECT_EVENT, type EffectDetail } from "./easter-eggs/registry";
 import { BatScene, type BatSpec } from "./paws/bat-scene";
 import { beanColors, pawConfig } from "./paws/paw-config";
-import { chooseDoubleTrouble, chooseElusiveTail, recordPawTrigger, type TriggerHistory } from "./paws/triggers";
+import { chooseDoubleTrouble, chooseElusiveTail, chooseOverloadLeft, recordPawTrigger, type TriggerHistory } from "./paws/triggers";
 import { canAnimateDelights, motionPreference } from "./shared/motion";
 import tail from "./tail.module.css";
 import styles from "./surprise-paw.module.css";
@@ -20,7 +20,7 @@ function buttonWiggle(button: HTMLButtonElement) {
 
 export function SurprisePaw() {
   const [bats, setBats] = useState<BatSpec[]>([]);
-  const [overloadLine, setOverloadLine] = useState<string>();
+  const [overload, setOverload] = useState<{ line: string; left: number }>();
   const [away, setAway] = useState(false);
   const [paused, setPaused] = useState(false);
   const nextId = useRef(0);
@@ -39,7 +39,7 @@ export function SurprisePaw() {
     history.current = { recent: [], lastOverload: history.current.lastOverload };
     tailRef.current?.getAnimations().find(animation => animation.id === "tap-wiggle")?.cancel();
     setBats([]);
-    setOverloadLine(undefined);
+    setOverload(undefined);
     setAway(false);
   }, []);
 
@@ -59,9 +59,9 @@ export function SurprisePaw() {
     setBats(current => [...current, ...additions].slice(-pawConfig.maxActiveBats));
 
     if (trigger.overload) {
-      setOverloadLine(pickLine("overload"));
+      setOverload({ line: pickLine("overload"), left: chooseOverloadLeft() });
       window.clearTimeout(overloadTimer.current);
-      overloadTimer.current = window.setTimeout(() => setOverloadLine(undefined), pawConfig.overload.duration);
+      overloadTimer.current = window.setTimeout(() => setOverload(undefined), pawConfig.overload.duration);
     }
   }, []);
 
@@ -132,9 +132,9 @@ export function SurprisePaw() {
         }}
       />
       {bats.map(bat => <BatScene key={bat.id} bat={bat} onComplete={removeBat} />)}
-      {overloadLine && (
-        <div className={styles.overload} aria-hidden="true">
-          <span className={styles.overloadLine}>{overloadLine}</span>
+      {overload && (
+        <div className={styles.overload} style={{ insetInlineStart: `${overload.left}%` }} aria-hidden="true">
+          <span className={styles.overloadLine}>{overload.line}</span>
           <span className={styles.overloadHead} />
         </div>
       )}

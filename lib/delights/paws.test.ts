@@ -5,7 +5,7 @@ import {
   launchBean, makeBatPlan, newBean, randomLaunch,
 } from "./paws/bean-physics";
 import { pawConfig } from "./paws/paw-config";
-import { chooseDoubleTrouble, chooseElusiveTail, recordPawTrigger, type TriggerHistory } from "./paws/triggers";
+import { chooseDoubleTrouble, chooseElusiveTail, chooseOverloadLeft, recordPawTrigger, type TriggerHistory } from "./paws/triggers";
 
 test("launch speed, angle and spin are variable and point into their card edge", () => {
   const slow = randomLaunch(0, () => 0);
@@ -110,4 +110,13 @@ test("overload counts only manual launches inside the configured window, with a 
   const expired = recordPawTrigger({ recent: [0, 1, 2, 3, 4, 5, 6, 7, 8] }, 4_000, false, config);
   assert.equal(expired.overload, false);
   assert.deepEqual(expired.history.recent, [4_000]);
+});
+
+test("surprise overload peeks vary across the bottom without overflowing the card", () => {
+  const positions = [0, 0.25, 0.5, 0.75, 0.999].map(value => chooseOverloadLeft(() => value));
+  assert.equal(new Set(positions).size, positions.length);
+  for (const left of positions) {
+    assert.ok(left >= 0 && left + 39 <= 100);
+    assert.ok(left < 50);
+  }
 });
