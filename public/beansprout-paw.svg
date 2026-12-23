@@ -1,22 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <title>Beansprout's paw</title>
   <rect width="100" height="100" rx="26" fill="#383133"/>
-  <g transform="translate(26.5 43) rotate(-25)">
-    <ellipse rx="9.6" ry="12.8" fill="#fffdf8"/>
-    <ellipse rx="7.25" ry="10" fill="#805346"/>
-  </g>
-  <g transform="translate(41.5 29.5) rotate(-9)">
-    <ellipse rx="9.6" ry="12.8" fill="#fffdf8"/>
-    <ellipse rx="7.25" ry="10" fill="#805346"/>
-  </g>
-  <g transform="translate(58.5 29.5) rotate(9)">
-    <ellipse rx="9.6" ry="12.8" fill="#fffdf8"/>
-    <ellipse rx="7.25" ry="10" fill="#ef9bae"/>
-  </g>
-  <g transform="translate(73.5 43) rotate(25)">
-    <ellipse rx="9.6" ry="12.8" fill="#fffdf8"/>
-    <ellipse rx="7.25" ry="10" fill="#805346"/>
-    <path fill="#ef9bae" d="M2.6-9.34A7.25 10 0 0 1 2.6 9.34C5.8 3.5 3.7-5.1 2.6-9.34Z"/>
-  </g>
-  <path fill="#805346" stroke="#fffdf8" stroke-width="5.6" stroke-linejoin="round" d="M50 51C55 51 57 56 61 60C67 65 71 72 66 76C62 81 56 78 50 78C44 78 38 81 34 76C29 72 33 65 39 60C43 56 45 51 50 51Z"/>
+  <path fill="#6e615d" stroke="#fff9ef" stroke-width="2.2" d="M29 48C38 42 64 41 72 47C78 53 77 66 72 74C68 81 59 83 51 82C43 82 36 83 30 77C23 70 22 54 29 48Z"/>
+  <path fill="#fff9ef" d="M17 47C14 40 17 33 22 31C26 29 30 31 33 34C29 27 32 20 37 18C42 16 47 18 50 22C54 17 60 16 65 19C70 22 71 28 68 34C72 30 77 30 81 33C86 37 86 44 82 51C79 57 74 60 68 57C63 55 60 50 56 48C52 46 48 46 44 48C39 50 37 54 33 57C27 60 20 55 17 47Z"/>
+  <path fill="#624540" d="M22 36C26 34 31 37 33 42C35 46 34 50 31 52C27 55 23 52 21 47C19 43 19 38 22 36Z"/>
+  <path fill="#73504a" d="M36 28C37 23 41 21 45 23C49 25 50 30 49 35C48 40 44 42 40 40C36 38 35 33 36 28Z"/>
+  <path fill="#e59ba4" d="M53 30C55 25 59 22 63 24C67 26 67 31 65 36C63 40 59 43 55 41C51 39 51 34 53 30Z"/>
+  <path fill="#694843" d="M69 41C72 36 76 34 80 37C83 39 82 45 79 49C76 53 72 55 69 52C66 50 67 45 69 41Z"/>
+  <path fill="#e59ba4" d="M80 37C83 39 82 45 79 49C77 52 74 54 72 53C75 50 78 45 79 40C80 39 80 38 80 37Z"/>
+  <path fill="#946d66" d="M43 51C46 47 51 47 55 50C58 53 60 56 64 59C69 63 71 70 66 74C62 78 56 75 51 75C46 75 41 78 36 74C31 71 33 64 37 59C40 56 41 54 43 51Z"/>
 </svg>
