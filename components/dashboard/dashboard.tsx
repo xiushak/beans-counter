@@ -4,7 +4,7 @@ import Form from "next/form";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
 import Link from "next/link";
 import { displayAmount } from "@/lib/format";
-import { categoryTotals, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
+import { categoryTotals, netCardTotals, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "@/lib/delights/beansprout-portrait";
 import tail from "@/lib/delights/tail.module.css";
@@ -193,7 +193,15 @@ export function Dashboard({ report: original, cards, categories, childKeys, sess
                 items={categoryTotals(report.contributions.net)}
                 totalMinor={report.netBudgetSpendingMinor}
               />
-              <section className="report-panel" aria-labelledby="contributions-heading">
+              <SpendingBreakdown
+                id="card-subtotals-heading"
+                title="Spending by card"
+                description="Net budget spending by card"
+                emptyMessage="No net spending for this selection."
+                items={netCardTotals(report.contributions.net)}
+                totalMinor={report.netBudgetSpendingMinor}
+              />
+              <section className="report-panel dashboard__transactions" aria-labelledby="contributions-heading">
                 <BreakdownHeading month={report.month} />
                 <ContributionList
                   title="Net budget spending"

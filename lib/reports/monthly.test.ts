@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { transactionFixture } from "../transactions/fixtures";
 import { monthlyReportFixture } from "./fixtures";
-import { buildMonthlyReport, summarizeContributions, runningTotals, loadMonthlyReport } from "./monthly";
+import { buildMonthlyReport, netCardTotals, summarizeContributions, runningTotals, loadMonthlyReport } from "./monthly";
 
 function copyFixture(): [unknown[][], unknown[][]] {
   return [
@@ -120,6 +120,10 @@ test("overview intersects multi-select filters across both ledgers and daily tot
     ["Sample Everyday Card ending in 1122", "Venmo"], ["Groceries", "Dining", "Uncategorized"]);
   assert.deepEqual(selected.contributions.net.map(row => row.amountMinor), [-2000, 1500, 6000]);
   assert.equal(selected.netBudgetSpendingMinor, 5500);
+  assert.deepEqual(netCardTotals(selected.contributions.net).map(({ label, amountMinor }) => [label, amountMinor]), [
+    ["Sample Everyday Card ending in 1122", 4000],
+    ["Venmo", 1500],
+  ]);
   assert.equal(selected.grossCardChargesMinor, 15000);
   assert.deepEqual(selected.grossByCard.map(card => card.amountMinor), [15000]);
   const daily = runningTotals(selected.contributions.net, report.month);

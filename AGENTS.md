@@ -33,7 +33,7 @@ Use the map below to find the feature's UI and data service before changing shar
 - Shared transaction write state and conflict feedback live in `components/transactions/use-transaction-write.ts`, `components/transactions/save-status.tsx`, and `lib/transactions/draft.ts`. Preserve request IDs on retries, revision checks, and receipt validation when changing saves.
 - Thin read API routes live under `app/api/v1/`; trace them to their services rather than duplicating data logic in a route or page.
 
-Overview and Transactions share `components/filter-choices.tsx` and `lib/reports/category-filters.ts`. Repeated `card`, `category` (whole parent), and `child` (JSON pair of parent and subcategory) parameters preserve selections. Transactions also accepts older flat `subcategory` links. Overview uses net contributions for filter options, totals, the running total, category breakdown, and transaction list. The monthly report API retains separate gross and net figures.
+Overview and Transactions share `components/filter-choices.tsx` and `lib/reports/category-filters.ts`. Repeated `card`, `category` (whole parent), and `child` (JSON pair of parent and subcategory) parameters preserve selections. Transactions also accepts older flat `subcategory` links. Overview uses net contributions for filter options, totals, the running total, category and card breakdowns, and transaction list. The monthly report API retains separate gross and net figures.
 
 ## Beansprout
 

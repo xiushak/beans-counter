@@ -539,8 +539,18 @@ body {
   display: grid;
   gap: 1.1rem;
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
   margin-block-start: 1.1rem;
+}
+
+@media (min-width: 56rem) {
+  .dashboard__details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard__details > .dashboard__transactions {
+    grid-column: 1 / -1;
+  }
 }
 
 .metric-card,
