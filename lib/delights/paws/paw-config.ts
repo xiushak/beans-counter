@@ -27,7 +27,8 @@ export const pawConfig = {
     maxFrameSeconds: 0.065,
   },
   physics: {
-    radius: 9,
+    // The rendered bean tumbles within a 26px collision circle.
+    radius: 13,
     gravity: 520,
     bounce: 0.53,
     wallBounce: 0.69,

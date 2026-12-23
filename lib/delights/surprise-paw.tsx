@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickLine } from "./dialogue";
+import { EFFECT_EVENT, type EffectDetail } from "./easter-eggs/registry";
 import { BatScene, type BatSpec } from "./paws/bat-scene";
 import { beanColors, pawConfig } from "./paws/paw-config";
 import { chooseDoubleTrouble, chooseElusiveTail, recordPawTrigger, type TriggerHistory } from "./paws/triggers";
@@ -35,7 +36,7 @@ export function SurprisePaw() {
   const stop = useCallback(() => {
     window.clearTimeout(overloadTimer.current);
     window.clearTimeout(awayTimer.current);
-    history.current = { recent: [] };
+    history.current = { recent: [], lastOverload: history.current.lastOverload };
     tailRef.current?.getAnimations().find(animation => animation.id === "tap-wiggle")?.cancel();
     setBats([]);
     setOverloadLine(undefined);
@@ -43,7 +44,7 @@ export function SurprisePaw() {
   }, []);
 
   const launch = useCallback((automatic = false) => {
-    if (!canAnimateDelights() || document.querySelector("dialog[open]")) return;
+    if (!canAnimateDelights() || document.querySelector("dialog[open], [aria-modal='true']")) return;
 
     const trigger = recordPawTrigger(history.current, performance.now(), automatic);
     history.current = trigger.history;
@@ -69,7 +70,7 @@ export function SurprisePaw() {
     setAway(false);
   }
 
-  function tapTail(button: HTMLButtonElement) {
+  function tapTail(button: HTMLButtonElement, keyboardActivation: boolean) {
     if (!canAnimateDelights()) return;
     launch();
     buttonWiggle(button);
@@ -78,7 +79,7 @@ export function SurprisePaw() {
       return;
     }
     // The tail never evades a keyboard activation or a visible focus ring.
-    if (!button.matches(":focus-visible") && chooseElusiveTail()) {
+    if (!keyboardActivation && !button.matches(":focus-visible") && chooseElusiveTail()) {
       setAway(true);
       awayTimer.current = window.setTimeout(resetTail, pawConfig.elusiveTailDuration);
     }
@@ -94,7 +95,7 @@ export function SurprisePaw() {
       if (document.hidden) stop();
     }
     function effectActivated(event: Event) {
-      const { id, automatic } = (event as CustomEvent<{ id: string; automatic?: boolean }>).detail ?? {};
+      const { id, automatic } = (event as CustomEvent<EffectDetail>).detail ?? {};
       if (id === "bb") launch(automatic === true);
       else if (id === "stop") stop();
       else if (id === "catnip" && canAnimateDelights() && tailRef.current) buttonWiggle(tailRef.current);
@@ -102,7 +103,7 @@ export function SurprisePaw() {
 
     const first = window.setTimeout(() => launch(true), pawConfig.firstAutomaticDelay);
     const interval = window.setInterval(() => launch(true), pawConfig.automaticInterval);
-    window.addEventListener("beansprout:effect", effectActivated);
+    window.addEventListener(EFFECT_EVENT, effectActivated);
     reduced.addEventListener("change", motionChanged);
     document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
@@ -110,7 +111,7 @@ export function SurprisePaw() {
       window.clearInterval(interval);
       window.clearTimeout(overloadTimer.current);
       window.clearTimeout(awayTimer.current);
-      window.removeEventListener("beansprout:effect", effectActivated);
+      window.removeEventListener(EFFECT_EVENT, effectActivated);
       reduced.removeEventListener("change", motionChanged);
       document.removeEventListener("visibilitychange", visibilityChanged);
     };
@@ -125,7 +126,7 @@ export function SurprisePaw() {
         data-tail-away={away || undefined}
         data-paused={paused || undefined}
         aria-label="Wiggle Beansprout’s tail and summon a paw"
-        onClick={event => tapTail(event.currentTarget)}
+        onClick={event => tapTail(event.currentTarget, event.detail === 0)}
         onFocus={event => {
           if (event.currentTarget.matches(":focus-visible")) resetTail();
         }}
