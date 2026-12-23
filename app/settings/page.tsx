@@ -1,3 +1,4 @@
+import { BeansproutLoading } from "@/components/beansprout-loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { WorkspaceNav } from "@/components/workspace-nav";
@@ -13,7 +14,7 @@ import { AssignRecordIdsForm, PrepareWorkbookForm } from "./prepare-workbook-for
 import { WorkbookPicker } from "./workbook-picker";
 
 export default function SettingsPage() {
-  return <Suspense fallback={<p role="status">Loading settings…</p>}><OwnerSettings /></Suspense>;
+  return <Suspense fallback={<BeansproutLoading label="Loading settings…" animation="curled" />}><OwnerSettings /></Suspense>;
 }
 
 async function OwnerSettings() {

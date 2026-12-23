@@ -1,0 +1,31 @@
+// One scene per moment. Add a string for another possible reply.
+// Use \n inside a string for a two-line reply in <BeansproutLine />.
+// To add a scene, copy a block and use its key in <BeansproutLine scene="..." />.
+// Keep pet reactions short enough for the portrait bubble.
+export const dialogue = {
+  pet: ["Purr!", "Meow!", "Mrrp?", "Chin, please.", "Again!"],
+  flop: ["Flop!", "Tummy time!", "I surrender."],
+  swat: ["Bap!", "Paws off!", "Gotcha!"],
+  loaf: ["Loaf!", "Freshly baked.", "No paws here."],
+  loading: [
+    "Counting beans…",
+    "One bean, two beans…",
+    "Doing the math on my paws.",
+  ],
+  saved: ["Paw approved.", "I have permitted this.", "Filed under finest work."],
+  caughtUp: [
+    "Back to my box.",
+    "My work here is done.\nMy nap begins.",
+    "Please forward all calls to the cardboard department.",
+  ],
+  emptyMonth: ["Suspiciously quiet.", "A whole page to stretch out on."],
+  noMatches: ["I checked under the couch.", "Nothing in the box either.", "Even behind the fridge. Nothing."],
+} as const satisfies Record<string, readonly [string, ...string[]]>;
+
+export type Scene = keyof typeof dialogue;
+
+// Pick in an event handler (e.g. pickLine("pet")), never during server rendering.
+export function pickLine(scene: Scene, random = Math.random): string {
+  const lines = dialogue[scene];
+  return lines[Math.floor(random() * lines.length)];
+}

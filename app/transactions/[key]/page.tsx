@@ -1,3 +1,4 @@
+import { BeansproutLoading } from "@/components/beansprout-loading";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -9,7 +10,7 @@ import styles from "../transactions.module.css";
 
 export default function TransactionPage({ params }: { params: Promise<{ key: string }> }) {
   return (
-    <Suspense fallback={<main className={styles.page}><p role="status">Loading transaction…</p></main>}>
+    <Suspense fallback={<main className={styles.page}><BeansproutLoading label="Loading transaction…" /></main>}>
       <OwnerTransaction params={params} />
     </Suspense>
   );

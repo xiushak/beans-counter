@@ -1,3 +1,4 @@
+import { BeansproutLoading } from "@/components/beansprout-loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
@@ -7,7 +8,7 @@ import { getChartWorkspaceForOwner } from "@/lib/charts/workspace";
 
 export default function ChartsPage() {
   return (
-    <Suspense fallback={<p role="status">Loading charts…</p>}>
+    <Suspense fallback={<BeansproutLoading label="Loading charts…" animation="curled" />}>
       <OwnerCharts />
     </Suspense>
   );

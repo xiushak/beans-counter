@@ -64,7 +64,7 @@ export function InlineCategoryForm({ categories, choice, onAdded }: {
     <details>
       <summary className="cursor-pointer text-sm font-semibold">Add a category or subcategory</summary>
       <div className="mt-3">
-        <CategoryForm key={choice.category} categories={categories} initialParent={choice.category} onAdded={onAdded} />
+        <CategoryForm categories={categories} initialParent={choice.category} onAdded={onAdded} />
       </div>
     </details>
   );

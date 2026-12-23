@@ -53,8 +53,17 @@
   transform: rotate(-2deg);
 }
 
-.upright[data-petted="true"] {
+.upright[data-pose="pet"] {
   animation: lean-in 1.25s ease-in-out;
+}
+
+.upright[data-pose="swat"] {
+  animation: swat 470ms ease-out;
+}
+
+@keyframes swat {
+  30% { transform: translateX(-6%) rotate(-9deg); }
+  55% { transform: translateX(4%) rotate(5deg); }
 }
 
 .flop {
@@ -69,6 +78,7 @@
   position: absolute;
   inset-block-start: 18%;
   inset-inline-start: -0.7rem;
+  white-space: pre-line;
   padding: 0.25rem 0.55rem;
   border: 1px solid var(--border);
   border-radius: 0.7rem 0.7rem 0.2rem;
@@ -81,7 +91,7 @@
 }
 
 .purr[data-flopped="true"] {
-  inset-block-start: 40%;
+  inset-block-start: 20%;
 }
 
 @keyframes lean-in {
@@ -111,7 +121,7 @@
     transition: none;
   }
 
-  .upright[data-petted="true"],
+  .upright[data-pose],
   .flop,
   .purr {
     animation: none;

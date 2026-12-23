@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { BeansproutLine } from "@/components/beansprout-line";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
@@ -236,10 +237,10 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
             <Image src="/beansprout-nap.png" alt="Beansprout napping belly-up in her cardboard tray" width={480} height={270} unoptimized />
             <div>
               <p className="review-empty__title">{queue.items.length ? "All decisions recorded" : "No transactions need review"}</p>
-              <p className="panel-empty">Back to my box. — Beansprout</p>
+              <p className="panel-empty"><BeansproutLine scene="caughtUp" /> — Beansprout</p>
             </div>
           </div>
-        ) : <p className="panel-empty">No items match these filters.</p>}
+        ) : <p className="panel-empty">No items match these filters. <BeansproutLine scene="noMatches" /></p>}
       </section>
     </>
   );

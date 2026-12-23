@@ -1,3 +1,4 @@
+import { BeansproutLoading } from "@/components/beansprout-loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { TransactionDialogProvider } from "@/components/transactions/transaction-dialog";
@@ -6,7 +7,7 @@ import { getOwnerReviewQueue } from "@/lib/review/owner-queue";
 import { ReviewPanel } from "./review-panel";
 
 export default function ReviewPage() {
-  return <Suspense fallback={<p role="status">Loading transaction review…</p>}><OwnerReview /></Suspense>;
+  return <Suspense fallback={<BeansproutLoading label="Loading transaction review…" />}><OwnerReview /></Suspense>;
 }
 
 async function OwnerReview() {

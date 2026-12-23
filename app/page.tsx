@@ -1,3 +1,4 @@
+import { BeansproutLoading } from "@/components/beansprout-loading";
 import { childKey, parseChild } from "@/lib/reports/category-filters";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -12,7 +13,7 @@ type SearchParams = Promise<{ month?: string | string[]; card?: string | string[
 
 export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<p role="status">Loading dashboard…</p>}>
+    <Suspense fallback={<BeansproutLoading label="Loading dashboard…" />}>
       <OwnerDashboard searchParams={searchParams} />
     </Suspense>
   );

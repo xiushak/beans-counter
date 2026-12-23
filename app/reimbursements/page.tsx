@@ -1,3 +1,4 @@
+import { BeansproutLoading } from "@/components/beansprout-loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import {
@@ -11,7 +12,7 @@ const title = "Reimbursements & splits";
 
 export default function ReimbursementsPage() {
   return (
-    <Suspense fallback={<p role="status">Loading reimbursements and splits…</p>}>
+    <Suspense fallback={<BeansproutLoading label="Loading reimbursements and splits…" animation="curled" />}>
       <OwnerReimbursements />
     </Suspense>
   );

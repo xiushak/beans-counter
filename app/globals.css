@@ -571,12 +571,37 @@ body {
   z-index: -1;
   inset-inline-end: clamp(0.45rem, 2.5vw, 1.3rem);
   inset-block-end: -0.25rem;
-  width: 5.4rem;
-  height: min(100%, 6.8rem);
+  width: 7.6rem;
+  height: min(96%, 9.5rem);
+  transform-origin: 64% bottom;
   background: url("/beansprout-tail.png") right bottom / contain no-repeat;
   opacity: 0.33;
   pointer-events: none;
   content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .metric-card--emphasis::after {
+    animation: tail-flick 7s ease-in-out infinite;
+  }
+
+  @media (hover: hover) {
+    .metric-card--emphasis:hover::after {
+      animation: tail-wiggle 1.1s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes tail-flick {
+  0%, 72%, 100% { transform: rotate(0); }
+  80% { transform: rotate(-11deg); }
+  87% { transform: rotate(6deg); }
+  93% { transform: rotate(-3deg); }
+}
+
+@keyframes tail-wiggle {
+  25% { transform: rotate(-12deg); }
+  75% { transform: rotate(9deg); }
 }
 
 .metric-card h2 {

@@ -1,3 +1,4 @@
+import { BeansproutLoading } from "@/components/beansprout-loading";
 import { Choices } from "@/components/filter-choices";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -46,7 +47,7 @@ function TransactionResultLink({ transaction }: { transaction: TransactionSummar
 
 export default function TransactionsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<main className={styles.page}><p role="status">Loading transactions…</p></main>}>
+    <Suspense fallback={<main className={styles.page}><BeansproutLoading label="Loading transactions…" animation="curled" /></main>}>
       <OwnerTransactions searchParams={searchParams} />
     </Suspense>
   );

@@ -35,6 +35,11 @@ Use the map below to find the feature's UI and data service before changing shar
 
 Overview and Transactions share `components/filter-choices.tsx` and `lib/reports/category-filters.ts`. Repeated `card`, `category` (whole parent), and `child` (JSON pair of parent and subcategory) parameters preserve selections. Transactions also accepts older flat `subcategory` links. Overview uses net contributions for filter options, totals, the running total, category breakdown, and transaction list. The monthly report API retains separate gross and net figures.
 
+## Beansprout
+
+- Edit dialogue in `lib/beansprout/dialogue.ts`. Add strings to a scene for random replies or use `\n` within a reply for multiple lines. Use `<BeansproutLine scene="caughtUp" />` in JSX or `pickLine("pet")` in event handlers. Keep factual save and error messages separate.
+- Page Suspense fallbacks use `components/beansprout-loading.tsx` with `animation="biscuits"` (default) or `animation="curled"`. Register new SVG components in its animations map. Dashboard interactions live in `components/dashboard/beansprout-portrait.tsx` and `components/dashboard/surprise-paw.tsx`.
+
 ## Chart details
 
 - Charts open in View mode; timespans remain editable. Edit layout reveals card selection, independent all-card/selected-card totals, and layout controls. Save layout persists changes explicitly.

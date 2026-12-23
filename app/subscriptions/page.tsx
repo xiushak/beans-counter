@@ -1,3 +1,4 @@
+import { BeansproutLoading } from "@/components/beansprout-loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import {
@@ -9,7 +10,7 @@ const title = "Bills & subscriptions";
 
 export default function SubscriptionsPage() {
   return (
-    <Suspense fallback={<p role="status">Loading bills and subscriptions…</p>}>
+    <Suspense fallback={<BeansproutLoading label="Loading bills and subscriptions…" />}>
       <OwnerSubscriptions />
     </Suspense>
   );

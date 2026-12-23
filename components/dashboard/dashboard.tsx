@@ -1,11 +1,13 @@
 import { categoryGroups } from "@/lib/reports/category-filters";
 import type { ReactNode } from "react";
 import Form from "next/form";
+import { BeansproutLine } from "@/components/beansprout-line";
 import Link from "next/link";
 import { displayAmount } from "@/lib/format";
 import { categoryTotals, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "./beansprout-portrait";
+import { SurprisePaw } from "./surprise-paw";
 import { Choices } from "@/components/filter-choices";
 import { ContributionList } from "./contribution-list";
 import { SpendingBreakdown } from "./spending-breakdown";
@@ -96,6 +98,7 @@ function MetricCard({ month, rows, title, amountMinor, explanation }: {
   const points = totals.map((amount, day) => `${day * 300 / (totals.length - 1)},${y(amount)}`);
   return (
     <article className="metric-card metric-card--emphasis">
+      <SurprisePaw />
       <h2>{title}</h2>
       <p className="metric-card__amount">{displayAmount(amountMinor)}</p>
       {rows.length > 0 && (
@@ -164,12 +167,12 @@ export function Dashboard({ report: original, cards, categories, childKeys, sess
         ) : report.status === "empty" ? (
           <section className="report-panel report-notice" aria-labelledby="empty-heading">
             <h2 id="empty-heading">No records for this month</h2>
-            <p>Select another month to see your spending.</p>
+            <p>Select another month to see your spending. <BeansproutLine scene="emptyMonth" /></p>
           </section>
         ) : (
           <>
             {!report.contributions.net.length && hasFilters && (
-              <p className="panel-empty">No transactions match these filters.</p>
+              <p className="panel-empty">No transactions match these filters. <BeansproutLine scene="noMatches" /></p>
             )}
             <MetricCard
               month={report.month}

@@ -1,0 +1,36 @@
+.peek {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .peek {
+    display: block;
+    position: absolute;
+    inset: 0 1rem auto auto;
+    width: min(21%, 6rem);
+    pointer-events: none;
+  }
+
+  .leg {
+    transform-origin: 80px 0;
+    animation: bat 43s -33s ease-in-out infinite;
+  }
+
+  .bean {
+    transform-origin: 48px 37px;
+    animation: roll 43s -33s ease-in-out infinite;
+  }
+}
+
+@keyframes bat {
+  0%, 93%, 100% { transform: translateY(-65px); }
+  95%, 96% { transform: translateY(-18px) rotate(9deg); }
+  97% { transform: rotate(39deg); }
+  98% { transform: rotate(12deg); }
+}
+
+@keyframes roll {
+  0%, 92%, 100% { transform: translate(60px, -54px); }
+  95%, 96.5% { transform: rotate(-40deg); }
+  98%, 99% { transform: translate(-58px, 9px) rotate(-320deg); }
+}
