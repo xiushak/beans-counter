@@ -10,12 +10,14 @@ import { readReportRanges } from "@/lib/sheets/client";
 import type { ChartConfig } from "./config";
 import { buildChartDataset } from "./dataset";
 import type { ChartDataset } from "./series";
+import { chartToday } from "./ranges";
 
 const CONFIG_RANGE = "'Dashboard Config'!A1:B2";
 
 type SavedLayout = { revision: string; charts: ChartConfig[] };
 
 export type ChartWorkspace = {
+  today: string;
   source: "fixture" | "sheets";
   dataset: ChartDataset | null;
   layout: SavedLayout | null;
@@ -45,8 +47,10 @@ export async function getChartWorkspaceForOwner(): Promise<ChartWorkspace | null
   const source = await getOwnerWorkbookSource();
   if (source.kind === "signed-out") return null;
   const now = new Date();
+  const today = chartToday(now);
   if (source.kind === "fixture") {
     return {
+      today,
       source: "fixture",
       dataset: buildChartDataset(monthlyReportFixture, now, "fixture"),
       layout: null,
@@ -63,11 +67,12 @@ export async function getChartWorkspaceForOwner(): Promise<ChartWorkspace | null
       getWorkbookWriteAccess(source.owner).then(Boolean),
     ]);
     return {
+      today,
       source: "sheets",
       dataset,
       layout,
       canSave: dataset !== null && layout !== null && canWrite,
     };
   }
-  return { source: "sheets", dataset: null, layout: null, canSave: false };
+  return { today, source: "sheets", dataset: null, layout: null, canSave: false };
 }

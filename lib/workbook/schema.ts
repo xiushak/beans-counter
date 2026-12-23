@@ -1,5 +1,6 @@
 import type { ChartConfig } from "../charts/config";
 import { chartBucketStarts } from "../charts/series";
+import { chartToday, resolveChartRange } from "../charts/ranges";
 import { isIsoDay, isMonth } from "../reports/date-filters";
 import { MAX_RULE_SUBCATEGORY_LENGTH } from "../review/merchant-rules";
 import { isDecision, type DecisionKind, type ReviewSnapshot } from "../review/queue";
@@ -59,15 +60,29 @@ export function parseChartConfigs(value: unknown): ChartConfig[] | null {
   const ids = new Set<string>();
 
   for (const chart of value) {
-    if (!isObject(chart) || !permittedKeys(chart, ["id", "title", "metric", "period", "start", "end", "kind", "category", "card"])) return null;
-    const { id, title, metric, period, start, end, kind, category, card } = chart;
+    if (!isObject(chart) || !permittedKeys(chart, ["id", "title", "metric", "period", "start", "end", "kind", "category", "card", "cards", "showTotal", "showSelectedTotal", "relative"])) return null;
+    const { id, title, metric, period, start, end, kind, category, card, cards, showTotal, showSelectedTotal, relative } = chart;
     if (!isUuid(id) || ids.has(id) || !limitedText(title, 80) || !title.trim() ||
         (metric !== "gross" && metric !== "net") ||
         (period !== "day" && period !== "week" && period !== "month" && period !== "year") ||
         !isIsoDay(start) || !isIsoDay(end) || start > end ||
-        (kind !== undefined && kind !== "bar" && kind !== "line") ||
+        (kind !== undefined && kind !== "bar" && kind !== "line" && kind !== "combo") ||
         (category !== undefined && (metric !== "net" || !limitedText(category, MAX_CATEGORY_LENGTH))) ||
         (card !== undefined && (!limitedText(card, 300) || !card.trim()))) return null;
+
+    if (cards !== undefined && (card !== undefined || (cards !== "all" &&
+        (!Array.isArray(cards) || cards.length > 100 ||
+          cards.some((value) => !limitedText(value, 300) || !value.trim()) || new Set(cards).size !== cards.length)))) return null;
+    if ((showTotal !== undefined && typeof showTotal !== "boolean") ||
+        (showSelectedTotal !== undefined && typeof showSelectedTotal !== "boolean")) return null;
+    let parsedRelative: ChartConfig["relative"];
+    if (relative !== undefined) {
+      if (!isObject(relative) || !permittedKeys(relative, ["count", "unit"])) return null;
+      const { count, unit } = relative;
+      if (typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > 10_000 ||
+          (unit !== "day" && unit !== "week" && unit !== "month" && unit !== "year")) return null;
+      parsedRelative = { count, unit };
+    }
 
     ids.add(id);
     charts.push({
@@ -75,6 +90,10 @@ export function parseChartConfigs(value: unknown): ChartConfig[] | null {
       ...(kind === undefined ? {} : { kind }),
       ...(typeof category === "string" && category.trim() ? { category: category.trim() } : {}),
       ...(card === undefined ? {} : { card }),
+      ...(cards === undefined ? {} : { cards: cards as "all" | string[] }),
+      ...(showTotal === undefined ? {} : { showTotal }),
+      ...(showSelectedTotal === undefined ? {} : { showSelectedTotal }),
+      ...(parsedRelative === undefined ? {} : { relative: parsedRelative }),
     });
   }
 
@@ -165,7 +184,10 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       const { expectedRevision } = payload;
       const charts = parseChartConfigs(payload.charts);
       // Apply the bucket limit at save time so older layouts can still be opened and repaired.
-      if (!(expectedRevision === "" || isUuid(expectedRevision)) || !charts || charts.some((chart) => !chartBucketStarts(chart))) return null;
+      if (!(expectedRevision === "" || isUuid(expectedRevision)) || !charts || charts.some((chart) => {
+        const range = resolveChartRange(chart, chartToday());
+        return !range || !chartBucketStarts({ ...chart, ...range });
+      })) return null;
       return { requestId, type, payload: { expectedRevision, charts } };
     }
     case "review.decide": {
