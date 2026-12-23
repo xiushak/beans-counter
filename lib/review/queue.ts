@@ -36,6 +36,7 @@ export function reviewTransactionKey(item: ReviewItem): string | undefined {
 }
 
 export type ReviewQueue = { source: QueueSource; status: "ready" | "unavailable"; decisionHistory: "available" | "unavailable"; items: ReviewItem[]; canRecord?: boolean;
+  venmo?: import("./venmo").VenmoQueue;
   ruleEditor?: { categories: RuleCategory[]; rules: MerchantRule[]; canAdd: boolean };
 };
 
