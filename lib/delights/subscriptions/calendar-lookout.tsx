@@ -2,19 +2,22 @@ import { useState, type ButtonHTMLAttributes, type CSSProperties } from "react";
 import { BeansproutLine } from "../beansprout-line";
 import { pickLine } from "../dialogue";
 import { Accountant } from "./easter-eggs/accountant";
-import { AuditBoard, DeskCalendar, TunaApplication, Yarn } from "./easter-eggs/props";
+import { AuditBoard, DeskCalendar, DeliveryApplication, Yarn } from "./easter-eggs/props";
+import type { Delivery } from "./procedures";
 import styles from "./easter-eggs/desk.module.css";
 
+const deliveryScenes = { tuna: "forbiddenTuna", egg: "forbiddenEgg", yogurt: "forbiddenYogurt" } as const;
 const scenes = {
   nine: "boxClub",
   audit: "catAudit",
   yarn: "yarnTrouble",
-  tuna: "forbiddenTuna",
+
   calendar: "calendarAttack",
 } as const;
 
-type Performance = keyof typeof scenes;
+type Performance = keyof typeof scenes | "tuna";
 type LookoutProps = {
+  delivery: Delivery;
   effect: Performance | null;
   durationMs: number;
   motion: boolean;
@@ -25,7 +28,7 @@ type LookoutProps = {
 };
 
 // These are stage props. No schedule records, form controls or save handlers belong here.
-function Paperwork({ effect }: { effect: Performance }) {
+function Paperwork({ effect, delivery }: { effect: Performance; delivery: Delivery }) {
   if (effect === "nine") return <div className={styles.card}>
     <small>Pretend membership</small>
     <strong>Premium Cardboard Box Membership</strong>
@@ -33,24 +36,25 @@ function Paperwork({ effect }: { effect: Performance }) {
   </div>;
   if (effect === "tuna") return <div className={styles.card}>
     <small>Make-believe · Beansprout</small>
-    <strong>Unlimited Tuna Delivery</strong>
+    <strong>Unlimited {{ tuna: "Tuna", egg: "Egg", yogurt: "Yogurt" }[delivery]} Delivery</strong>
     <span>999 beans/month · Daily delivery</span>
   </div>;
   return <small>{{ audit: "Cat audit · Official nonsense", yarn: "Yarn trouble", calendar: "Calendar attack" }[effect]}</small>;
 }
 
-export function CalendarLookout({ effect, durationMs, motion, idle, buttonProps, onCalendar, onDismiss }: LookoutProps) {
+export function CalendarLookout({ delivery, effect, durationMs, motion, idle, buttonProps, onCalendar, onDismiss }: LookoutProps) {
+  const scene = effect === "tuna" ? delivery : effect;
   const [pet, setPet] = useState("");
   return <div className={styles.lookout}>
     <div className={styles.desk} data-scene={effect ?? "rest"} data-motion={motion} data-idle={idle}
       style={{ "--act": `${durationMs}ms` } as CSSProperties}>
       <div className={styles.stage}>
-        <svg key={effect ?? pet} viewBox="0 0 164 112" aria-hidden="true" stroke="#493b35"
+        <svg key={scene ?? pet} viewBox="0 0 164 112" aria-hidden="true" stroke="#493b35"
           strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
           <ellipse cx="84" cy="97" rx="80" ry="6" fill="#79503920" stroke="none" />
           {(!effect || effect === "calendar") && <DeskCalendar loose={!!effect} />}
           {effect === "audit" && <AuditBoard />}
-          {effect === "tuna" && <TunaApplication />}
+          {effect === "tuna" && <DeliveryApplication delivery={delivery} />}
           <g className={!effect && pet ? styles.pet : undefined}>
             <Accountant audit={effect === "audit"} box={effect === "nine"}
               stamp={effect === "audit" || effect === "tuna"} watch={!effect} />
@@ -65,10 +69,10 @@ export function CalendarLookout({ effect, durationMs, motion, idle, buttonProps,
         {(!effect || effect === "calendar") && <button className={styles.calendar} type="button"
           aria-label="Turn Beansprout’s desk calendar" onClick={onCalendar} />}
       </div>
-      <div className={styles.copy} key={effect}>
+      <div className={styles.copy} key={scene}>
         {effect ? <>
-          <Paperwork effect={effect} />
-          <em className={styles.punchline}><BeansproutLine scene={scenes[effect]} /></em>
+          <Paperwork delivery={delivery} effect={effect} />
+          <em className={styles.punchline}><BeansproutLine scene={effect === "tuna" ? deliveryScenes[delivery] : scenes[effect]} /></em>
         </> : <>
           <small>Keeper of the Calendar</small>
           <em>{pet || "I keep a very tight nap schedule."}</em>

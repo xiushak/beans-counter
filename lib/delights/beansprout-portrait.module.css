@@ -65,7 +65,7 @@
 .upright[data-pose="swat"] { animation: swat 470ms ease-out; }
 .upright[data-pose="headTilt"] { animation: consider var(--pose-duration) ease-in-out; }
 .upright[data-pose="pspsps"] { animation: approach var(--pose-duration) ease-in-out; }
-.upright[data-pose="tuna"] { animation: track-fish var(--pose-duration) ease-in-out; }
+.upright:is([data-pose="tuna"], [data-pose="egg"], [data-pose="yogurt"]) { animation: track-fish var(--pose-duration) ease-in-out; }
 .upright[data-pose="catnip"] { animation: excited 450ms ease-in-out 3; }
 .upright[data-pose="meow"] { animation: meow var(--pose-duration) ease-in-out; }
 
@@ -202,9 +202,11 @@
 
 .purr {
   position: absolute;
-  inset-block-start: 18%;
-  inset-inline-start: -0.7rem;
-  max-width: min(100%, 11rem);
+  inset-block-end: calc(100% + .5rem);
+  inset-inline-start: 0;
+  width: max-content;
+  max-width: 100%;
+  line-height: 1.25;
   white-space: pre-line;
   overflow-wrap: break-word;
   padding: 0.25rem 0.55rem;
@@ -218,14 +220,35 @@
   animation: purr var(--pose-duration) ease-out both;
 }
 
-.purr[data-flopped="true"] { inset-block-start: 20%; }
 .purr[data-side-eye="true"] {
-  inset-block-start: 10%;
   color: #803a31;
   background: #fff0dd;
   border: 1px solid #b97f65;
   font: 700 .95rem/1.2 Georgia, serif;
 }
+
+/* Leave room for speech without moving the filters when a reply appears. */
+.portrait[data-side="false"] {
+  padding-block-start: 5rem;
+  width: min(100%, 11rem);
+  justify-self: center;
+}
+
+.portrait[data-side="true"] {
+  --bubble-space: 8rem;
+  width: clamp(6rem, 12vw, 8rem);
+  margin-inline-start: var(--bubble-space);
+}
+
+.portrait[data-side="true"] .purr {
+  inset-block: 18% auto;
+  inset-inline-start: auto;
+  inset-inline-end: calc(100% + .25rem);
+  max-width: calc(var(--bubble-space) - .25rem);
+}
+
+.portrait[data-side="true"] .purr[data-flopped="true"] { inset-block-start: 20%; }
+.portrait[data-side="true"] .purr[data-side-eye="true"] { inset-block-start: 10%; }
 
 @keyframes lean-in {
   35%, 65% { transform: translateY(-2%) rotate(-5deg); }
@@ -240,7 +263,13 @@
 
 @media (max-width: 34rem) {
   .portrait::before { inset-block-end: 0.4rem; }
-  .purr { inset-inline-start: 0; font-size: .78rem; }
+  .purr { font-size: .78rem; }
+  .portrait[data-side="false"] { padding-block-start: 6rem; }
+  .portrait[data-side="false"] .purr {
+    max-width: calc(100% + .75rem);
+    padding-inline: .35rem;
+    font-size: .78rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

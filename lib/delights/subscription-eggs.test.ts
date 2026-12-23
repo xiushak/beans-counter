@@ -2,8 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { classicCollection, type SubscriptionEggId } from "./easter-eggs/registry";
 import { listenForShortcuts } from "./easter-eggs/shortcuts";
-import { canUnwind, countPets, officeCollection, officeTiming } from "./subscriptions/procedures";
+import { canUnwind, countPets, nextDelivery, type Delivery, officeCollection, officeTiming } from "./subscriptions/procedures";
 import { motionAllowed } from "./shared/motion";
+
+test("forbidden deliveries start with tuna and wrap after yogurt", () => {
+  let delivery: Delivery | null = null;
+  for (const expected of ["tuna", "egg", "yogurt", "tuna"]) {
+    delivery = nextDelivery(delivery);
+    assert.equal(delivery, expected);
+  }
+});
 
 test("the department menu and keyboard reach the same local performances and clean up on exit", async t => {
   class Target extends EventTarget {

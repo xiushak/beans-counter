@@ -20,7 +20,7 @@ function typeSequence(input: string, gap = 100, at = 1000) {
 test("every registered shortcut is unique and recognized case-insensitively", () => {
   assert.equal(new Set(easterEggs.map(egg => egg.id)).size, easterEggs.length);
   assert.equal(new Set(easterEggs.map(egg => egg.shortcut)).size, easterEggs.length);
-  assert.equal(easterEggs.length, 10);
+  assert.equal(easterEggs.length, 12);
   for (const egg of easterEggs) {
     const result = typeSequence(egg.shortcut.toUpperCase());
     assert.deepEqual(result.effects, [egg.id]);

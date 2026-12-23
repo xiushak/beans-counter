@@ -1,3 +1,4 @@
+import type { Delivery } from "../procedures";
 import styles from "./desk.module.css";
 
 export function DeskCalendar({ loose }: { loose: boolean }) {
@@ -39,11 +40,11 @@ export function Yarn() {
   </>;
 }
 
-export function TunaApplication() {
+export function DeliveryApplication({ delivery }: { delivery: Delivery }) {
   return <g className={styles.form}>
     <path fill="#fff9ec" d="M104 35H151L155 92Q130 97 104 94Z" />
     <path d="M111 43H144M111 48H125M111 76H146M111 81H135" stroke="#bf9b81" />
-    <image href="/delights/beansprout-tuna.svg" x="107" y="50" width="43" height="23" />
+    <image href={`/delights/beansprout-${delivery}.svg`} x="107" y="50" width="43" height="23" />
     <path d="M113 90Q126 80 122 89Q132 81 129 89L146 87" stroke="#597f82" strokeWidth="1.3" fill="none" />
   </g>;
 }

@@ -17,7 +17,7 @@ export const portraitArtwork = {
 } as const;
 
 const shortcutPoses: Readonly<Record<string, Pose>> = {
-  loaf: "loaf", meow: "meow", pspsps: "pspsps", tuna: "tuna",
+  loaf: "loaf", meow: "meow", pspsps: "pspsps", tuna: "tuna", egg: "egg", yogurt: "yogurt",
   catnip: "catnip", sleep: "sleeping", boop: "boop",
 };
 

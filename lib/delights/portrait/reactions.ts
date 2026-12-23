@@ -30,6 +30,8 @@ export const reactionConfig = {
   meow: { durationMs: 2400, priority: 60 },
   pspsps: { durationMs: 2800, priority: 60 },
   boop: { durationMs: 2400, priority: 60 },
+  egg: { durationMs: 4400, priority: 60 },
+  yogurt: { durationMs: 4400, priority: 60 },
   tuna: { durationMs: 4400, priority: 60 },
   catnip: { durationMs: 3600, priority: 60 },
 } as const;

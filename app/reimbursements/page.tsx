@@ -111,8 +111,8 @@ async function OwnerReimbursements() {
                   {totals.received === null ? "No amounts recorded" : `${completed.length} of ${charges.length} completed`}
                 </p>
               </div>
-              <div className="ml-auto w-[clamp(6rem,12vw,8rem)]">
-                <BeansproutPortrait filterKey="reimbursements" />
+              <div className="ml-auto">
+                <BeansproutPortrait filterKey="reimbursements" sideBubble />
               </div>
             </article>
           </div>
