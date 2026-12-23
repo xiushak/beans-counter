@@ -1,0 +1,15 @@
+.button {
+  position: fixed;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 3;
+  padding: 2px;
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+  filter: drop-shadow(0 2px 3px rgb(48 42 40 / 10%));
+}
+
+.button:hover {
+  color: var(--accent);
+}
