@@ -47,7 +47,7 @@ export function ConfirmedDelights() {
             <path d="M53 60v23" stroke="#856147" />
             <g className={styles.stamp} fill="#a65344" transform="translate(70 62)"><ellipse cx="-7" cy="-6" rx="2.4" ry="3.4"/><ellipse cx="0" cy="-9" rx="2.4" ry="3.4"/><ellipse cx="7" cy="-6" rx="2.4" ry="3.4"/><path d="M-7 5q7-13 14 0 0 7-7 4-7 3-7-4z"/></g>
           </svg>
-          <span className={styles.label}><strong>{notice.category || "Usual category"}</strong><BeansproutLine scene="sorted" /></span>
+          <span className={styles.label}><strong>{notice.source === "rule" ? "Rule: " : ""}{[notice.category, notice.subcategory].filter(Boolean).join(" · ") || "Usual category"}</strong><BeansproutLine scene="sorted" /></span>
         </> : <>
           <svg viewBox="0 0 100 86" className={styles.sortBox} aria-hidden="true">
             <rect x="15" y="10" width="70" height="66" rx="5" fill="#bc825e" stroke="#805b45" />

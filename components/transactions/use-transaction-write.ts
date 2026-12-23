@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { SaveError, saveWorkbookEdit } from "@/lib/workbook/save";
+import { categoryDelightForEdit, celebrateConfirmedSave } from "@/lib/delights/contextual/receipts";
 import type { WorkbookEdit } from "@/lib/workbook/schema";
 import type { TransactionSaveFeedback } from "./save-status";
 
@@ -25,9 +26,12 @@ export function useTransactionWrite() {
     setBusy(true);
     setFeedback(null);
     try {
-      const receipt = await saveWorkbookEdit({ ...edit, requestId: lastRequest.current.id });
+      const request = { ...edit, requestId: lastRequest.current.id };
+      const receipt = await saveWorkbookEdit(request);
       lastRequest.current = null;
       setFeedback({ message: successMessage, receiptId: receipt.id });
+      const delight = categoryDelightForEdit(request, receipt);
+      if (delight) celebrateConfirmedSave(delight);
       return receipt;
     } catch (error) {
       setFeedback(error instanceof SaveError ? { message: error.message, conflict: error.status === 409 } :

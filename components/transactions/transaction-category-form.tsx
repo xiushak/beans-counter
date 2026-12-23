@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { celebrateConfirmedSave } from "@/lib/delights/contextual/receipts";
 import { CategoryFields, InlineCategoryForm, useCategoryChoices } from "@/components/category-selection";
 import type { CategoryOverride, CategorySelection } from "@/lib/transactions/category-overrides";
 import { updateTransactionDraft, type TransactionDraft } from "@/lib/transactions/draft";
@@ -51,7 +50,6 @@ export function TransactionCategoryForm({ editor, available, category, subcatego
       payload: { transactionId: draft.base.transactionId, category, subcategory, expectedRevision: draft.base.override.revision },
     }, category ? "Category saved for this transaction." : "The usual category now applies.");
     if (receipt) {
-      celebrateConfirmedSave({ kind: "category", id: receipt.id, category });
       setDraft(undefined);
       setSubmitted(draft);
       onSaved();
