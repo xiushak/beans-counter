@@ -121,7 +121,7 @@ export function BatScene({ bat, onComplete }: { bat: BatSpec; onComplete: (id: n
     const resize = new ResizeObserver(handleResize);
     resize.observe(scene);
 
-    function tick(now: number) {
+    const tick = (now: number) => {
       const dt = last === undefined ? 0 : Math.min(timing.maxFrameSeconds, Math.max(0, (now - last) / 1000));
       last = now;
       const nextAge = age + dt;
@@ -168,7 +168,7 @@ export function BatScene({ bat, onComplete }: { bat: BatSpec; onComplete: (id: n
       }
 
       frame = requestAnimationFrame(tick);
-    }
+    };
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
