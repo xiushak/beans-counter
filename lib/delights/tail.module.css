@@ -16,6 +16,7 @@
   pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
+  transition: translate 280ms ease-in-out;
   border: 0;
   padding: 0;
 }
@@ -32,7 +33,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .trigger { display: none; }
+  .trigger { display: none; transition: none; }
   .flick::after {
     content: "";
     z-index: -1;
@@ -49,6 +50,23 @@
       animation: tail-wiggle 1.1s ease-in-out infinite;
     }
   }
+
+  /* Slip below the bottom edge, then pop out a little to the left. The same
+     button stays in the DOM so its accessible name and focus remain stable. */
+  .flick .trigger[data-tail-away] {
+    translate: -66% 0;
+    animation: tail-evade 520ms ease-in-out both;
+  }
+
+  .flick .trigger[data-paused] { animation-play-state: paused; }
+}
+
+@keyframes tail-evade {
+  0% { transform: translateX(0) rotate(0); }
+  30%, 48% { transform: translateY(105%) rotate(9deg); }
+  78% { transform: translateX(0) rotate(-15deg); }
+  91% { transform: translateX(0) rotate(7deg); }
+  100% { transform: translateX(0) rotate(0); }
 }
 
 @keyframes tail-flick {

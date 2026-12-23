@@ -7,6 +7,22 @@ export const dialogue = {
   flop: ["Flop!", "Tummy time!", "I surrender."],
   swat: ["Bap!", "Paws off!", "Gotcha!"],
   loaf: ["Loaf!", "Freshly baked.", "No paws here."],
+  overload: ["WHO AUTHORIZED THIS?", "TOO MANY BEANS.", "I HAVE LOST CONTROL.", "MY ACCOUNTING!", "THIS IS A WORKPLACE."],
+  stretch: ["Biiiiig stretch.", "Another day. Another bean.", "Breakfast first."],
+  yawn: ["Mrrr…", "I am on my break.", "Time for a little nap."],
+  demands: ["PET ME", "TREATS?", "FEED ME", "MORE BOXES", "TUNA PLEASE", "UNION BREAK", "LESS WORK", "HIRE MORE CATS", "I REQUIRE ATTENTION"],
+  grooming: ["One moment, please.", "Professional standards."],
+  headTilt: ["Hmm?", "Tell me more.", "Most intriguing."],
+  napInterrupted: ["Excuse me?", "I was BUSY.", "The audacity.", "You have disturbed the accountant.", "This better be important.", "I will remember this.", "BOMBASTIC SIDE EYE.", "My lawyer will hear about this."],
+  blep: ["blep.", "What?", "Nothing to see here.", "You saw nothing."],
+  meow: ["Meow.", "Mrrrp?", "MEOW!", "Meeeeeeeeow.", "Yes, human?"],
+  pspsps: ["Did you call me?", "Mrrp?", "You rang?"],
+  boop: ["Boop!", "Mrrp!", "Again.", "Permitted."],
+  tuna: ["TUNA?", "I smell something.", "For me?"],
+  catnip: ["I AM SPEED.", "THE BEANS ARE ALIVE.", "A perfectly normal Tuesday."],
+  sorted: ["Into the box.", "A well-sorted bean.", "Filed with extreme precision."],
+  detective: ["Interesting.", "Very suspicious.", "I have questions.", "Enhance.", "The plot thickens."],
+  detectiveRecorded: ["Filed for further investigation.", "Another clue.", "I have examined the evidence."],
   loading: [
     "Counting beans…",
     "One bean, two beans…",
@@ -25,7 +41,8 @@ export const dialogue = {
 export type Scene = keyof typeof dialogue;
 
 // Pick in an event handler (e.g. pickLine("pet")), never during server rendering.
-export function pickLine(scene: Scene, random = Math.random): string {
-  const lines = dialogue[scene];
+export function pickLine(scene: Scene, random = Math.random, previous?: string): string {
+  const all: readonly string[] = dialogue[scene];
+  const lines = previous && all.length > 1 ? all.filter(line => line !== previous) : all;
   return lines[Math.floor(random() * lines.length)];
 }

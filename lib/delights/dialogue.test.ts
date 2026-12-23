@@ -11,3 +11,7 @@ test("each scene can select every complete reply, including line breaks", () => 
     });
   }
 });
+
+test("a previous line can be excluded without losing other replies", () => {
+  assert.notEqual(pickLine("pet", () => 0, dialogue.pet[0]), dialogue.pet[0]);
+});

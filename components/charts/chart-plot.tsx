@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { ChartInspector } from "@/lib/delights/contextual/chart-inspector";
 import type { ChartConfig } from "@/lib/charts/config";
 import type { PlotSeries } from "@/lib/charts/plot-series";
 import { dateFromIso } from "@/lib/charts/series";
@@ -133,7 +134,7 @@ export function ChartPlot({ chart, series }: { chart: ChartConfig; series: PlotS
   const ticks = Array.from({ length: 5 }, (_, index) => max - (max - min) * index / 4);
 
   return (
-    <>
+    <ChartInspector>
       {recorded ? <figure className={styles.figure} aria-label={`${chart.title}: spending in USD. Exact amounts are in the data table below.`}>
         <div className={styles.plot}>
           <div className={styles.axis} aria-hidden="true">{ticks.map((value, index) => <span key={index}>{formatAmount(value)}</span>)}</div>
@@ -161,6 +162,6 @@ export function ChartPlot({ chart, series }: { chart: ChartConfig; series: PlotS
           </table>
         </div>
       </details>
-    </>
+    </ChartInspector>
   );
 }

@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
+import { ReviewDetective } from "@/lib/delights/contextual/review-detective";
+import { celebrateConfirmedSave } from "@/lib/delights/contextual/receipts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
@@ -28,6 +30,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
   const [drafts, setDrafts] = useState<Record<string, ReviewDraft>>({});
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [detecting, setDetecting] = useState<string | null>(null);
   const inFlight = useRef(false);
 
   const refreshButton = (
@@ -93,7 +96,8 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
     inFlight.current = true;
     setSubmitting(itemKey);
     try {
-      await saveWorkbookEdit(edit);
+      const receipt = await saveWorkbookEdit(edit);
+      celebrateConfirmedSave({ kind: "review", id: receipt.id });
       updateDraft(itemKey, (current) => {
         const pending = { ...current.pending };
         delete pending[fingerprint];
@@ -161,7 +165,10 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
         <p role="status" className="mb-3 text-sm">{submitting !== null ? "Submitting decision…" : message}</p>
         {items.length ? <div className="grid gap-3">
           {items.map(({ item, itemKey, key, draft, hasPending, transactionKey }) => (
-            <details key={key} className="contributions">
+            <details key={key} className="contributions" onToggle={event => {
+              if (event.currentTarget.open) setDetecting(key);
+              else setDetecting(current => current === key ? null : current);
+            }}>
               <summary className="contributions__summary">
                 <span className="break-words">
                   {item.merchant || "Unlabeled transaction"}
@@ -176,6 +183,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                 <span>{money.format(item.amountMinor / 100)}</span><span aria-hidden="true" className="contributions__chevron" />
               </summary>
               <div className="px-3 py-4 grid gap-3 text-sm">
+                {detecting === key && <ReviewDetective />}
                 {item.recordedDecision && <div><strong>Recorded proposal</strong>
                   <p className="capitalize">{item.recordedDecision.decision} · <time dateTime={item.recordedDecision.decidedAt}>{item.recordedDecision.decidedAt.slice(0, 10)}</time></p>
                   {item.recordedDecision.note && <p className="whitespace-pre-wrap break-words">{item.recordedDecision.note}</p>}
