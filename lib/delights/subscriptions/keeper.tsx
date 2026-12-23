@@ -6,7 +6,7 @@ import { useSecretMenu } from "../easter-eggs/secret-menu";
 import { activeDialog, listenForShortcuts } from "../easter-eggs/shortcuts";
 import { canAnimateDelights, motionPreference } from "../shared/motion";
 import { CalendarLookout } from "./calendar-lookout";
-import { countPets, officeCollection, officeTiming } from "./procedures";
+import { countPets, nextDelivery, type Delivery, officeCollection, officeTiming } from "./procedures";
 
 function observeMotion(update: () => void) {
   const media = motionPreference();
@@ -25,11 +25,14 @@ export function useOfficeMotion() {
 // This component deliberately has no access to the schedule or save handlers.
 export function Keeper({ motion }: { motion: boolean }) {
   const [effect, setEffect] = useState<SubscriptionEggId | null>(null);
+  const [delivery, setDelivery] = useState<Delivery | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [pet] = useState(countPets);
   const dismiss = useCallback(() => setEffect(null), []);
   const collection = useMemo(() => officeCollection(id => {
-    if (!document.hidden) setEffect(id);
+    if (document.hidden) return;
+    if (id === "tuna") setDelivery(nextDelivery);
+    setEffect(id);
   }), []);
 
   useEffect(() => {
@@ -39,7 +42,7 @@ export function Keeper({ motion }: { motion: boolean }) {
     if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) {
       stage.current.scrollIntoView({ block: "nearest", behavior: "instant" });
     }
-  }, [effect]);
+  }, [effect, delivery]);
 
   const { triggerProps, menu } = useSecretMenu(() => {
     if (pet(performance.now())) collection.dispatch("nine");
@@ -66,11 +69,11 @@ export function Keeper({ motion }: { motion: boolean }) {
     if (!effect) return;
     const timer = window.setTimeout(dismiss, durationMs);
     return () => window.clearTimeout(timer);
-  }, [effect, durationMs, dismiss]);
+  }, [effect, delivery, durationMs, dismiss]);
 
   return <div ref={stage}>
     <CalendarLookout buttonProps={triggerProps} onCalendar={() => collection.dispatch("calendar")}
-      effect={effect} motion={motion} idle={motion && !effect && !menu}
+      delivery={delivery ?? "tuna"} effect={effect} motion={motion} idle={motion && !effect && !menu}
       durationMs={durationMs} onDismiss={dismiss} />
     {menu}
   </div>;

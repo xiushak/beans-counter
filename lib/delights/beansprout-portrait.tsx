@@ -13,10 +13,10 @@ const poseSprite = {
 } as const;
 
 const announcedPoses = new Set<Pose>([
-  "pet", "flop", "swat", "loaf", "meow", "pspsps", "boop", "tuna", "catnip",
+  "pet", "flop", "swat", "loaf", "meow", "pspsps", "boop", "tuna", "egg", "yogurt", "catnip",
 ]);
 
-export function BeansproutPortrait({ filterKey }: { filterKey?: string }) {
+export function BeansproutPortrait({ filterKey, sideBubble = false }: { filterKey?: string; sideBubble?: boolean }) {
   const { reaction, petBeansprout } = usePortraitReactions(filterKey);
   const { triggerProps, menu } = useSecretMenu(petBeansprout, classicCollection);
   const { pose, serial, text } = reaction;
@@ -27,7 +27,7 @@ export function BeansproutPortrait({ filterKey }: { filterKey?: string }) {
   const duration = { "--pose-duration": `${reactionConfig[pose].durationMs}ms` } as CSSProperties;
 
   return (
-    <div className={styles.portrait} data-reaction={pose}>
+    <div className={styles.portrait} data-reaction={pose} data-side={sideBubble}>
       <button
         {...triggerProps}
         type="button"

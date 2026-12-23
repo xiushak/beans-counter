@@ -21,11 +21,11 @@ Add a scene in `dialogue.ts`, then a named reaction in the portrait state module
 
 Add an action and description to `easter-eggs/registry.ts`. The same registry feeds the secret menu. Add an effect consumer for its ID and deterministic tests for recognition and cleanup. Keep the sequence buffer bounded, don't respond in editing controls and dialogs, and make long effects cancellable.
 
-On the dashboard, type `bb`, `meow`, `zoomies`, `loaf`, `pspsps`, `tuna`, `beans`, `catnip`, `sleep`, or `boop`. Hold Beansprout for 650 ms for the secret menu; desktop users can right-click or focus the portrait and press Shift+Enter. Escape stops large effects and closes the menu.
+On the dashboard, type `bb`, `meow`, `zoomies`, `loaf`, `pspsps`, `tuna`, `egg`, `yogurt`, `beans`, `catnip`, `sleep`, or `boop`. Hold Beansprout for 650 ms for the secret menu; desktop users can right-click or focus the portrait and press Shift+Enter. Escape stops large effects and closes the menu.
 
 ## Keeper of the Calendar
 
-Subscriptions mounts its own collection in `subscriptions/keeper.tsx`. The Bean Department opens with the same gestures as the portrait. Type `nine` (or pet nine times in 5.5 seconds), `audit`, `yarn`, `tuna`, or `calendar` (or tap the calendar). Escape or the close button ends a performance. The classic collection still owns the fish on Overview and Reimbursements.
+Subscriptions mounts its own collection in `subscriptions/keeper.tsx`. The Bean Department opens with the same gestures as the portrait. Type `nine` (or pet nine times in 5.5 seconds), `audit`, `yarn`, `tuna`, or `calendar` (or tap the calendar). Escape or the close button ends a performance. Each Forbidden Subscription request cycles through tuna, egg, then yogurt. Overview and Reimbursements share all three individual treat shortcuts.
 
 For another page, define typed entries in `easter-eggs/registry.ts`, pass the same collection to `useSecretMenu` and `listenForShortcuts`, and return the listener cleanup from the mounting effect. Keep local dispatch independent of the dashboard event. Set durations in the registry, tap thresholds and rare drawer odds in `subscriptions/procedures.ts`, and poses and choreography in `subscriptions/easter-eggs/`. The lookout accepts only visual props. Never pass it a save function.
 

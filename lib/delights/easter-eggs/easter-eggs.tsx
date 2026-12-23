@@ -42,9 +42,9 @@ function Zoomies({ reduced }: { reduced: boolean }) {
   </div>;
 }
 
-function Tuna({ reduced }: { reduced: boolean }) {
-  return <div className={styles.tuna} data-reduced={reduced}>
-    <Image src="/delights/beansprout-tuna.svg" width={100} height={54} alt="" loading="eager" unoptimized draggable={false} />
+function Treat({ food, reduced }: { food: "tuna" | "egg" | "yogurt"; reduced: boolean }) {
+  return <div className={styles.treat} data-food={food} data-reduced={reduced}>
+    <Image src={`/delights/beansprout-${food}.svg`} width={100} height={54} alt="" loading="eager" unoptimized draggable={false} />
   </div>;
 }
 
@@ -126,6 +126,8 @@ export function EasterEggs() {
       switch (detail.id) {
         case "zoomies":
         case "beans":
+        case "egg":
+        case "yogurt":
         case "tuna":
           startVisual(detail.id);
           break;
@@ -168,7 +170,9 @@ export function EasterEggs() {
       {visuals.map(visual => {
         switch (visual.id) {
           case "zoomies": return <Zoomies key={visual.token} reduced={visual.reduced} />;
-          case "tuna": return <Tuna key={visual.token} reduced={visual.reduced} />;
+          case "egg":
+          case "yogurt":
+          case "tuna": return <Treat food={visual.id} key={visual.token} reduced={visual.reduced} />;
           case "beans": return <Rain key={visual.token} visual={visual} />;
         }
       })}
