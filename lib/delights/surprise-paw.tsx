@@ -1,11 +1,76 @@
+"use client";
+
+import { useEffect, useState, type CSSProperties } from "react";
 import styles from "./surprise-paw.module.css";
 
+const colors = ["#f6ad79", "#a3d8a0", "#f5cf69", "#ed94ac", "#bca9fc", "#83d8df"];
+
+function randomBat(id: number) {
+  // Rotate the entire scene so the local positive Y axis always points inward.
+  const edge = Math.floor(Math.random() * 4);
+  const position = `calc(50px + (100% - 100px) * ${Math.random()})`;
+  const style = {
+    left: [position, "100%", position, "0%"][edge],
+    top: ["0%", position, "100%", position][edge],
+    transform: `translate(-50%, -50%) rotate(${edge * 90}deg) translateY(30px) scaleX(${Math.random() < 0.5 ? -1 : 1})`,
+    "--across": `-${24 + Math.random() * 68}px`,
+    "--inward": `${12 + Math.random() * 78}px`,
+  } as CSSProperties;
+  return { id, style, color: colors[Math.floor(Math.random() * colors.length)] };
+}
+
 export function SurprisePaw() {
-  return (
-    <svg className={styles.peek} viewBox="0 0 100 60" aria-hidden="true">
-      <g className={styles.bean}>
-        <ellipse cx="48" cy="37" rx="6" ry="9" fill="#e19774" />
-        <path d="M48 29c-6 6 6 10 0 16" stroke="#8b4938" fill="none" />
+  const [bats, setBats] = useState<ReturnType<typeof randomBat>[]>([]);
+
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let tabHeld = false;
+    let nextId = 0;
+
+    function launch(event?: KeyboardEvent) {
+      if (reduced.matches || document.hidden || document.querySelector("dialog[open]")) return;
+      event?.preventDefault();
+      const bat = randomBat(nextId++);
+      setBats(current => [...current, bat]);
+    }
+
+    function keyDown(event: KeyboardEvent) {
+      if (event.key === "Tab") tabHeld = true;
+      if (!tabHeld || event.key.toLowerCase() !== "a" || event.repeat || event.isComposing ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+      // Tab keeps its normal focus behavior. Don't type an accidental "a" after focus moves.
+      launch(event);
+    }
+
+    function release() { tabHeld = false; }
+    function keyUp(event: KeyboardEvent) {
+      if (event.key === "Tab") release();
+    }
+    function motionChanged() {
+      if (reduced.matches) setBats([]);
+    }
+
+    const first = window.setTimeout(launch, 7000);
+    const interval = window.setInterval(launch, 43000);
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("keyup", keyUp);
+    window.addEventListener("blur", release);
+    reduced.addEventListener("change", motionChanged);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(interval);
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", release);
+      reduced.removeEventListener("change", motionChanged);
+    };
+  }, []);
+
+  return bats.map(({ id, style, color }) => (
+    <svg key={id} className={styles.peek} style={style} viewBox="0 0 100 60" aria-hidden="true">
+      <g className={styles.bean} onAnimationEnd={() => setBats(current => current.filter(bat => bat.id !== id))}>
+        <ellipse cx="48" cy="37" rx="6" ry="9" fill={color} />
+        <path d="M48 29c-6 6 6 10 0 16" stroke="#302a28" strokeOpacity=".55" fill="none" />
       </g>
       <g className={styles.leg} stroke="#483a34" strokeWidth="1.6" strokeLinejoin="round">
         <path d="M66 -45h28v76H66Z" fill="#aa9b90" />
@@ -14,5 +79,5 @@ export function SurprisePaw() {
         <path d="M74 46q-3-4 0-8m9 8q-2-4 0-8" fill="none" strokeLinecap="round" />
       </g>
     </svg>
-  );
+  ));
 }
