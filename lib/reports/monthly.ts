@@ -101,9 +101,50 @@ export function categoryTotals(rows: readonly ReportContribution[]) {
   return [...totals.values()].sort((a, b) => b.amountMinor - a.amountMinor || a.label.localeCompare(b.label));
 }
 
-export function filterMonthlyNet(rows: ReportContribution[], category: string) {
-  const matches = rows.filter((row) => netCategory(row) === category);
-  return { rows: matches, amountMinor: matches.reduce((total, row) => sumMinor(total, row.amountMinor), 0) };
+export function reportCard(row: ReportContribution) {
+  return row.cardLabel || "No card";
+}
+
+export function summarizeContributions(
+  contributions: { gross: ReportContribution[]; net: ReportContribution[] },
+  cards: string[] = [],
+  categories: string[] = [],
+) {
+  const selectedCards = new Set(cards);
+  const selectedCategories = new Set(categories);
+  const matches = (row: ReportContribution) =>
+    (!selectedCards.size || selectedCards.has(reportCard(row))) &&
+    (!selectedCategories.size || selectedCategories.has(netCategory(row)));
+  const gross = contributions.gross.filter(matches);
+  const net = contributions.net.filter(matches);
+  const subtotals = new Map<string, CardSubtotal>();
+  for (const row of gross) {
+    const key = row.card ?? reportCard(row);
+    subtotals.set(key, {
+      key,
+      label: reportCard(row),
+      amountMinor: sumMinor(subtotals.get(key)?.amountMinor ?? 0, row.amountMinor),
+    });
+  }
+  const total = (rows: ReportContribution[]) => rows.reduce((sum, row) => sumMinor(sum, row.amountMinor), 0);
+  return {
+    contributions: { gross, net },
+    grossCardChargesMinor: total(gross),
+    netBudgetSpendingMinor: total(net),
+    grossByCard: [...subtotals.values()].sort((a, b) => b.amountMinor - a.amountMinor || a.label.localeCompare(b.label)),
+  };
+}
+
+export function runningTotals(rows: ReportContribution[], month: string) {
+  const [year, number] = month.split("-").map(Number);
+  const days = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  const totals = Array<number>(days + 1).fill(0);
+  for (const row of rows) {
+    const day = Number(row.date.slice(-2));
+    totals[day] = sumMinor(totals[day], row.amountMinor);
+  }
+  for (let day = 1; day <= days; day++) totals[day] = sumMinor(totals[day - 1], totals[day]);
+  return totals;
 }
 
 function reportTransactionIndex(ranges: readonly SheetsRange[], source: MonthlyReport["source"]) {
@@ -146,7 +187,6 @@ export function buildMonthlyReport(
     ?? availableMonths[0] ?? latestClosedMonth;
   if (!isReportMonth(month)) throw new Error("Invalid report month");
 
-  const subtotals = new Map<string, CardSubtotal>();
   const grossStatusColumn = ranges[0]?.[0]?.[7];
   const hasGrossStatus = grossStatusColumn === "Status" || grossStatusColumn === "Alert status";
   const gross = grossRows.filter((row) => row.date.startsWith(month)).flatMap(({ cells, date, index }) => {
@@ -158,13 +198,6 @@ export function buildMonthlyReport(
     const ending = cardEnding(cells[3]);
     const key = JSON.stringify([card, ending]);
     const cardLabel = displayCard(card, ending);
-    const subtotal = subtotals.get(key);
-    subtotals.set(key, {
-      key,
-      label: cardLabel,
-      amountMinor: sumMinor(subtotal?.amountMinor ?? 0, amountMinor),
-    });
-
     const id = grossReportEmailId(cells, ranges[0]?.[0]);
     const candidate = id ? transactions.get(id) : undefined;
     const detail = candidate && matchesGrossTransaction(cells, candidate.cells) ? candidate.summary : undefined;
@@ -215,10 +248,7 @@ export function buildMonthlyReport(
     currency: "USD",
     source,
     asOfDate,
-    grossCardChargesMinor: gross.reduce((total, row) => sumMinor(total, row.amountMinor), 0),
-    netBudgetSpendingMinor: net.reduce((total, row) => sumMinor(total, row.amountMinor), 0),
-    grossByCard: [...subtotals.values()].sort((a, b) => b.amountMinor - a.amountMinor || a.label.localeCompare(b.label)),
-    contributions: { gross: gross.sort(newestFirst), net: net.sort(newestFirst) },
+    ...summarizeContributions({ gross: gross.sort(newestFirst), net: net.sort(newestFirst) }),
   };
 }
 

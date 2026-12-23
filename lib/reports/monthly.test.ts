@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { transactionFixture } from "../transactions/fixtures";
 import { monthlyReportFixture } from "./fixtures";
-import { buildMonthlyReport, filterMonthlyNet, loadMonthlyReport } from "./monthly";
+import { buildMonthlyReport, summarizeContributions, runningTotals, loadMonthlyReport } from "./monthly";
 
 function copyFixture(): [unknown[][], unknown[][]] {
   return [
@@ -105,9 +105,28 @@ test("filters signed net contributions by category and combines blank and uncate
   const refund = { ...groceries, key: "2", category: " Groceries ", amountMinor: -300 };
   const noCategory = { key: "3", date: "2026-12-04", label: "Shop", amountMinor: 600 };
   const rows = [groceries, refund, noCategory, { ...noCategory, key: "4", category: "Uncategorized", amountMinor: 400 }];
-  assert.deepEqual(filterMonthlyNet(rows, "Groceries"), { rows: [groceries, refund], amountMinor: 1500 });
-  assert.equal(filterMonthlyNet(rows, "Uncategorized").amountMinor, 1000);
-  assert.deepEqual(filterMonthlyNet(rows, "Dining"), { rows: [], amountMinor: 0 });
+  const filter = (category: string) => summarizeContributions({ net: rows, gross: [] }, [], [category]);
+  assert.deepEqual(filter("Groceries").contributions.net, [groceries, refund]);
+  assert.equal(filter("Groceries").netBudgetSpendingMinor, 1500);
+  assert.equal(filter("Uncategorized").netBudgetSpendingMinor, 1000);
+  assert.deepEqual(filter("Dining").contributions.net, []);
+});
+
+test("overview intersects multi-select filters across both ledgers and daily totals", () => {
+  const report = buildMonthlyReport(monthlyReportFixture, "2026-11");
+  assert.equal(report.status, "ready");
+  const selected = summarizeContributions(report.contributions,
+    ["Sample Everyday Card ending in 1122", "Venmo"], ["Groceries", "Dining", "Uncategorized"]);
+  assert.deepEqual(selected.contributions.net.map(row => row.amountMinor), [-2000, 1500, 6000]);
+  assert.equal(selected.netBudgetSpendingMinor, 5500);
+  assert.equal(selected.grossCardChargesMinor, 15000);
+  assert.deepEqual(selected.grossByCard.map(card => card.amountMinor), [15000]);
+  const daily = runningTotals(selected.contributions.net, report.month);
+  assert.equal(daily.length, 31);
+  assert.equal(daily[17], 7500);
+  assert.equal(daily.at(-1), selected.netBudgetSpendingMinor);
+  assert.equal(runningTotals(selected.contributions.gross, report.month).at(-1), selected.grossCardChargesMinor);
+  assert.deepEqual(summarizeContributions(report.contributions, ["Venmo"], ["Shopping"]).contributions, { net: [], gross: [] });
 });
 
 test("report details use a unique verified source without overwriting split categories", () => {

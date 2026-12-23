@@ -10,7 +10,7 @@ Use the map below to find the feature's UI and data service before changing shar
 
 | Feature | UI entry points | Data and behavior |
 | --- | --- | --- |
-| Monthly dashboard | `app/page.tsx`, `components/dashboard/dashboard.tsx`, `components/dashboard/spending-breakdown.tsx`, `components/dashboard/contribution-list.tsx` | `lib/reports/owner-report.ts`, `lib/reports/monthly.ts`, `lib/reports/date-filters.ts` |
+| Monthly dashboard | `app/page.tsx`, `components/dashboard/dashboard.tsx`, `components/dashboard/choices.tsx`, `components/dashboard/spending-breakdown.tsx`, `components/dashboard/contribution-list.tsx` | `lib/reports/owner-report.ts`, `lib/reports/monthly.ts`, `lib/reports/date-filters.ts` |
 | Review queue | `app/review/page.tsx`, `app/review/review-panel.tsx` | `lib/review/owner-queue.ts`, `lib/review/queue.ts`, `lib/review/transactions.ts` |
 | Merchant rules | `app/review/merchant-rule-editor.tsx` | `lib/review/merchant-rules.ts` |
 | Transaction list and standalone detail | `app/transactions/page.tsx`, `app/transactions/[key]/page.tsx` | `lib/transactions/service.ts`, `lib/transactions/data.ts`, `lib/transactions/types.ts` |
@@ -32,6 +32,8 @@ Use the map below to find the feature's UI and data service before changing shar
 - Interactive saves flow from the form through `lib/workbook/save.ts` to `app/api/v1/workbook/route.ts`, then `lib/workbook/schema.ts` validation and `lib/workbook/write.ts` mutation dispatch. `lib/workbook/history.ts` handles audit history. Workbook setup also uses server actions in `app/settings/actions.ts`.
 - Shared transaction write state and conflict feedback live in `components/transactions/use-transaction-write.ts`, `components/transactions/save-status.tsx`, and `lib/transactions/draft.ts`. Preserve request IDs on retries, revision checks, and receipt validation when changing saves.
 - Thin read API routes live under `app/api/v1/`; trace them to their services rather than duplicating data logic in a route or page.
+
+Overview uses repeated `card` and `category` query parameters. `summarizeContributions` filters gross and net independently before computing subtotals, daily running totals, and transaction lists.
 
 ## Chart details
 

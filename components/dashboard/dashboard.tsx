@@ -2,14 +2,16 @@ import type { ReactNode } from "react";
 import Form from "next/form";
 import Link from "next/link";
 import { displayAmount } from "@/lib/format";
-import { categoryTotals, filterMonthlyNet, netCategory } from "@/lib/reports/monthly";
+import { categoryTotals, netCategory, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "./beansprout-portrait";
+import { Choices } from "./choices";
 import { ContributionList } from "./contribution-list";
 import { SpendingBreakdown } from "./spending-breakdown";
 import { ReportMonth } from "./report-month";
 import type {
   MonthlyReport,
+  ReportContribution,
   ReportUnavailableReason,
 } from "@/lib/reports/types";
 
@@ -42,15 +44,20 @@ function formatDay(day: string) {
   return dayFormatter.format(new Date(`${day}T00:00:00Z`));
 }
 
-function ReportFilters({ month, availableMonths, category, categories }: Pick<MonthlyReport, "month" | "availableMonths"> & {
-  category: string;
-  categories: string[];
+function options(selected: string[], values: string[]) {
+  return [...new Set([...selected, ...values])].sort((a, b) => a.localeCompare(b));
+}
+
+type Filters = { cards: string[]; categories: string[] };
+
+function ReportFilters({ month, availableMonths, cards, categories, rows }: Pick<MonthlyReport, "month" | "availableMonths"> & Filters & {
+  rows: ReportContribution[];
 }) {
   const months = [...new Set([month, ...availableMonths])].sort().reverse();
 
   return (
     <Form className="month-form" action="/" prefetch={false}>
-      <div className="month-form__controls" key={JSON.stringify([month, category])}>
+      <div className="month-form__controls" key={month}>
         <div>
           <label htmlFor="report-month">Report month</label>
           <select id="report-month" name="month" defaultValue={month}>
@@ -59,31 +66,48 @@ function ReportFilters({ month, availableMonths, category, categories }: Pick<Mo
             ))}
           </select>
         </div>
-        {(categories.length > 0 || category) && (
-          <div>
-            <label htmlFor="report-category">Category</label>
-            <select id="report-category" name="category" defaultValue={category}>
-              <option value="">All categories</option>
-              {categories.map((option) => <option key={option} value={option}>{option}</option>)}
-            </select>
-          </div>
-        )}
-        <button type="submit">{categories.length > 0 || category ? "Apply filters" : "View month"}</button>
+        <button type="submit">View month</button>
       </div>
+      <Choices
+        key={JSON.stringify([month, cards, categories])}
+        month={month}
+        cards={cards}
+        categories={categories}
+        cardOptions={options(cards, rows.map(reportCard))}
+        categoryOptions={options(categories, rows.map(netCategory))}
+      />
     </Form>
   );
 }
 
-function MetricCard({ title, amountMinor, explanation, emphasis = false }: {
+function MetricCard({ month, rows, title, amountMinor, explanation, emphasis = false }: {
+  month: string;
+  rows: ReportContribution[];
   title: string;
   amountMinor: number;
   explanation: string;
   emphasis?: boolean;
 }) {
+  const totals = runningTotals(rows, month);
+  const low = Math.min(...totals);
+  const high = Math.max(...totals);
+  const y = (amount: number) => 60 - 56 * (amount - low) / (high - low || 1);
+  const points = totals.map((amount, day) => `${day * 300 / (totals.length - 1)},${y(amount)}`);
   return (
     <article className={emphasis ? "metric-card metric-card--emphasis" : "metric-card"}>
       <h2>{title}</h2>
       <p className="metric-card__amount">{displayAmount(amountMinor)}</p>
+      {rows.length > 0 && (
+        <figure className="mb-3">
+          <svg className="w-full h-16" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label={`${title} running total by day`}>
+            <path d={`M0 ${y(0)} H300`} stroke="currentColor" opacity=".25" />
+            <polyline points={points.join(" ")} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+          <figcaption className="flex justify-between text-xs">
+            <span>Day 1</span><span>Running total</span><span>Day {totals.length - 1}</span>
+          </figcaption>
+        </figure>
+      )}
       <p className="metric-card__description">{explanation}</p>
     </article>
   );
@@ -100,12 +124,13 @@ function BreakdownHeading({ month }: { month: string }) {
   );
 }
 
-export function Dashboard({ report, category = "", sessionControl }: {
-  report: MonthlyReport; category?: string; sessionControl?: ReactNode;
+export function Dashboard({ report: original, cards, categories, sessionControl }: Filters & {
+  report: MonthlyReport; sessionControl?: ReactNode;
 }) {
-  const netRows = report.status === "unavailable" ? [] : report.contributions.net;
-  const categories = [...new Set([...netRows.map(netCategory), category].filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const filtered = category ? filterMonthlyNet(netRows, category) : null;
+  const rows = original.status === "unavailable" ? [] : [...original.contributions.net, ...original.contributions.gross];
+  const report = original.status === "unavailable" || (!cards.length && !categories.length)
+    ? original
+    : { ...original, ...summarizeContributions(original.contributions, cards, categories) };
   return (
     <>
       <a href="#spending-report" className="dashboard-skip">Skip to spending report</a>
@@ -127,7 +152,7 @@ export function Dashboard({ report, category = "", sessionControl }: {
             </div>
             <BeansproutPortrait />
           </div>
-          <ReportFilters month={report.month} availableMonths={report.availableMonths} category={category} categories={categories} />
+          <ReportFilters month={report.month} availableMonths={report.availableMonths} cards={cards} categories={categories} rows={rows} />
         </div>
         {report.status === "unavailable" ? (
           <section className="report-panel report-notice" aria-labelledby="unavailable-heading">
@@ -139,31 +164,23 @@ export function Dashboard({ report, category = "", sessionControl }: {
             <h2 id="empty-heading">No records for this month</h2>
             <p>Select another month to see your spending.</p>
           </section>
-        ) : filtered ? (
-          <>
-            <MetricCard
-              emphasis
-              title={`Net budget spending · ${category}`}
-              amountMinor={filtered.amountMinor}
-              explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
-            />
-            <section className="report-panel category-breakdown" aria-labelledby="contributions-heading">
-              <BreakdownHeading month={report.month} />
-              {filtered.rows.length ? (
-                <ContributionList title={category} rows={filtered.rows} amountMinor={filtered.amountMinor} initialOpen net />
-              ) : <p className="panel-empty">No net spending in this category for this month.</p>}
-            </section>
-          </>
         ) : (
           <>
+            {!report.contributions.net.length && !report.contributions.gross.length && (
+              <p className="panel-empty">No transactions match these filters.</p>
+            )}
             <div className="dashboard__metrics">
               <MetricCard
+                month={report.month}
+                rows={report.contributions.net}
                 title="Net budget spending"
                 amountMinor={report.netBudgetSpendingMinor}
                 explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
               />
               <MetricCard
                 emphasis
+                month={report.month}
+                rows={report.contributions.gross}
                 title="Gross card charges"
                 amountMinor={report.grossCardChargesMinor}
                 explanation="Card purchases before refunds, including unverified charge alerts."
@@ -174,7 +191,7 @@ export function Dashboard({ report, category = "", sessionControl }: {
                 id="card-subtotals-heading"
                 title="Card subtotals"
                 description="Gross charges by card"
-                emptyMessage="No card charges for this month."
+                emptyMessage="No card charges for this selection."
                 items={report.grossByCard}
                 totalMinor={report.grossCardChargesMinor}
               />
@@ -182,8 +199,8 @@ export function Dashboard({ report, category = "", sessionControl }: {
                 id="category-subtotals-heading"
                 title="Spending by category"
                 description="Net budget spending by category"
-                emptyMessage="No net spending for this month."
-                items={categoryTotals(netRows)}
+                emptyMessage="No net spending for this selection."
+                items={categoryTotals(report.contributions.net)}
                 totalMinor={report.netBudgetSpendingMinor}
               />
               <section className="report-panel" aria-labelledby="contributions-heading">

@@ -7,7 +7,7 @@ import { reconnectGoogleSheets, signOutOwner } from "@/lib/auth/actions";
 import { MAX_CATEGORY_LENGTH } from "@/lib/transactions/types";
 import { getMonthlyReportForOwner } from "@/lib/reports/owner-report";
 
-type SearchParams = Promise<{ month?: string | string[]; category?: string | string[] }>;
+type SearchParams = Promise<{ month?: string | string[]; card?: string | string[]; category?: string | string[] }>;
 
 export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -18,8 +18,10 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
 }
 
 async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) {
-  const { month, category } = await searchParams;
-  const selectedCategory = typeof category === "string" && category.length <= MAX_CATEGORY_LENGTH ? category.trim() : "";
+  const { month, category, card } = await searchParams;
+  function selections(value?: string | string[]) {
+    return [...new Set([value ?? ""].flat().map(item => item.trim()).filter(Boolean))];
+  }
   const result = await getMonthlyReportForOwner(month);
 
   if (result.kind === "signed-out") redirect("/sign-in");
@@ -49,7 +51,8 @@ async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) 
     <TransactionDialogProvider>
       <Dashboard
         report={result.report}
-        category={selectedCategory}
+        cards={selections(card)}
+        categories={selections(category).filter(item => item.length <= MAX_CATEGORY_LENGTH)}
         sessionControl={
           <div className="flex flex-wrap gap-2">
             {result.canReconnectSheets && result.report.status === "unavailable" ? (
