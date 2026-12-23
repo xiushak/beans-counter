@@ -9,6 +9,7 @@ import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "@/lib/delights/beansprout-portrait";
 import tail from "@/lib/delights/tail.module.css";
 import { SurprisePaw } from "@/lib/delights/surprise-paw";
+import { EasterEggs } from "@/lib/delights/easter-eggs/easter-eggs";
 import { Choices } from "@/components/filter-choices";
 import { ContributionList } from "./contribution-list";
 import { SpendingBreakdown } from "./spending-breakdown";
@@ -142,6 +143,7 @@ export function Dashboard({ report: original, cards, categories, childKeys, sess
       <a href="#spending-report" className="dashboard-skip">Skip to spending report</a>
       <WorkspaceNav current="/" sessionControl={sessionControl} />
       <main className="dashboard-frame dashboard" id="spending-report" tabIndex={-1}>
+        <EasterEggs />
         <div className="overview-header">
           <div className="overview-hero">
             <div className="overview-hero__copy">
@@ -156,7 +158,7 @@ export function Dashboard({ report: original, cards, categories, childKeys, sess
                 </p>
               )}
             </div>
-            <BeansproutPortrait />
+            <BeansproutPortrait filterKey={JSON.stringify([report.month, cards, categories, childKeys])} />
           </div>
           <ReportFilters month={report.month} availableMonths={report.availableMonths} cards={cards} categories={categories} childKeys={childKeys} rows={rows} />
         </div>
