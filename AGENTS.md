@@ -19,7 +19,7 @@ Use the map below to find the feature's UI and data service before changing shar
 | Transaction corrections | `components/transactions/transaction-editor.tsx` | `lib/transactions/draft.ts`, `lib/transactions/data.ts` |
 | Transaction reimbursements | `components/transactions/transaction-reimbursement-form.tsx` | `lib/transactions/reimbursements.ts`, `lib/transactions/reimbursement-data.ts` |
 | Delete and restore | `components/transactions/transaction-deletion.tsx`, `components/transactions/restore-deleted-transaction.tsx` | `lib/transactions/deletion.ts`, `lib/transactions/deletion-workbook.ts`, `lib/transactions/report-identity.ts` |
-| Charts | `app/charts/page.tsx`, `components/charts/chart-builder.tsx`, `components/charts/chart-plot.tsx` | `lib/charts/workspace.ts`, `lib/charts/dataset.ts`, `lib/charts/series.ts`, `lib/charts/config.ts` |
+| Charts | `app/charts/page.tsx`, `components/charts/chart-builder.tsx`, `components/charts/chart-card.tsx`, `components/charts/chart-timespan.tsx`, `components/charts/chart-plot.tsx` | `lib/charts/workspace.ts`, `lib/charts/dataset.ts`, `lib/charts/series.ts`, `lib/charts/plot-series.ts`, `lib/charts/ranges.ts`, `lib/charts/defaults.ts`, `lib/charts/config.ts` |
 | Subscriptions and reimbursement overview | `app/subscriptions/page.tsx`, `app/reimbursements/page.tsx`, `components/planning.tsx` | `lib/planning/owner.ts`, `lib/planning/data.ts` |
 | Settings and workbook setup | `app/settings/page.tsx`, `app/settings/actions.ts`, `app/settings/workbook-picker.tsx` | `lib/workbook/access.ts`, `lib/workbook/write.ts` |
 | Sign-in and owner access | `app/sign-in/page.tsx`, `app/api/auth/[...nextauth]/route.ts` | `lib/auth/config.ts`, `lib/auth/session.ts`, `lib/auth/sheets-grant.ts`, `lib/auth/sheets-oauth.ts` |
@@ -32,6 +32,12 @@ Use the map below to find the feature's UI and data service before changing shar
 - Interactive saves flow from the form through `lib/workbook/save.ts` to `app/api/v1/workbook/route.ts`, then `lib/workbook/schema.ts` validation and `lib/workbook/write.ts` mutation dispatch. `lib/workbook/history.ts` handles audit history. Workbook setup also uses server actions in `app/settings/actions.ts`.
 - Shared transaction write state and conflict feedback live in `components/transactions/use-transaction-write.ts`, `components/transactions/save-status.tsx`, and `lib/transactions/draft.ts`. Preserve request IDs on retries, revision checks, and receipt validation when changing saves.
 - Thin read API routes live under `app/api/v1/`; trace them to their services rather than duplicating data logic in a route or page.
+
+## Chart details
+
+- Charts open in View mode; timespans remain editable. Edit layout reveals card selection, independent all-card/selected-card totals, and layout controls. Save layout persists changes explicitly.
+- Rolling ranges use Pacific reporting dates and resolve without overwriting retained fixed dates or saved request payloads. Legacy single-card configurations remain readable. No saved layout gets replaced by defaults automatically.
+- `series.ts` builds one canonical series; `plot-series.ts` derives the visible card series and totals. Keep null (no records), zero, and refunds distinct.
 
 ## Transaction and review details
 

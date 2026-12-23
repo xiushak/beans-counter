@@ -160,3 +160,30 @@ test("deletion can start without a revision, but restoration requires one", () =
   const restore = { ...edit, payload: { transactionId: payload.transactionId, deleted: false, expectedRevision: recordId } };
   assert.deepEqual(parseWorkbookEdit(restore), restore);
 });
+
+test("chart layouts round-trip multi-card selections and rolling windows", () => {
+  const chart = {
+    id: recordId, title: "Monthly spending", metric: "gross", period: "month",
+    start: "2026-01-01", end: "2026-12-31", kind: "combo",
+    cards: ["Card A", "Card B"], showTotal: true, showSelectedTotal: true,
+    relative: { count: 12, unit: "month" },
+  };
+  const edit = { requestId, type: "dashboard.save", payload: { expectedRevision: recordId, charts: [chart] } };
+  assert.deepEqual(parseChartConfigs([chart]), [chart]);
+  assert.deepEqual(parseWorkbookEdit(edit), edit);
+  assert.deepEqual(parseChartConfigs([{ ...chart, cards: "all" }]), [{ ...chart, cards: "all" }]);
+  assert.deepEqual(parseChartConfigs([{ ...chart, cards: [] }]), [{ ...chart, cards: [] }]);
+  for (const patch of [
+    { cards: ["Card A", "Card A"] }, { cards: [""] }, { cards: [1] }, { cards: "bad" },
+    { card: "Legacy", cards: ["Card A"] }, { showTotal: 1 }, { showSelectedTotal: "yes" },
+    { relative: { count: 0, unit: "day" } }, { relative: { count: 1.5, unit: "day" } },
+    { relative: { count: 1, unit: "bad" } }, { relative: { count: 2, unit: "week", extra: true } },
+  ]) assert.equal(parseChartConfigs([{ ...chart, ...patch }]), null, JSON.stringify(patch));
+  // Validate the active rolling interval, not the retained fixed interval.
+  assert.ok(parseWorkbookEdit({ ...edit, payload: { ...edit.payload, charts: [
+    { ...chart, period: "day", start: "2020-01-01", relative: { count: 14, unit: "day" } },
+  ] } }));
+  assert.equal(parseWorkbookEdit({ ...edit, payload: { ...edit.payload, charts: [
+    { ...chart, period: "day", relative: { count: 367, unit: "day" } },
+  ] } }), null);
+});
