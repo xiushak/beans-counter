@@ -41,7 +41,8 @@ Subscription dismissals live in Subscription Dismissals A2:B5001, keyed by `serv
 
 - See `lib/delights/README.md` for architecture, settings, testing, and extension guidance. Components and CSS live in `lib/delights/`, artwork in `public/delights/`.
 - Dashboard portrait state lives in `beansprout-portrait.tsx` and `portrait/`; card-contained physics and tail interactions live in `surprise-paw.tsx`, `paws/`, and `tail.module.css`.
-- Edit shortcuts in `easter-eggs/registry.ts`; use one dashboard keyboard listener, shared action dispatch and the long-press menu. Respect inputs, active dialogs, reduced motion, and bounded effects; clean up on unmount.
+- Edit shortcuts in `easter-eggs/registry.ts`; use one keyboard listener per mounted collection, shared action dispatch and the long-press menu. Respect inputs, active dialogs, reduced motion, and bounded effects; clean up on unmount.
+- The Subscriptions panel mounts `subscriptions/keeper.tsx` in the confirmed schedule. It passes a local collection to the shared menu and shortcut listener. Keep its performances isolated from workbook edits. The schedule views in `subscriptions/views/` consume the existing snapshot and Pacific reporting day. See `lib/delights/README.md` for receipt and history safeguards.
 - Edit playful scenes in `dialogue.ts`. Use `<BeansproutLine scene="caughtUp" />` or `pickLine("pet")`. Keep factual success and error messages separate.
 - Contextual effects in `contextual/` are decorative; category sorting and review notebook stamps require validated save receipts. A review proposal is not an applied workbook change.
 - Page Suspense fallbacks use `beansprout-loading.tsx` with `animation="biscuits"` or `animation="curled"`. Tests live in `lib/delights/*.test.ts`.

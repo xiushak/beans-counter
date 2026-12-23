@@ -1,0 +1,137 @@
+.workspace {
+  margin-block: 1rem .5rem;
+  padding: .8rem;
+  background: var(--surface-soft);
+  border-radius: .85rem;
+  contain: inline-size;
+  overflow-wrap: anywhere;
+}
+.workspace p, .detail { font-size: .84rem; color: var(--muted); }
+.workspace em { font: italic 1rem var(--display-font); color: var(--accent-hover); }
+.modes, .detail { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.modes { margin-bottom: .5rem; }
+.workspace .modes button { font-size: .82rem; }
+.workspace .modes button[aria-pressed=true] { background: var(--charcoal); color: white; }
+.rail {
+  display: flex;
+  gap: .75rem;
+  padding: .75rem .45rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #b89f8d transparent;
+}
+.workspace .rail .ticket {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  position: relative;
+  flex: 0 0 min(10rem, 95%);
+  min-width: 0;
+  font-size: .8rem;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  scroll-snap-align: center;
+  box-shadow: 0 2px 3px #54392912;
+}
+.workspace .ticket[aria-pressed=true] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.name {
+  font: bold 1rem/1.35 var(--display-font);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.rail[data-view=line] {
+  padding-top: 2.1rem;
+  background: linear-gradient(#b56157, #b56157) left 1.9rem / 100% 3px no-repeat;
+}
+.rail[data-view=line] .ticket {
+  padding-top: 1rem;
+  border-radius: .2rem;
+  transform-origin: 50% 0;
+}
+.rail[data-view=line] .ticket::before {
+  content: "";
+  position: absolute;
+  top: -.95rem;
+  width: .52rem;
+  height: 1.55rem;
+  transform: rotate(6deg);
+  background: linear-gradient(#ebbb82 38%, #795747 38% 52%, #ebbb82 52%);
+  border: 1px solid #94613f;
+  border-radius: .14rem;
+}
+.paw, .plant, .post, .machine { pointer-events: none; }
+.paw { position: absolute; top: -2.1rem; left: 0; width: 2.8rem; opacity: 0; }
+.plant { width: 7rem; max-width: 100%; }
+.watering { opacity: 0; transform-origin: 105px 40px; }
+.stem { transform-origin: 60px 57px; }
+.direction {
+  background: #f6dbcc;
+  color: #773722;
+  padding: .1rem .55rem;
+  border-radius: 2rem;
+  margin-bottom: .3rem;
+}
+.ticket[data-income=true] .direction { color: #275842; background: #d7ebda; }
+.detail { padding: .4rem; }
+.detail a { font-weight: 700; color: var(--foreground); }
+.detail em { display: block; margin-top: .25rem; }
+.post, .machine { display: inline-flex; align-items: flex-end; vertical-align: middle; }
+.machine { max-width: 100%; }
+.machine svg { min-width: 0; }
+.supervisor {
+  display: inline-block;
+  flex: none;
+  width: 3rem;
+  height: 3.5rem;
+  background: url("/delights/beansprout-portrait.png") center bottom / contain no-repeat;
+  transform-origin: center bottom;
+}
+.post .supervisor { height: 2.5rem; width: 2.25rem; margin-right: -.5rem; }
+.bean { opacity: 0; }
+.bean:first-child { opacity: 1; }
+.lever { transform-origin: 18px 39px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace[data-motion=true] .ticket:is(:hover, :focus-visible) .paw { animation: bat .75s ease-out; }
+  .workspace[data-motion=true] .rail[data-view=line] .ticket:is(:hover, :focus-visible) { animation: swing .85s .17s; }
+  .workspace[data-motion=true] .ticket[aria-pressed=true] .watering { animation: pour 1.6s; }
+  .workspace[data-motion=true] .ticket[aria-pressed=true] .stem { animation: swing .75s .6s; }
+  .workspace[data-motion=true] .bean { animation: ride 1.3s ease-in-out both; }
+  .workspace[data-motion=true] .lever { animation: pull .8s; }
+  .workspace[data-motion=true] .supervisor { animation: nod 1.3s; }
+  .post[data-motion=true] .harvest { animation: bounce .8s .3s; }
+  .post[data-motion=true] svg { animation: deliver 1s; }
+}
+@keyframes ride {
+  0% { transform: translateX(0); opacity: 0; }
+  20%, 80% { opacity: 1; }
+  100% { transform: translateX(114px); opacity: 0; }
+}
+@keyframes bat {
+  0%, 100% { transform: translateY(-100%); opacity: 0; }
+  20%, 55% { transform: translate(20%, 20%) rotate(16deg); opacity: 1; }
+}
+@keyframes swing {
+  23% { transform: rotate(-5deg); }
+  55% { transform: rotate(3deg); }
+  84% { transform: rotate(-1deg); }
+}
+@keyframes pour {
+  0%, 100% { opacity: 0; transform: translateX(32px); }
+  28%, 70% { opacity: 1; transform: rotate(-12deg); }
+}
+@keyframes pull { 45%, 62% { transform: rotate(28deg); } }
+@keyframes nod { 24%, 72% { transform: rotate(8deg) scaleY(.94); } }
+@keyframes bounce { 45% { transform: translateY(-6px); } }
+@keyframes deliver {
+  0% { transform: translate(-18px, -4px) rotate(-12deg); }
+  70% { transform: translateX(3px) rotate(7deg); }
+}

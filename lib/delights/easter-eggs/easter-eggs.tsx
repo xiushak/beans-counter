@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { motionPreference } from "../shared/motion";
 import {
-  dispatchEffect, CATNIP_VISUALS, EGG_TIMING, EFFECT_EVENT, effectDuration, type EffectDetail, type VisualEggId,
+  classicCollection, dispatchEffect, CATNIP_VISUALS, EGG_TIMING, EFFECT_EVENT, effectDuration, type EffectDetail, type VisualEggId,
 } from "./registry";
-import { editableShortcutTarget, initialShortcutState, recognizeShortcut, shouldIgnoreShortcut } from "./shortcuts";
+import { activeDialog, listenForShortcuts } from "./shortcuts";
 import { makeRainParticles } from "./particles";
 import styles from "./effects.module.css";
 
@@ -16,10 +16,6 @@ type Visual = {
   reduced: boolean;
   particles?: ReturnType<typeof makeRainParticles>;
 };
-
-function activeDialog() {
-  return Boolean(document.querySelector("dialog[open], [aria-modal='true'], [role='dialog']"));
-}
 
 function Rain({ visual }: { visual: Visual }) {
   return <div className={styles.rain} data-reduced={visual.reduced}>
@@ -59,12 +55,10 @@ export function EasterEggs() {
   const token = useRef(0);
 
   useEffect(() => {
-    let shortcut = initialShortcutState;
     const motion = motionPreference();
     const visualTimers = new Map<VisualEggId, number>();
     const catnipTimers = new Set<number>();
     let catnipUntil = 0;
-    let alive = true;
 
     function clearCatnip() {
       for (const timer of catnipTimers) window.clearTimeout(timer);
@@ -144,54 +138,24 @@ export function EasterEggs() {
       }
     }
 
-    function resetShortcut() { shortcut = initialShortcutState; }
-
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        resetShortcut();
-        // Also clear independent paws and overloads, without stealing Escape
-        // from an open transaction or review dialog.
-        if (visualTimers.size || catnipUntil || !activeDialog()) dispatchEffect("stop");
-        return;
-      }
-      if (shouldIgnoreShortcut(event,
-          editableShortcutTarget(event.target) || editableShortcutTarget(document.activeElement),
-          activeDialog())) {
-        // A held key should never extend or replay an unfinished sequence.
-        if (!event.repeat) resetShortcut();
-        return;
-      }
-      const next = recognizeShortcut(shortcut, event.key, event.timeStamp);
-      shortcut = next.state;
-      if (next.effect) {
-        const effect = next.effect;
-        // Run after synchronous activity/wake listeners, including sleep.
-        queueMicrotask(() => {
-          if (alive && !document.hidden) dispatchEffect(effect);
-        });
-      }
-    }
+    const stopListening = listenForShortcuts(classicCollection, () => {
+      if (visualTimers.size || catnipUntil || !activeDialog()) dispatchEffect("stop");
+    });
 
     function visibilityChanged() {
-      resetShortcut();
       if (document.hidden) dispatchEffect("stop", true);
     }
     function motionChanged() {
       if (motion.matches) dispatchEffect("stop", true);
     }
 
-    window.addEventListener("keydown", handleKey);
-    window.addEventListener("blur", resetShortcut);
     window.addEventListener(EFFECT_EVENT, handleEffect);
     document.addEventListener("visibilitychange", visibilityChanged);
     motion.addEventListener("change", motionChanged);
     return () => {
-      alive = false;
+      stopListening();
       for (const timer of visualTimers.values()) window.clearTimeout(timer);
       clearCatnip();
-      resetShortcut();
-      window.removeEventListener("keydown", handleKey);
-      window.removeEventListener("blur", resetShortcut);
       window.removeEventListener(EFFECT_EVENT, handleEffect);
       document.removeEventListener("visibilitychange", visibilityChanged);
       motion.removeEventListener("change", motionChanged);

@@ -1,0 +1,95 @@
+.desk, .approval {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  color: var(--muted);
+  pointer-events: none;
+  font: italic .9rem/1.35 Georgia, serif;
+}
+
+.stage {
+  position: relative;
+  width: 6.8rem;
+  max-width: 40%;
+  aspect-ratio: 3 / 2;
+  flex: none;
+}
+
+.stage svg, .stage img {
+  position: absolute;
+  height: auto;
+}
+
+.stage svg { inset: 0; width: 100%; }
+.sleuth { bottom: 22%; left: 0; width: 46%; transform-origin: 60% 95%; }
+.nap { bottom: 33%; left: 0; width: 95%; transform-origin: bottom; }
+.desk[data-compact="true"] { font-size: .82rem; gap: .45rem; }
+.desk[data-compact="true"] .stage { width: 4rem; }
+
+.approval {
+  display: inline-flex;
+  vertical-align: middle;
+  gap: .4rem;
+  padding-inline-start: .65rem;
+  font-size: .85rem;
+}
+
+.approval svg { width: 3.25rem; flex: none; }
+.glass { transform-origin: 44px 63px; }
+.papers { transform-origin: 47px 55px; }
+.press { transform-origin: 57px 37px; }
+.seal { transform-origin: 57px 57px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .desk .glass { animation: scan 2.3s ease-in-out; }
+  .desk .sleuth { animation: lean 2.3s ease-in-out; }
+  .desk .nap { animation: breathe 2.4s ease-in-out 2; }
+  .desk .drawer { animation: retrieve .52s both; }
+  .desk .papers { animation: shuffle .62s both; }
+  .desk:not([data-active="true"]) .stage * { animation-play-state: paused; }
+  .press { animation: approve 1s ease-in-out both; }
+  .seal { animation: print .36s .45s both; }
+}
+
+@keyframes scan {
+  0%, 100% { transform: rotate(0); }
+  24%, 36% { transform: rotate(-19deg) translateY(-2px); }
+  65%, 78% { transform: rotate(16deg) translateX(2px); }
+}
+
+@keyframes lean {
+  27%, 38% { transform: rotate(9deg); }
+  69%, 78% { transform: translateY(3px) rotate(14deg); }
+}
+
+@keyframes breathe {
+  50% { transform: scale(1.01, 1.05); }
+}
+
+@keyframes retrieve {
+  0%, 16% { transform: translate(-15px, -7px); }
+  62% { transform: translate(3px, 1px); }
+  85% { transform: translate(-1px, -1px); }
+  100% { transform: none; }
+}
+
+@keyframes shuffle {
+  0%, 25% { transform: scaleY(.25); }
+  60% { transform: rotate(-9deg) scaleY(1.22); }
+  82% { transform: rotate(5deg); }
+  100% { transform: none; }
+}
+
+@keyframes approve {
+  0%, 100% { transform: none; }
+  28% { transform: translateY(-2px) rotate(-9deg); }
+  45% { transform: translateY(20px) scale(1.1, .76); }
+  55% { transform: translateY(20px) scale(1.03, .95); }
+  74% { transform: translateY(-1px) rotate(7deg); }
+}
+
+@keyframes print {
+  from { opacity: 0; transform: scale(.68); }
+  55% { opacity: 1; transform: scale(1.1); }
+  to { opacity: 1; transform: none; }
+}

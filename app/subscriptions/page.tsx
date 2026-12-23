@@ -1,3 +1,4 @@
+import { chartToday } from "@/lib/charts/ranges";
 import { SubscriptionPanel } from "./subscription-panel";
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
 import { Suspense } from "react";
@@ -26,7 +27,7 @@ async function OwnerSubscriptions() {
 
   return (
     <PlanningPage current="/subscriptions" title={title} sample={result.source === "fixture"}>
-      <SubscriptionPanel initial={result.data} sample={result.source === "fixture"} />
+      <SubscriptionPanel today={chartToday()} initial={result.data} sample={result.source === "fixture"} />
     </PlanningPage>
   );
 }

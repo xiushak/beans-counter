@@ -1,5 +1,6 @@
 "use client";
 
+import { classicCollection } from "./easter-eggs/registry";
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import { useSecretMenu } from "./easter-eggs/secret-menu";
@@ -17,7 +18,7 @@ const announcedPoses = new Set<Pose>([
 
 export function BeansproutPortrait({ filterKey }: { filterKey?: string }) {
   const { reaction, petBeansprout } = usePortraitReactions(filterKey);
-  const { triggerProps, menu } = useSecretMenu(petBeansprout);
+  const { triggerProps, menu } = useSecretMenu(petBeansprout, classicCollection);
   const { pose, serial, text } = reaction;
   const restingInBox = pose === "flop" || pose === "sleeping";
   const loaf = pose === "loaf";
