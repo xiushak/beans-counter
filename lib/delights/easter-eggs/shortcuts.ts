@@ -1,0 +1,45 @@
+import { easterEggs, EGG_TIMING, type EasterEggId } from "./registry";
+
+export type ShortcutState = { buffer: string; lastAt: number };
+export const initialShortcutState: ShortcutState = { buffer: "", lastAt: 0 };
+
+const maxLength = Math.max(...easterEggs.map(egg => egg.shortcut.length));
+
+export type ShortcutKey = Pick<KeyboardEvent, "key" | "repeat" | "isComposing" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "defaultPrevented">;
+
+export function shouldIgnoreShortcut(event: ShortcutKey, isEditing: boolean, dialogOpen: boolean) {
+  return isEditing || dialogOpen || event.repeat || event.isComposing || event.altKey ||
+    event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented;
+}
+
+// Pure, bounded recognizer. Incomplete prefixes only; no typed characters go
+// to any other module, persistence, diagnostics or server.
+export function recognizeShortcut(state: ShortcutState, key: string, at: number): {
+  state: ShortcutState;
+  effect?: EasterEggId;
+} {
+  if (!/^[a-z]$/i.test(key)) return { state: initialShortcutState };
+
+  const letter = key.toLowerCase();
+  const elapsed = at - state.lastAt;
+  const timeout = state.buffer === "b" ? EGG_TIMING.doubleBTapMs : EGG_TIMING.typingTimeoutMs;
+  const prefix = elapsed >= 0 && elapsed <= timeout ? state.buffer : "";
+  const sequence = (prefix + letter).slice(-maxLength);
+
+  for (let start = 0; start < sequence.length; start++) {
+    const candidate = sequence.slice(start);
+    const match = easterEggs.find(egg => egg.shortcut === candidate);
+    if (match) return { state: initialShortcutState, effect: match.id };
+    if (easterEggs.some(egg => egg.shortcut.startsWith(candidate))) {
+      return { state: { buffer: candidate, lastAt: at } };
+    }
+  }
+  return { state: initialShortcutState };
+}
+
+export function editableShortcutTarget(target: EventTarget | null) {
+  return target instanceof HTMLElement &&
+    (target.isContentEditable || Boolean(target.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"], [role="spinbutton"], [role="listbox"], form, dialog, [role="dialog"]',
+    )));
+}
