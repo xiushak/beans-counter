@@ -9,7 +9,10 @@ export const reimbursementTabDefinition = {
 export const reimbursementOverridesRange = `'${reimbursementTabDefinition.title}'!A1:D${reimbursementTabDefinition.rowCount}`;
 export const reimbursementBalancesRange = "'Reimbursements'!A6:K1000";
 
+export const creditHeader = "Reimbursement Credit ID";
+
 export type ReimbursementEditPayload = {
+  creditId?: string | null;
   transactionId: string;
   expectedRevision: string;
   expectedBalance: ReimbursementBalanceSnapshot;
@@ -34,7 +37,11 @@ export type ReimbursementFigures = ReimbursementInputs & {
   status: string;
 };
 
+export type CreditChoice = { id: string; key: string; merchant: string; date: string; card: string; amountMinor: number };
+
 export type TransactionReimbursement = ReimbursementBalanceSnapshot & {
+  creditId?: string;
+  credits?: CreditChoice[];
   transactionId: string;
   revision: string;
   owedMinor: number | null;
@@ -47,6 +54,7 @@ export type TransactionReimbursement = ReimbursementBalanceSnapshot & {
 };
 
 export type ReimbursementOverride = {
+  creditId?: string;
   row: number;
   revision: string;
   expectedMinor: number | null;
@@ -96,6 +104,7 @@ export function readReimbursementOverrides(rows: readonly (readonly unknown[])[]
     throw new Error("Unexpected reimbursement override headers.");
   }
 
+  const linked = new Set<string>();
   const overrides = new Map<string, ReimbursementOverride>();
   for (const [index, row] of rows.slice(1).entries()) {
     if (row.every((value) => value == null || value === "")) continue;
@@ -106,7 +115,13 @@ export function readReimbursementOverrides(rows: readonly (readonly unknown[])[]
         !isReimbursementAmount(receivedMinor) || !validReimbursementAmounts(expectedMinor, receivedMinor)) {
       throw new Error("Invalid or duplicate reimbursement override.");
     }
-    overrides.set(id, { row: index + 2, revision, expectedMinor, receivedMinor });
+    const creditId = row[4] || undefined;
+    if (creditId !== undefined) {
+      if (rows[0][4] !== creditHeader || !isCategoryTransactionId(creditId) || creditId === id ||
+          linked.has(creditId) || expectedMinor === null || !receivedMinor) throw new Error("Invalid reimbursement credit.");
+      linked.add(creditId);
+    }
+    overrides.set(id, { ...(creditId ? { creditId } : {}), row: index + 2, revision, expectedMinor, receivedMinor });
   }
   return overrides;
 }
@@ -172,6 +187,7 @@ export function transactionReimbursement(
   return {
     ...resolved,
     transactionId,
+    creditId: override?.creditId,
     revision: override?.revision ?? "",
     ...reimbursementSnapshot(balance, originalMinor),
     owedMinor: balance?.owedMinor ?? null,
@@ -191,7 +207,7 @@ export function planReimbursementChange(
   }
   const before = reimbursementSnapshot(resolved.balance, originalMinor);
   const linked = resolved.linkedBalance ? reimbursementSnapshot(resolved.linkedBalance, originalMinor) : null;
-  if ((current?.revision ?? "") !== payload.expectedRevision ||
+  if ((current?.creditId && payload.creditId === undefined) || (current?.revision ?? "") !== payload.expectedRevision ||
       !sameReimbursementSnapshot(before, payload.expectedBalance) ||
       !sameReimbursementSnapshot(linked, payload.expectedLinkedBalance)) {
     return { error: "The reimbursement changed. Reload it before saving.", status: 409 } as const;

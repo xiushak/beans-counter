@@ -38,6 +38,7 @@ export type TransactionCategoryEditor =
 export type TransactionDetail = TransactionSummary & {
   refundLinks?: RefundLink[];
   categoryEditor?: TransactionCategoryEditor;
+  reimbursementRelated?: TransactionSummary;
   reimbursement?: TransactionReimbursement;
   deletion?: TransactionDeletion;
   memo?: string;

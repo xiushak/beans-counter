@@ -10,7 +10,7 @@ import { TransactionSaveStatus } from "./save-status";
 import { useTransactionWrite } from "./use-transaction-write";
 
 type Reimbursement = NonNullable<TransactionDetail["reimbursement"]>;
-type Fields = { enabled: boolean; expected: string; received: string };
+type Fields = { creditId: string; enabled: boolean; expected: string; received: string };
 
 function toInput(amountMinor: number | null) {
   return amountMinor === null ? "" : (amountMinor / 100).toFixed(2);
@@ -24,7 +24,7 @@ function parseMinor(value: string) {
 }
 
 function savedFields(base: Reimbursement): Fields {
-  return { enabled: (base.expectedMinor ?? 0) > 0, expected: toInput(base.expectedMinor), received: toInput(base.receivedMinor) };
+  return { creditId: base.creditId ?? "", enabled: (base.expectedMinor ?? 0) > 0, expected: toInput(base.expectedMinor), received: toInput(base.receivedMinor) };
 }
 
 function linkedSnapshot(base: Reimbursement) {
@@ -51,19 +51,20 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
   onSaved: () => void;
   onReload?: () => void;
 }) {
+  const [search, setSearch] = useState("");
   const [confirmed, setConfirmed] = useState<{ previous: Reimbursement; value: Reimbursement }>();
   const [draft, setDraft] = useState<TransactionDraft<Reimbursement, Fields>>();
   const saved = confirmed?.previous === reimbursement ? confirmed.value : reimbursement;
   const base = draft?.base ?? saved;
   const fields = draft?.values ?? savedFields(saved);
-  const { enabled, expected, received } = fields;
+  const { enabled, expected, received, creditId } = fields;
   const { write, busy, feedback, setFeedback } = useTransactionWrite();
   const stale = !!draft && (base.revision !== saved.revision || !sameReimbursementSnapshot(base, saved) ||
     !sameReimbursementSnapshot(linkedSnapshot(base), linkedSnapshot(saved)));
   const conflict = stale || feedback?.conflict;
   const expectedMinor = enabled ? parseMinor(expected) : null;
   const receivedMinor = received.trim() ? parseMinor(received) : 0;
-  const changed = enabled && (expectedMinor !== base.expectedMinor || receivedMinor !== (base.receivedMinor ?? 0));
+  const changed = enabled && (creditId !== (base.creditId ?? "") || expectedMinor !== base.expectedMinor || receivedMinor !== (base.receivedMinor ?? 0));
   const valid = expectedMinor !== null && expectedMinor > 0 && expectedMinor <= base.originalMinor &&
     receivedMinor !== null && receivedMinor <= base.originalMinor;
   const preview = changed && valid ? reimbursementBalance(base.originalMinor, expectedMinor, receivedMinor) : null;
@@ -81,16 +82,16 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
         transactionId: base.transactionId, expectedRevision: base.revision,
         expectedBalance: reimbursementSnapshot(base, base.originalMinor),
         expectedLinkedBalance: linkedSnapshot(base),
-        expectedMinor, receivedMinor,
+        expectedMinor, receivedMinor, creditId: expectedMinor === null ? null : creditId || null,
       },
     }, expectedMinor === null ? "Reimbursement override cleared." : "Reimbursement saved.");
     if (!receipt) return;
 
     setConfirmed({
       previous: reimbursement,
-      value: transactionReimbursement(base.transactionId, base.originalMinor, base.linkedBalance ? [base.linkedBalance] : [], {
-        row: 0, revision: receipt.id, expectedMinor, receivedMinor,
-      }, true),
+      value: { credits: base.credits, ...transactionReimbursement(base.transactionId, base.originalMinor, base.linkedBalance ? [base.linkedBalance] : [], {
+        row: 0, revision: receipt.id, expectedMinor, receivedMinor, creditId: expectedMinor === null ? undefined : creditId || undefined,
+      }, true) },
     });
     setDraft(undefined);
     onSaved();
@@ -119,12 +120,38 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
           </label>}
           {enabled && (
             <>
+              <div className="col-span-full grid min-w-0 gap-2">
+                <label>Find a reimbursement credit
+                  <input type="search" placeholder="Merchant, date, card or amount" value={search}
+                    onChange={event => setSearch(event.target.value)} />
+                </label>
+                <label>Reimbursement transaction
+                  <select className="min-w-0 w-full" value={creditId} onChange={event => {
+                    const credit = base.credits?.find(item => item.id === event.target.value);
+                    const amount = credit ? toInput(-credit.amountMinor) : "";
+                    update({ ...fields, creditId: credit?.id ?? "", expected: expected || amount, received: amount });
+                  }}>
+                    <option value="">No link · enter received manually</option>
+                    {creditId && !base.credits?.some(item => item.id === creditId) &&
+                      <option disabled value={creditId}>Credit unavailable · unlink or replace</option>}
+                    {base.credits?.filter(item => item.id === creditId ||
+                      [item.date, item.card, item.merchant, displayAmount(-item.amountMinor)].join(" ")
+                        .toLowerCase().includes(search.trim().toLowerCase())).map(item =>
+                      <option key={item.id} value={item.id}>
+                        {item.date} · {item.merchant} · {displayAmount(-item.amountMinor)} · {item.card} · {item.id.slice(-5)}
+                      </option>)}
+                  </select>
+                </label>
+                <p className={styles.muted}>{base.credits?.length
+                  ? "Linking replaces Received with the full credit. Removing the link resets Received to zero."
+                  : "No unused credits within the charge amount are available."}</p>
+              </div>
               <label>Expected back (USD)
                 <input value={expected} required inputMode="decimal" maxLength={16}
                   onChange={(event) => update({ ...fields, expected: event.target.value })} />
               </label>
               <label>Received (USD)
-                <input value={received} inputMode="decimal" maxLength={16} placeholder="0.00"
+                <input readOnly={!!creditId} value={received} inputMode="decimal" maxLength={16} placeholder="0.00"
                   onChange={(event) => update({ ...fields, received: event.target.value })} />
               </label>
               {(owedMinor !== null || netMinor !== null) && <div className={`${styles.muted} col-span-full`}>

@@ -170,14 +170,18 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       return { requestId, type, payload: { transactionId, category, subcategory, expectedRevision } };
     }
     case "transaction.reimbursement.set": {
-      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision", "expectedBalance", "expectedLinkedBalance"])) return null;
+      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision", "expectedBalance", "expectedLinkedBalance", "creditId"])) return null;
+      const { creditId } = payload;
+      if (creditId !== undefined && creditId !== null &&
+          (!isCategoryTransactionId(creditId) || creditId === payload.transactionId ||
+           payload.expectedMinor === null || !payload.receivedMinor)) return null;
       const { transactionId, expectedMinor, receivedMinor, expectedRevision, expectedBalance, expectedLinkedBalance } = payload;
       if (!isCategoryTransactionId(transactionId) || !(expectedRevision === "" || isUuid(expectedRevision)) ||
           !isReimbursementAmount(receivedMinor) || (expectedMinor !== null && !isReimbursementAmount(expectedMinor)) ||
           !validReimbursementAmounts(expectedMinor, receivedMinor) || !isReimbursementBalanceSnapshot(expectedBalance) ||
           (expectedLinkedBalance !== null && !isReimbursementBalanceSnapshot(expectedLinkedBalance))) return null;
       return { requestId, type, payload: {
-        transactionId, expectedMinor, receivedMinor, expectedRevision,
+        transactionId, expectedMinor, receivedMinor, expectedRevision, ...(creditId !== undefined ? { creditId } : {}),
         expectedBalance: reimbursementSnapshot(expectedBalance, expectedBalance.originalMinor),
         expectedLinkedBalance: expectedLinkedBalance && reimbursementSnapshot(expectedLinkedBalance, expectedLinkedBalance.originalMinor),
       } };

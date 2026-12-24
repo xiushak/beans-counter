@@ -198,7 +198,7 @@ export async function getTransactionForOwner(key: string): Promise<
       deleted ? undefined : !verifiedId ? { kind: "unidentified" } as const : readyWrite
         ? readCategoryEditor(readyWrite.access, verifiedId, readyWrite.tabs)
         : { kind: write?.kind === "denied" ? "connect" : "unavailable" } as const,
-      verifiedId && knownTabs ? getTransactionReimbursement(source.accessToken, verifiedId, canEdit, knownTabs, selected.summary)
+      verifiedId && knownTabs ? getTransactionReimbursement(source.accessToken, verifiedId, canEdit, knownTabs, selected.summary, byId, deletions)
         .catch(() => undefined) : undefined,
       verifiedId && deletions ? getTransactionDeletion(readyWrite?.access ?? null, verifiedId, deletions, canonical)
         .catch(() => undefined) : undefined,
@@ -217,7 +217,8 @@ export async function getTransactionForOwner(key: string): Promise<
       kind: "detail",
       source: source.kind,
       transaction: { ...selected.summary, memo: selected.memo, memoUnavailable,
-        memoRowHref: memoUnavailable && deletions ? locator?.href : undefined, sources, editor, categoryEditor, reimbursement, deletion, refundLinks },
+        memoRowHref: memoUnavailable && deletions ? locator?.href : undefined, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
+        reimbursementRelated: deleted ? undefined : reimbursement?.related, deletion, refundLinks },
     };
   } catch {
     return { kind: "unavailable" };

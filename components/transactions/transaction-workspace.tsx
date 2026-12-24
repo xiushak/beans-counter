@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
-import { displayCard } from "@/lib/format";
+import { displayAmount, displayCard, displayDay } from "@/lib/format";
 import type { TransactionDetail } from "@/lib/transactions/types";
 import styles from "@/app/transactions/transactions.module.css";
 import dialogStyles from "./transaction-dialog.module.css";
@@ -75,6 +75,15 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
             </div>
           </>}
         </dl>
+        {!deletion?.deleted && transaction.reimbursementRelated && (
+          <p>{transaction.type === "Credit" ? "Reimburses" : "Reimbursed by"}{" "}
+            <Link className="underline" target="_blank" rel="noopener noreferrer" prefetch={false}
+              href={`/transactions/${transaction.reimbursementRelated.key}`}>
+              {transaction.reimbursementRelated.merchant} · {displayDay(transaction.reimbursementRelated.date)} · {displayAmount(transaction.reimbursementRelated.amountMinor)}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </Link>
+          </p>
+        )}
         {!deletion?.deleted && <RefundLinks links={transaction.refundLinks} />}
         {transaction.sources.length > 0 && <ul className={styles.sources} aria-label="Source evidence">
           {transaction.sources.map((source) => <li key={source.href}>

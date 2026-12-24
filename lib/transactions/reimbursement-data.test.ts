@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  planReimbursementChange, reimbursementSnapshot, transactionReimbursement, type ReimbursementEditPayload,
+  creditHeader, readReimbursementOverrides, reimbursementTabDefinition, planReimbursementChange, reimbursementSnapshot, transactionReimbursement, type ReimbursementEditPayload,
   type ReimbursementFigures, type ReimbursementOverride,
 } from "./reimbursement-data";
 
@@ -75,4 +75,18 @@ test("blocks conflicting linked rows and preserves read-only workbook overpaymen
   assert.equal(detail.netMinor, -500);
   assert.equal(detail.canEdit, false);
   assert.equal(detail.canClear, false);
+});
+
+test("legacy overrides remain readable and a linked credit must be unique and explicitly removed", () => {
+  const headers = reimbursementTabDefinition.headers;
+  const row = [id, 3500, 500, manual.revision];
+  assert.deepEqual(readReimbursementOverrides([headers, row]).get(id), manual);
+  const creditId = "abcd1234abcd";
+  const rows = [[...headers, creditHeader], [...row, creditId]];
+  const entry = readReimbursementOverrides(rows).get(id);
+  assert.equal(entry?.creditId, creditId);
+  assert.throws(() => readReimbursementOverrides([...rows, ["abcdef123456", ...row.slice(1), creditId]]));
+  const update = { ...payload, expectedBalance: reimbursementSnapshot(manual, 5000), expectedRevision: manual.revision };
+  assert.equal(planReimbursementChange(5000, [linked], entry, update).status, 409);
+  assert.equal(planReimbursementChange(5000, [linked], entry, { ...update, creditId: null }).error, undefined);
 });
