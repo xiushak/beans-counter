@@ -91,7 +91,7 @@
   flex: none;
   width: 3rem;
   height: 3.5rem;
-  background: url("/delights/beansprout-portrait.png") center bottom / contain no-repeat;
+  background: var(--art-portrait) center bottom / contain no-repeat;
   transform-origin: center bottom;
 }
 .post .supervisor { height: 2.5rem; width: 2.25rem; margin-right: -.5rem; }

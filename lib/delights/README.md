@@ -11,13 +11,13 @@ The accountant is decoration, never the authority on financial data or whether a
 - `easter-eggs/`: sequence recognition, mobile menu, and effects. Effects communicate through the dashboard-local `beansprout:effect` custom event. Typed characters are never stored or transmitted.
 - `contextual/`: chart inspector, review detective, and validated-receipt animations. `config/contextual.ts` holds contextual settings.
 - `shared/motion.ts`: shared reduced-motion and visibility helpers. CSS also honors reduced motion.
-- `public/delights/`: transparent PNG and WebP artwork. Animated scenes use `shared/art.tsx` to position independent image layers in a viewBox. Keep joint positions stable when replacing layers. The runner uses four equally sized horizontal frames.
+- `public/themes/`: theme artwork registered through [the theme catalog](../../docs/themes.md). Animated scenes use `shared/art.tsx` to position independent image layers in a viewBox. Keep joint positions stable when replacing layers. The Watercolor runner uses four equally sized horizontal frames.
 
 Keep durations, thresholds, bounds and probabilities in the relevant feature configuration, not scattered around event handlers. No delight should run a permanent animation loop, intercept unrelated interactions, or require live financial data.
 
 ## Extend the portrait or shortcuts
 
-Add a scene in `dialogue.ts`, then a named reaction in the portrait state module. Decide its priority and duration explicitly, including how it interacts with naps and pet/flop/loaf. Place artwork in `public/delights/`; don't preload rare poses unnecessarily.
+Add a scene in `dialogue.ts`, then a named reaction in the portrait state module. Decide its priority and duration explicitly, including how it interacts with naps and pet/flop/loaf. Place artwork in `public/themes/`; don't preload rare poses unnecessarily.
 
 Add an action and description to `easter-eggs/registry.ts`. The same registry feeds the secret menu. Add an effect consumer for its ID and deterministic tests for recognition and cleanup. Keep the sequence buffer bounded, don't respond in editing controls and dialogs, and make long effects cancellable.
 

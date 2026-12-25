@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTheme } from "@/lib/themes/provider";
 import { preload } from "react-dom";
 import { pickLine } from "../dialogue";
 import {
@@ -8,13 +9,6 @@ import {
   portraitConfig, reactionConfig, reactionForActivity, restReaction, shouldMorningStretch,
   type Pose, type Reaction,
 } from "./reactions";
-
-export const portraitArtwork = {
-  upright: "/delights/beansprout-portrait.png",
-  flop: "/delights/beansprout-nap.png",
-  loaf: "/delights/beansprout-loaf.webp",
-  sideEye: "/delights/beansprout-side-eye.png",
-} as const;
 
 const shortcutPoses: Readonly<Record<string, Pose>> = {
   loaf: "loaf", meow: "meow", pspsps: "pspsps", tuna: "tuna", egg: "egg", yogurt: "yogurt",
@@ -24,6 +18,7 @@ const shortcutPoses: Readonly<Record<string, Pose>> = {
 let stretchedDuringSession: string | null = null;
 
 export function usePortraitReactions(filterKey?: string) {
+  const { art } = useTheme();
   const [reaction, setReaction] = useState<Reaction>(restReaction);
   const current = useRef<Reaction>(restReaction);
   const transitionTimer = useRef<number | undefined>(undefined);
@@ -173,11 +168,11 @@ export function usePortraitReactions(filterKey?: string) {
       return;
     }
     if (current.current.pose === "napInterrupted") return;
-    if (petCount.current === 0) preload(portraitArtwork.flop, { as: "image" });
-    if (petCount.current === portraitConfig.rareLoafEvery - 2) preload(portraitArtwork.loaf, { as: "image" });
+    if (petCount.current === 0) preload(art.nap, { as: "image" });
+    if (petCount.current === portraitConfig.rareLoafEvery - 2) preload(art.loaf, { as: "image" });
     const next = petPose(petCount.current + 1, current.current.pose);
     if (begin(next)) petCount.current += 1;
-  }, [begin]);
+  }, [art, begin]);
 
   return { reaction, petBeansprout };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTheme } from "@/lib/themes/provider";
 import { useEffect, useRef } from "react";
 import { ChartInspector } from "@/lib/delights/contextual/chart-inspector";
 import type { ChartConfig } from "@/lib/charts/config";
@@ -38,6 +39,7 @@ function drawPlot(canvas: HTMLCanvasElement, series: PlotSeries[], chart: ChartC
   const y = (amount: number) => bottom - (amount - min) / (max - min) * (bottom - top);
   const baseline = y(0);
   const theme = getComputedStyle(canvas);
+  const wash = Number(theme.getPropertyValue("--chart-wash"));
   const ticks = Array.from({ length: 5 }, (_, index) => max - (max - min) * index / 4);
   for (const amount of new Set([...ticks, 0])) {
     ctx.beginPath();
@@ -61,14 +63,14 @@ function drawPlot(canvas: HTMLCanvasElement, series: PlotSeries[], chart: ChartC
     if (isBar(item)) {
       const offset = bars.indexOf(item);
       const barWidth = Math.max(0.25, slotWidth * 0.85);
-      ctx.globalAlpha = 0.78;
+      ctx.globalAlpha = 1 - 0.22 * wash;
       item.values.forEach(({ amountMinor }, index) => {
         if (amountMinor === null || amountMinor === 0) return;
         const point = y(amountMinor);
         const x = (index + 0.5) * step - groupWidth / 2 + offset * slotWidth;
         ctx.fillRect(x, baseline, barWidth, point - baseline);
         // Pool the pigment inside the value edge without changing the bar height.
-        if (barWidth >= 3) ctx.fillRect(x, point, barWidth, Math.max(-2, Math.min(2, baseline - point)));
+        if (wash && barWidth >= 3) ctx.fillRect(x, point, barWidth, Math.max(-2, Math.min(2, baseline - point)));
       });
       ctx.globalAlpha = 1;
     } else {
@@ -83,10 +85,12 @@ function drawPlot(canvas: HTMLCanvasElement, series: PlotSeries[], chart: ChartC
         else ctx.moveTo(x, y(amountMinor));
         previousPoint = true;
       });
-      ctx.globalAlpha = 0.14;
-      ctx.lineWidth = lineWidth + 3;
-      ctx.stroke();
-      ctx.globalAlpha = 1;
+      if (wash) {
+        ctx.globalAlpha = 0.14;
+        ctx.lineWidth = lineWidth + 3;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       ctx.lineWidth = lineWidth;
       ctx.stroke();
       ctx.setLineDash([]);
@@ -118,6 +122,7 @@ function ReportCanvas({ series, chart, min, max }: {
   min: number;
   max: number;
 }) {
+  const theme = useTheme();
   const element = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = element.current;
@@ -127,7 +132,7 @@ function ReportCanvas({ series, chart, min, max }: {
     observer.observe(canvas);
     draw();
     return () => observer.disconnect();
-  }, [series, chart, min, max]);
+  }, [series, chart, min, max, theme]);
   return <canvas className={styles.canvas} ref={element} aria-hidden="true" />;
 }
 

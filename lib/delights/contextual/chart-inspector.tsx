@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import { useRef, type ReactNode, type PointerEvent } from "react";
 import styles from "./contextual.module.css";
 
@@ -15,8 +15,8 @@ export function ChartInspector({ children }: { children: ReactNode }) {
   return <div onPointerMove={watch}>
     <div className={styles.inspectorStage} aria-hidden="true">
       <span className={styles.inspector} ref={position}>
-        <Image src="/delights/beansprout-side-eye.png" alt="" width={65} height={59} unoptimized />
-        <Image className={styles.glasses} src="/delights/art/glasses.webp" alt="" width={48} height={20} unoptimized />
+        <ThemeImage art="side-eye" alt="" width={65} height={59} />
+        <ThemeImage className={styles.glasses} art="glasses" alt="" width={48} height={20} />
       </span>
     </div>
     {children}

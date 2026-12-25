@@ -1,7 +1,7 @@
 "use client";
 
 import { Art } from "../shared/art";
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SubscriptionData } from "../../planning/subscriptions";
 import type { EditReceipt, SubscriptionChange } from "../../workbook/schema";
@@ -45,7 +45,7 @@ function Desk({ children, scene, compact = false }: {
 export function RecurringDetective({ detected }: Pick<SubscriptionData, "detected">) {
   const familiar = detected.some(service => (service.alerts ?? 0) > 1);
   return <Desk scene={familiar ? "familiarClue" : "recurringClue"}>
-    <Image src="/delights/beansprout-portrait.png" width={448} height={502} className={styles.sleuth} alt="" unoptimized />
+    <ThemeImage art="portrait" width={448} height={502} className={styles.sleuth} alt="" />
     <svg viewBox="0 0 120 80">
       <Art name="receipt" x={47} y={10} width={68} height={64} />
       <g className={styles.glass}>
@@ -61,7 +61,7 @@ export function CaughtUpCat() {
     <svg viewBox="0 0 120 80">
       <Art name="files" x={5} y={44} width={108} height={34} />
     </svg>
-    <Image src="/delights/beansprout-nap.png" width={480} height={270} className={styles.nap} alt="" unoptimized />
+    <ThemeImage art="nap" width={480} height={270} className={styles.nap} alt="" />
   </Desk>;
 }
 

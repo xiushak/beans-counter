@@ -44,7 +44,7 @@
 .runner { display: block; position: relative; animation: turn-run 4.2s linear both; }
 .runner img { display: block; width: 100%; height: auto; aspect-ratio: 2; object-fit: cover; object-position: left top; }
 @media (prefers-reduced-motion: no-preference) {
-  .zoomies[data-reduced="false"] .runner img { animation: stride .26s steps(4) infinite; }
+  .zoomies[data-reduced="false"] .runner img { animation: stride .26s steps(4) var(--stride-cycles); }
 }
 @keyframes stride { to { object-position: 133.333% top; } }
 @keyframes zoom-across {

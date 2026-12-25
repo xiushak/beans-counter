@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import { useEffect, useRef } from "react";
 import {
   advanceBean,
@@ -61,7 +61,7 @@ function pawReach(age: number, strikeAt: number, approach: number, retreat: numb
 /** One reusable illustrated foreleg; its tip is the local origin. */
 function Paw({ elementRef }: { elementRef: React.RefObject<HTMLImageElement | null> }) {
   return (
-    <Image ref={elementRef} className={styles.paw} src="/delights/art/leg.webp" alt="" width={64} height={124} unoptimized />
+    <ThemeImage ref={elementRef} className={styles.paw} art="leg" alt="" width={64} height={124} />
   );
 }
 

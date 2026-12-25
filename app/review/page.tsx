@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -24,7 +24,7 @@ async function OwnerReview() {
           <h1>Transaction review</h1>
           <span className={styles.trail} aria-hidden="true">
             {[0, 1, 2, 3].map(step => (
-              <Image key={step} src="/delights/art/print.webp" alt="" width={25} height={25} unoptimized />
+              <ThemeImage key={step} art="print" alt="" width={25} height={25} />
             ))}
           </span>
         </div>

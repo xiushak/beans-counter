@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import { motionPreference } from "../shared/motion";
 import {
   classicCollection, dispatchEffect, CATNIP_VISUALS, EGG_TIMING, EFFECT_EVENT, effectDuration, type EffectDetail, type VisualEggId,
@@ -36,7 +36,7 @@ function Rain({ visual }: { visual: Visual }) {
 function Zoomies({ reduced }: { reduced: boolean }) {
   return <div className={styles.zoomies} data-reduced={reduced}>
     <span className={styles.runner}>
-      <Image src="/delights/art/run.webp" width={230} height={115} alt="" loading="eager" unoptimized draggable={false} />
+      <ThemeImage art="run" width={230} height={115} alt="" loading="eager" draggable={false} />
       <i className={styles.dust} /><i className={styles.dust} /><i className={styles.dust} />
     </span>
   </div>;
@@ -44,7 +44,7 @@ function Zoomies({ reduced }: { reduced: boolean }) {
 
 function Treat({ food, reduced }: { food: "tuna" | "egg" | "yogurt"; reduced: boolean }) {
   return <div className={styles.treat} data-food={food} data-reduced={reduced}>
-    <Image src={`/delights/art/${food}.webp`} width={100} height={54} alt="" loading="eager" unoptimized draggable={false} />
+    <ThemeImage art={food} width={100} height={54} alt="" loading="eager" draggable={false} />
   </div>;
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import { useSyncExternalStore } from "react";
 import styles from "./scroll-to-top.module.css";
 
@@ -32,7 +32,7 @@ export function ScrollToTop() {
         window.scrollTo({ top: 0, behavior: reduced.matches ? "instant" : "smooth" });
       }}
     >
-      <Image src="/delights/art/top.webp" alt="" width={40} height={40} unoptimized />
+      <ThemeImage art="top" alt="" width={40} height={40} />
     </button>
   );
 }

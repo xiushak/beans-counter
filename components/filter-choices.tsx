@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { childKey, type CategoryGroup } from "@/lib/reports/category-filters";
@@ -42,7 +42,7 @@ function CategoryChoice({ group, selected, onChange }: {
         {children.length > 0 && (
           <button type="button" aria-label={`Subcategories for ${category}`}
             aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <Image src="/delights/art/chevron.webp" alt="" width={16} height={16} unoptimized />
+            <ThemeImage art="chevron" alt="" width={16} height={16} />
           </button>
         )}
       </div>
@@ -98,7 +98,7 @@ export function Choices({
   return (
     <details className="report-choices">
       <summary>
-        <Image src="/delights/art/filters.webp" alt="" width={18} height={18} unoptimized />
+        <ThemeImage art="filters" alt="" width={18} height={18} />
         Filters
         <span>{selected.length ? selected.join(" · ") : "All cards and categories"}</span>
       </summary>

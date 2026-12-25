@@ -25,10 +25,10 @@
   transform-origin: top left;
 }
 .bean {
-  background-image: url("/delights/art/bean.webp");
+  background-image: var(--art-bean);
   background-size: 100% 100%;
   background-blend-mode: luminosity;
-  mask: url("/delights/art/bean.webp") center / 100% 100% no-repeat;
+  mask: var(--art-bean) center / 100% 100% no-repeat;
   width: 19px;
   height: 23px;
   transform-origin: center;
@@ -53,7 +53,7 @@
   width: min(100%, 8.5rem);
   height: 7rem;
   flex: 0 0 auto;
-  background: url("/delights/beansprout-portrait.png") center top / 100% auto no-repeat;
+  background: var(--art-portrait) center top / 100% auto no-repeat;
   transform: rotate(-5deg);
   transform-origin: bottom;
 }

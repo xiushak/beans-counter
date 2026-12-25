@@ -131,7 +131,7 @@ async function OwnerReimbursements() {
             <details className="report-panel">
               <summary className="cursor-pointer text-lg font-bold tracking-tight marker:text-(--accent)">
                 Completed ({completed.length})
-                <span aria-hidden="true" className="ml-3 inline-block size-10 align-middle bg-[url('/delights/beansprout-loaf.webp')] bg-contain bg-center bg-no-repeat" />
+                <span aria-hidden="true" className="ml-3 inline-block size-10 align-middle theme-loaf bg-contain bg-center bg-no-repeat" />
               </summary>
               {balances(completed)}
             </details>

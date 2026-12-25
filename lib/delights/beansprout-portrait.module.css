@@ -18,7 +18,7 @@
     var(--wash) center / cover,
     radial-gradient(ellipse at 38% 40%, #fff4db, #f7cdb09c 58%, transparent 71%);
   transform: rotate(-9deg);
-  content: "";
+  content: var(--portrait-halo);
 }
 
 .button {
@@ -136,7 +136,7 @@
   inset-block-end: 0;
   width: 100%;
   aspect-ratio: 1;
-  background: url("/delights/beansprout-reaction-poses.webp") no-repeat 0 0 / 200% 200%;
+  background: var(--art-reaction-poses) no-repeat 0 0 / 200% 200%;
   pointer-events: none;
   transform-origin: bottom center;
   animation: pose-in 250ms ease-out both;

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import { useState, type FormEvent } from "react";
 import { isSheetErrorText } from "@/lib/sheets/cells";
 import { updateTransactionDraft, type TransactionDraft } from "@/lib/transactions/draft";
@@ -106,7 +106,7 @@ export function TransactionEditor({ editor, available, onSaved, onReload }: {
               setFeedback(null);
               setEditing(field);
             }}>
-              <Image src="/delights/art/pencil.webp" alt="" width={16} height={16} unoptimized />
+              <ThemeImage art="pencil" alt="" width={16} height={16} />
             </button>
           </dt>
           <dd className={styles.memo}>{values[field] || "None"}</dd>

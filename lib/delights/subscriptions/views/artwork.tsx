@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import { Art } from "../../shared/art";
 import { isUpcoming, type Bill, type plantGrowth } from "./model";
 import styles from "./views.module.css";
@@ -18,7 +18,7 @@ export function PaydayDelivery({ bill, today, motion }: { bill: Bill; today: str
 }
 
 export function BattingPaw() {
-  return <Image aria-hidden="true" src="/delights/art/arm.webp" alt="" width={58} height={40} className={styles.paw} unoptimized />;
+  return <ThemeImage aria-hidden="true" art="arm" alt="" width={58} height={40} className={styles.paw} />;
 }
 
 export function Plant({ growth, annual }: { growth: ReturnType<typeof plantGrowth>; annual: boolean }) {
@@ -45,7 +45,7 @@ export function Conveyor({ incoming }: { incoming: boolean }) {
         <Art name="mitten" x={0} y={14} width={18} height={15} />
       </g>
       <g transform={incoming ? "translate(204 0) scale(-1 1)" : undefined}>
-        {["bean", "gold", "mint"].map((name, i) => (
+        {(["bean", "gold", "mint"] as const).map((name, i) => (
           <Art key={name} name={name} className={styles.bean} style={{ animationDelay: i * 0.3 + "s" }}
             x={32} y={13} width={17} height={17} />
         ))}
