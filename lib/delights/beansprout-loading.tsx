@@ -5,11 +5,11 @@ function SleepyFace() {
   return (
     <g>
       <path d="M-32 -8 Q-38 -43 -30 -40 L-12 -26 Q0 -30 12 -26 L30 -40 Q38 -43 32 -8 C56 42 -56 42 -32 -8Z" />
-      <path fill="#eba997" stroke="none" d="M-29 -15L-30 -34L-19 -23ZM29 -15L30 -34L19 -23Z" />
+      <path fill="url(#bean-clay)" stroke="none" d="M-29 -15L-30 -34L-19 -23ZM29 -15L30 -34L19 -23Z" />
       <path fill="#304751" stroke="none" d="M-13 -26L-6 -10L-6 -27L0 -7L6 -27L6 -10L13 -26Q0 -29 -13 -26M-35 -1L-24 5L-35 5M35 -1L24 5L35 5" />
       <ellipse cy="13" rx="18" ry="11" stroke="none" fill="url(#bean-paper)" />
       <path fill="none" d="M-22 -2q6 7 12 0M10 -2q6 7 12 0M-7 13q4 4 7 -2q3 6 7 2" />
-      <path fill="#da907d" d="M-4 7H4L0 11Z" />
+      <path fill="url(#bean-clay)" d="M-4 7H4L0 11Z" />
       <path strokeWidth="1.5" d="M-18 9L-43 6M-18 13L-41 17M18 9L43 6M18 13L41 17" />
     </g>
   );
@@ -61,7 +61,7 @@ export function BeansproutLoading({ label, animation = "biscuits" }: {
   const Animation = animations[animation];
   return (
     <div className={styles.loading}>
-      <svg aria-hidden="true" viewBox="0 0 160 160" width="128" height="128"
+      <svg filter="url(#bean-watercolor)" aria-hidden="true" viewBox="0 0 160 160" width="128" height="128"
         fill="url(#bean-tabby)" stroke="#304751" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <Animation />
       </svg>

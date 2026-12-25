@@ -3,11 +3,11 @@ import styles from "./desk.module.css";
 
 export function DeskCalendar({ loose }: { loose: boolean }) {
   return <g fill="url(#bean-paper)">
-    <path d="M107 94L116 48H151L161 94Z" fill="#a94d42" />
+    <path d="M107 94L116 48H151L161 94Z" fill="url(#bean-clay)" />
     <rect x="106" y="48" width="46" height="45" rx="4" />
     <path fill="url(#bean-clay)" d="M106 60V51Q106 48 110 48H148Q152 48 152 52V60Z" />
     <path d="M116 44V52M128 44V52M140 44V52" strokeWidth="3.5" />
-    <path d="M122 79Q129 66 136 79Q140 86 129 83Q118 86 122 79Z" fill="#835646" stroke="none" />
+    <path d="M122 79Q129 66 136 79Q140 86 129 83Q118 86 122 79Z" fill="url(#bean-cocoa)" stroke="none" />
     {[119, 125, 132, 139].map((x, index) =>
       <circle key={x} cx={x} cy={index === 0 || index === 3 ? 73 : 68} r="3"
         stroke="none" fill={index === 2 ? "#e79ca0" : "#835646"} />)}

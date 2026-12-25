@@ -24,6 +24,9 @@
   </defs>
   <path fill="url(#sea)" d="M9 16C21 1 47 5 58 3Q88 0 95 27C99 50 99 80 83 90Q58 103 26 94C3 90 0 63 4 43Q1 30 9 16Z"/>
   <path fill="#144a59" opacity=".4" d="M8 45Q13 78 40 77T96 57Q100 99 47 95Q0 95 8 45Z"/>
+  <path fill="#b7e1d6" opacity=".46" d="M5 47C8 14 18 7 46 6Q30 10 26 19L28 18Q21 23 22 30Q9 36 5 47Z"/>
+  <path fill="#183f55" opacity=".28" d="M34 92Q74 91 88 66L86 73L94 61C93 87 75 98 34 92Z"/>
+  <path fill="none" stroke="#d6eee0" stroke-linecap="round" stroke-width="2" opacity=".73" d="M14 27q2-9 12-13m5-2 4-1"/>
   <g fill="#ffedc4" opacity=".8">
     <circle cx="16" cy="63" r="2.1"/><circle cx="19" cy="69" r="1"/>
     <circle cx="79" cy="23" r="2.4"/><circle cx="74" cy="19" r="1.2"/>

@@ -106,7 +106,8 @@ export function TransactionEditor({ editor, available, onSaved, onReload }: {
               setEditing(field);
             }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-                <path d="m3 21 5-1L21 7l-4-4L4 16zM14 6l4 4" />
+                <path d="m3 21 5-1L21 7l-4-4L4 16z" fill="url(#bean-ochre)" />
+                <path d="M14 6l4 4M4 16l4 4" />
               </svg>
             </button>
           </dt>

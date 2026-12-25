@@ -42,6 +42,7 @@
   filter: drop-shadow(0 2px 3px #3d302637);
 }
 .runner { display: block; position: relative; animation: turn-run 4.2s linear both; }
+.runner img, .treat img { filter: url("#bean-watercolor"); }
 .runner img { width: 100%; height: auto; display: block; }
 @keyframes zoom-across {
   0% { transform: translateX(-120%); }

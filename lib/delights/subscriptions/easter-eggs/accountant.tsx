@@ -27,20 +27,20 @@ export function Accountant({ audit, box, stamp, watch }: {
   return <>
     <g fill="url(#bean-tabby)">
       <path d="M16 96Q16 58 50 60Q84 58 84 96Z" />
-      <path fill="#ffefdc" stroke="none" d="M29 96Q40 57 57 70L71 96Z" />
+      <path fill="url(#bean-paper)" stroke="none" d="M29 96Q40 57 57 70L71 96Z" />
       <g className={styles.head}>
         <g className={styles.ear}>
           <path d="M14 44Q9 29 13 10Q16 5 38 26" />
-          <path d="M18 36L16 15Q24 18 30 26" fill="#d79995" stroke="none" />
+          <path d="M18 36L16 15Q24 18 30 26" fill="url(#bean-clay)" stroke="none" />
         </g>
         <path d="M63 25Q86 5 88 10Q92 24 86 43" />
-        <path d="M71 26Q79 18 84 15L83 36" fill="#d79995" stroke="none" />
+        <path d="M71 26Q79 18 84 15L83 36" fill="url(#bean-clay)" stroke="none" />
         <path d="M14 36C5 55 13 74 50 76C87 74 95 55 86 36M28 24Q50 16 72 24" />
         <path stroke="none" d="M15 37L28 25Q50 17 72 25L85 37L74 60H25Z" />
         <path stroke="none" fill="#304751" d="M44 22L56 22L50 37ZM32 24L39 23L43 36ZM68 24L61 23L57 36ZM12 43L23 48L11 49ZM12 54L22 56L14 59ZM88 43L77 48L89 49ZM88 54L78 56L86 59Z" />
         <path fill="url(#bean-paper)" stroke="none" d="M29 67Q32 54 50 57Q68 54 71 67Q51 83 29 67Z" />
         <Eye x={33} /><Eye x={67} />
-        <path d="M46 57Q50 55 54 57Q50 65 46 57Z" fill="#d08c84" strokeWidth="1" />
+        <path d="M46 57Q50 55 54 57Q50 65 46 57Z" fill="url(#bean-clay)" strokeWidth="1" />
         <path d="M50 61Q48 66 43 63M50 61Q52 66 57 63M28 60L5 57M28 63L7 66M72 60L95 57M72 63L93 66"
           fill="none" strokeWidth="1.1" />
         {audit && <g className={styles.glasses} stroke="#783e32" strokeWidth="2.5" fill="#fff8e833">
@@ -56,7 +56,7 @@ export function Accountant({ audit, box, stamp, watch }: {
     {box && <g className={styles.box} fill="url(#bean-clay)">
       <path d="M9 75H91V102H9Z" />
       <path fill="url(#bean-ochre)" d="M9 75L2 65H83L91 75ZM9 75H91L85 87H3Z" />
-      <path fill="#fbdfaa" stroke="none" d="M43 87H57V101L53 99L49 101L43 98Z" />
+      <path fill="url(#bean-ochre)" stroke="none" d="M43 87H57V101L53 99L49 101L43 98Z" />
       <path d="M70 97H83M73 94V90M80 94V90" strokeWidth="1.4" />
     </g>}
     <g transform={box ? "translate(26 75)" : "translate(26 92)"}><Paw /></g>
@@ -65,10 +65,10 @@ export function Accountant({ audit, box, stamp, watch }: {
         {watch && <g className={styles.watch}>
           <circle cx="10" cy="-24" r="4" fill="none" />
           <circle cx="10" cy="-9" r="14" fill="url(#bean-ochre)" />
-          <circle cx="10" cy="-9" r="10.5" fill="#fff7df" strokeWidth="1" />
+          <circle cx="10" cy="-9" r="10.5" fill="url(#bean-paper)" strokeWidth="1" />
           <path d="M10-16V-9L16-6" fill="none" />
         </g>}
-        {stamp && <g fill="#b75747">
+        {stamp && <g fill="url(#bean-cocoa)">
           <path d="M7 5V-4Q-1-13 9-15Q22-15 13-3V5Z" />
           <rect x="-3" y="3" width="26" height="7" rx="2" fill="url(#bean-ochre)" />
           <path d="M-2 11H22" strokeWidth="3" />

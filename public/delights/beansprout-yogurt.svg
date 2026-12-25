@@ -23,6 +23,9 @@
   </g>
   <path fill="url(#sea)" d="M50 24L71 3Q76 0 77 6L57 28Z"/>
   <path fill="url(#coral)" d="M26 18H74L68 48Q50 54 32 48Z"/>
+  <path fill="#b4514e" stroke="none" opacity=".45" d="M31 40q15 7 32-5l-2 3 9-6-3 15q-16 5-34 0Z"/>
+  <path fill="none" stroke="#ffdfc9" opacity=".8" stroke-width="2.4" d="M32 24l3 11m1 4 .7 2"/>
+  <path fill="none" stroke="#d1e9db" stroke-width="1.2" d="M61 16 73 5"/>
   <path fill="url(#paper)" d="M24 15Q31 9 40 11Q49 1 58 11Q69 10 76 15V21Q51 26 24 21Z"/>
   <path fill="url(#paper)" stroke="none" d="M50 44C27 30 48 23 50 32C54 23 72 31 50 44"/>
   <path fill="none" stroke="#e0c8ae" d="M26 16Q50 21 74 16"/>

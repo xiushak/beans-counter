@@ -81,6 +81,7 @@ body {
   flex: none;
   width: 2.15rem;
   height: 2.15rem;
+  filter: url("#bean-watercolor");
   background: url("/delights/beansprout-paw.svg") center / contain no-repeat;
 }
 

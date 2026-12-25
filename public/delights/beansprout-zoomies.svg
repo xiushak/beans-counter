@@ -40,6 +40,11 @@
   </g>
   <path d="M65 35C85 24 112 30 137 32q17 0 26 13l-9 20q-14 2-29 1-34 11-59-3C55 55 52 46 65 35z" fill="url(#fur)" stroke="#344b54" stroke-width="2"/>
   <path d="M92 61q19 12 50-2" stroke="#f0deca" stroke-width="4" stroke-linecap="round" opacity=".87"/>
+  <path fill="#385b78" opacity=".36" d="M69 52q13 12 36 3l-6 4q32-1 53-15l-5 9 7-1-5 12q-58 15-80-12Z"/>
+  <path fill="#f8e5bc" opacity=".56" d="M66 42q13-16 52-9l-12 2 3 1q-21-2-43 6Z"/>
+  <g fill="#fff4d7" opacity=".66">
+    <circle cx="99" cy="46" r="2"/><circle cx="105" cy="44" r=".9"/><circle cx="104" cy="49" r="1.1"/>
+  </g>
   <g fill="#374450">
     <path d="M68 34l13-3q1 13 13 25-18-6-26-22z"/>
     <path d="M91 31l13 0q-1 9 10 24-16-3-23-24z"/>

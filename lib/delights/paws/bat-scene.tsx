@@ -60,7 +60,7 @@ function pawReach(age: number, strikeAt: number, approach: number, retreat: numb
 /** One reusable illustrated foreleg; its tip is the local origin. */
 function Paw({ elementRef }: { elementRef: React.RefObject<SVGSVGElement | null> }) {
   return (
-    <svg ref={elementRef} className={styles.paw} viewBox="-32 -118 64 124" aria-hidden="true">
+    <svg filter="url(#bean-watercolor)" ref={elementRef} className={styles.paw} viewBox="-32 -118 64 124" aria-hidden="true">
       <path d="M-16-118Q-21-74-18-34L-15-20Q0-16 17-22L18-58Q22-88 15-118Z"
         fill="url(#bean-tabby)" stroke="#304751" strokeWidth="1.45" strokeLinejoin="round" />
       <path d="M-18-98Q-4-89 17-91L18-84Q-1-82-19-91ZM-18-74Q0-65 19-68L19-61Q-1-58-18-66ZM-17-49Q0-39 18-44L18-36Q-1-32-17-42Z"
@@ -178,7 +178,7 @@ export function BatScene({ bat, onComplete }: { bat: BatSpec; onComplete: (id: n
 
   return (
     <div ref={sceneRef} className={styles.scene} data-double-trouble={bat.doubleTrouble || undefined} aria-hidden="true">
-      <svg ref={beanRef} className={styles.bean} viewBox="0 0 22 26">
+      <svg filter="url(#bean-watercolor)" ref={beanRef} className={styles.bean} viewBox="0 0 22 26">
         <path d="M13 2C2 1 1 11 3 18s9 9 14 3c3-4 4-11-1-12-4-1-3-4-3-7Z"
           fill={bat.color} stroke="#304751" strokeWidth=".7" />
         <path d="M11 5C4 10 15 15 10 21" fill="none" stroke="#304751" strokeOpacity=".62" strokeWidth="1" strokeLinecap="round" />
