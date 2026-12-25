@@ -17,7 +17,7 @@
 }
 
 .creator {
-  background: var(--surface-soft);
+  background: var(--surface-soft) var(--wash) right top / cover no-repeat;
   padding: 1rem;
   border-radius: 0.9rem;
 }
@@ -66,7 +66,7 @@
 .switcher [aria-pressed="true"] {
   background: var(--surface);
   color: var(--accent);
-  box-shadow: 0 1px 4px #302a2826;
+  box-shadow: var(--paper-shadow);
 }
 
 .creator [role="alert"], .row button {
@@ -85,7 +85,7 @@
 }
 
 .library .selected {
-  background: var(--surface-soft);
+  background: var(--surface-soft) var(--wash) center / cover no-repeat;
   border-radius: 0.7rem;
   box-shadow: inset 3px 0 var(--accent);
 }
@@ -113,16 +113,16 @@
 }
 
 .chips span {
-  border-radius: 1rem;
+  border-radius: 0.8rem 1rem 0.7rem 0.9rem;
   padding: 0.2rem 0.65rem;
   background: var(--surface-hover);
   font-size: 0.83rem;
 }
 
 .library li:nth-child(3n+2) .chips span {
-  background: #e1ebdf;
+  background: var(--peach);
 }
 
 .library li:nth-child(3n) .chips span {
-  background: #eee6f4;
+  background: var(--accent-soft);
 }

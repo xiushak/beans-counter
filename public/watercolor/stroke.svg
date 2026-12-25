@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 52" preserveAspectRatio="none">
+  <filter id="bristle">
+    <feTurbulence type="fractalNoise" baseFrequency=".04 .38" numOctaves="3" result="noise"/>
+    <feDisplacementMap in="SourceGraphic" in2="noise" scale="10" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <g fill="#4c9989" filter="url(#bristle)">
+    <path opacity=".23" d="M8 10Q81 2 172 7L175 38Q81 41 5 47Z"/>
+    <path opacity=".16" d="M6 17Q100 5 174 10L169 43Q97 36 9 45Z"/>
+    <path opacity=".36" d="M14 45Q65 36 158 41Q87 41 14 45"/>
+  </g>
+</svg>

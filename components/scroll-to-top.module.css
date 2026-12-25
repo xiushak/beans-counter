@@ -7,9 +7,14 @@
   border-radius: 50%;
   color: var(--muted);
   cursor: pointer;
-  filter: drop-shadow(0 2px 3px rgb(48 42 40 / 10%));
+  filter: var(--illustration-filter) drop-shadow(0 2px 3px rgb(30 67 80 / 16%));
 }
 
-.button:hover {
+.button:is(:hover, :focus-visible) {
   color: var(--accent);
+}
+
+.button:is(:hover, :focus-visible) path:first-child {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
 }

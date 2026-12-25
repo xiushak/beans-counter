@@ -6,6 +6,7 @@ import type { ChartConfig } from "@/lib/charts/config";
 import type { PlotSeries } from "@/lib/charts/plot-series";
 import { dateFromIso } from "@/lib/charts/series";
 import styles from "./charts.module.css";
+import paint from "./paint.module.css";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const dayFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
@@ -46,6 +47,8 @@ function drawPlot(canvas: HTMLCanvasElement, series: PlotSeries[], chart: ChartC
     ctx.stroke();
   }
 
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
   const buckets = series[0].values;
   const step = width / buckets.length;
   const isBar = (item: PlotSeries) => chart.kind !== "line" && !(chart.kind === "combo" && item.total);
@@ -57,14 +60,19 @@ function drawPlot(canvas: HTMLCanvasElement, series: PlotSeries[], chart: ChartC
     ctx.strokeStyle = item.color;
     if (isBar(item)) {
       const offset = bars.indexOf(item);
+      const barWidth = Math.max(0.25, slotWidth * 0.85);
+      ctx.globalAlpha = 0.78;
       item.values.forEach(({ amountMinor }, index) => {
         if (amountMinor === null || amountMinor === 0) return;
         const point = y(amountMinor);
-        ctx.fillRect((index + 0.5) * step - groupWidth / 2 + offset * slotWidth,
-          Math.min(point, baseline), Math.max(0.25, slotWidth * 0.85), Math.abs(point - baseline));
+        const x = (index + 0.5) * step - groupWidth / 2 + offset * slotWidth;
+        ctx.fillRect(x, baseline, barWidth, point - baseline);
+        // Pool the pigment inside the value edge without changing the bar height.
+        if (barWidth >= 3) ctx.fillRect(x, point, barWidth, Math.max(-2, Math.min(2, baseline - point)));
       });
+      ctx.globalAlpha = 1;
     } else {
-      ctx.lineWidth = item.total ? 2.5 : 1.6;
+      const lineWidth = item.total ? 2.5 : 1.6;
       ctx.setLineDash(item.id === "selected-total" ? [6, 4] : []);
       ctx.beginPath();
       let previousPoint = false;
@@ -75,6 +83,11 @@ function drawPlot(canvas: HTMLCanvasElement, series: PlotSeries[], chart: ChartC
         else ctx.moveTo(x, y(amountMinor));
         previousPoint = true;
       });
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = lineWidth + 3;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = lineWidth;
       ctx.stroke();
       ctx.setLineDash([]);
       const radius = Math.max(1, Math.min(step * 0.12, item.total ? 3.5 : 2.5));
@@ -144,7 +157,7 @@ export function ChartPlot({ chart, series }: { chart: ChartConfig; series: PlotS
       </figure> : <p className={styles.notice}>No recorded amounts for the selected series in this timespan.</p>}
       <ul className={styles.legend} aria-label="Chart series">
         {series.map(({ id, label, color, total }) => <li key={id}>
-          <span className={styles.swatch} style={{ background: color, borderRadius: total ? "50%" : "2px" }} aria-hidden="true" />{label}
+          <span className={paint.swatch} data-total={total} style={{ backgroundColor: color }} aria-hidden="true" />{label}
         </li>)}
       </ul>
       <details className={styles.dataDisclosure}>

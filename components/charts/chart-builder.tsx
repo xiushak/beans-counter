@@ -97,8 +97,8 @@ export function ChartBuilder({ workspace }: { workspace: ChartWorkspace }) {
   }
 
   return (
-    <main className={styles.workspace}>
-      <div className={styles.header}>
+    <main className={`dashboard-frame ${styles.workspace}`}>
+      <div className="dashboard__intro flex-wrap">
         <h1>Spending charts</h1>
         <div className={styles.headerActions}>
           <button className={styles.button} type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "Done editing" : "Edit layout"}</button>

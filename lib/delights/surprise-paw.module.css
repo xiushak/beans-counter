@@ -56,8 +56,8 @@
   margin-inline: 0.3rem;
   padding: 0.23rem 0.52rem;
   border-radius: 0.68rem;
-  background: #fff6e8;
-  color: #302a28;
+  background: var(--surface);
+  color: var(--foreground);
   box-shadow: 0 2px 5px #17110e40;
   text-align: center;
   font-size: clamp(0.6rem, 1.6vw, 0.75rem);
@@ -70,7 +70,7 @@
   position: absolute;
   width: 0.65rem;
   height: 0.65rem;
-  background: #fff6e8;
+  background: var(--surface);
   bottom: -0.25rem;
   left: 50%;
   transform: translateX(-50%) rotate(45deg);

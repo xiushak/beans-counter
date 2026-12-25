@@ -1,14 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <title>Beansprout's paw</title>
-  <rect width="100" height="100" rx="26" fill="#383133"/>
+  <defs>
+    <radialGradient id="sea" cx=".4" cy=".34" fx=".27" fy=".19" r=".73">
+      <stop stop-color="#b8d7cf"/>
+      <stop offset=".66" stop-color="#498e93"/>
+      <stop offset="1" stop-color="#245864"/>
+    </radialGradient>
+    <radialGradient id="paper" cx=".4" cy=".34" fx=".27" fy=".19" r=".73">
+      <stop stop-color="#fffdfa"/>
+      <stop offset=".66" stop-color="#fff8eb"/>
+      <stop offset="1" stop-color="#cbded9"/>
+    </radialGradient>
+    <radialGradient id="coral" cx=".4" cy=".34" fx=".27" fy=".19" r=".73">
+      <stop stop-color="#ffd3bc"/>
+      <stop offset=".66" stop-color="#ef928e"/>
+      <stop offset="1" stop-color="#c05e61"/>
+    </radialGradient>
+    <radialGradient id="cocoa" cx=".4" cy=".34" fx=".27" fy=".19" r=".73">
+      <stop stop-color="#ab8074"/>
+      <stop offset=".66" stop-color="#85574b"/>
+      <stop offset="1" stop-color="#583d3d"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#sea)" d="M9 16C21 1 47 5 58 3Q88 0 95 27C99 50 99 80 83 90Q58 103 26 94C3 90 0 63 4 43Q1 30 9 16Z"/>
+  <path fill="#144a59" opacity=".4" d="M8 45Q13 78 40 77T96 57Q100 99 47 95Q0 95 8 45Z"/>
+  <g fill="#ffedc4" opacity=".8">
+    <circle cx="16" cy="63" r="2.1"/><circle cx="19" cy="69" r="1"/>
+    <circle cx="79" cy="23" r="2.4"/><circle cx="74" cy="19" r="1.2"/>
+    <path d="M79 60q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8Z"/>
+  </g>
   <g transform="translate(3.5 0) scale(.93 1)">
-    <path fill="#6e615d" stroke="#fff9ef" stroke-width="2.2" d="M29 48C38 42 64 41 72 47C76 53 74 64 69 72C65 78 58 81 51 81C44 81 38 80 33 76C27 70 24 54 29 48Z"/>
-    <path fill="#fff9ef" d="M17 47C14 40 17 33 22 31C26 29 30 31 33 34C29 27 32 20 37 18C42 16 47 18 50 22C54 17 60 16 65 19C70 22 71 28 68 34C72 30 77 30 81 33C86 37 86 44 82 51C79 57 74 60 68 57C63 55 60 50 56 48C52 46 48 46 44 48C39 50 37 54 33 57C27 60 20 55 17 47Z"/>
-    <path fill="#624540" d="M22 36C26 34 31 37 33 42C35 46 34 50 31 52C27 55 23 52 21 47C19 43 19 38 22 36Z"/>
-    <path fill="#73504a" d="M36 28C37 23 41 21 45 23C49 25 50 30 49 35C48 40 44 42 40 40C36 38 35 33 36 28Z"/>
-    <path fill="#e59ba4" d="M53 30C55 25 59 22 63 24C67 26 67 31 65 36C63 40 59 43 55 41C51 39 51 34 53 30Z"/>
-    <path fill="#694843" d="M69 41C72 36 76 34 80 37C83 39 82 45 79 49C76 53 72 55 69 52C66 50 67 45 69 41Z"/>
-    <path fill="#e59ba4" d="M80 37C83 39 82 45 79 49C77 52 74 54 72 53C75 50 78 45 79 40C80 39 80 38 80 37Z"/>
-    <path fill="#946d66" d="M43 51C46 47 51 47 55 50C58 53 59 56 62 59C66 63 67 68 63 72C59 76 55 73 51 73C47 73 43 76 38 72C34 69 35 64 39 59C41 56 42 54 43 51Z"/>
+    <path fill="url(#paper)" stroke="#fff9ef" stroke-width="2.2" d="M29 48C38 42 64 41 72 47C76 53 74 64 69 72C65 78 58 81 51 81C44 81 38 80 33 76C27 70 24 54 29 48Z"/>
+    <path fill="url(#paper)" d="M17 47C14 40 17 33 22 31C26 29 30 31 33 34C29 27 32 20 37 18C42 16 47 18 50 22C54 17 60 16 65 19C70 22 71 28 68 34C72 30 77 30 81 33C86 37 86 44 82 51C79 57 74 60 68 57C63 55 60 50 56 48C52 46 48 46 44 48C39 50 37 54 33 57C27 60 20 55 17 47Z"/>
+    <path fill="url(#cocoa)" d="M22 36C26 34 31 37 33 42C35 46 34 50 31 52C27 55 23 52 21 47C19 43 19 38 22 36Z"/>
+    <path fill="url(#cocoa)" d="M36 28C37 23 41 21 45 23C49 25 50 30 49 35C48 40 44 42 40 40C36 38 35 33 36 28Z"/>
+    <path fill="url(#coral)" d="M53 30C55 25 59 22 63 24C67 26 67 31 65 36C63 40 59 43 55 41C51 39 51 34 53 30Z"/>
+    <path fill="url(#cocoa)" d="M69 41C72 36 76 34 80 37C83 39 82 45 79 49C76 53 72 55 69 52C66 50 67 45 69 41Z"/>
+    <path fill="url(#coral)" d="M80 37C83 39 82 45 79 49C77 52 74 54 72 53C75 50 78 45 79 40C80 39 80 38 80 37Z"/>
+    <path fill="url(#cocoa)" d="M43 51C46 47 51 47 55 50C58 53 59 56 62 59C66 63 67 68 63 72C59 76 55 73 51 73C47 73 43 76 38 72C34 69 35 64 39 59C41 56 42 54 43 51Z"/>
   </g>
 </svg>

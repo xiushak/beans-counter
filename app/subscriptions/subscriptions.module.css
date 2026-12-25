@@ -13,8 +13,12 @@
 .panel h3 { font-weight: 700; }
 .panel article p, .panel label { font-size: .88rem; color: var(--muted); }
 .panel summary, .panel button { cursor: pointer; font-weight: 600; font-size: .9rem; }
-.panel summary { padding-block: .55rem; }
-.panel details[open] { padding: .65rem; background: var(--surface-soft); border-radius: .75rem; }
+.panel summary { padding-block: .55rem; color: var(--accent); }
+.panel details[open] {
+  padding: .65rem;
+  background: var(--surface-soft) var(--wash) right top / 100% auto no-repeat;
+  border-radius: .75rem;
+}
 .panel input, .panel select, .panel button {
   border: 1px solid var(--border);
   background: var(--surface);
@@ -36,7 +40,17 @@
 .panel li { padding-block: .5rem; border-bottom: 1px solid var(--border); font-size: .9rem; }
 .panel a { text-decoration: underline; }
 .panel [role=status]:empty { display: none; }
-.panel [role=status] { position: sticky; top: 1rem; z-index: 2; background: var(--surface); padding: .7rem; border: 1px solid var(--border); }
+.panel [role=status] {
+  position: sticky;
+  top: 1rem;
+  z-index: 2;
+  background: var(--surface);
+  padding: .7rem;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: .65rem;
+  box-shadow: var(--paper-shadow);
+}
 
 .panel summary.drawer { position: relative; padding-right: 3rem; }
 .drawer > :last-child { position: absolute; right: 0; top: 0; width: 2.75rem; pointer-events: none; }

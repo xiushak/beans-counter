@@ -62,11 +62,11 @@ function Paw({ elementRef }: { elementRef: React.RefObject<SVGSVGElement | null>
   return (
     <svg ref={elementRef} className={styles.paw} viewBox="-32 -118 64 124" aria-hidden="true">
       <path d="M-16-118Q-21-74-18-34L-15-20Q0-16 17-22L18-58Q22-88 15-118Z"
-        fill="#aa9b90" stroke="#483a34" strokeWidth="1.45" strokeLinejoin="round" />
+        fill="url(#bean-tabby)" stroke="#304751" strokeWidth="1.45" strokeLinejoin="round" />
       <path d="M-18-98Q-4-89 17-91L18-84Q-1-82-19-91ZM-18-74Q0-65 19-68L19-61Q-1-58-18-66ZM-17-49Q0-39 18-44L18-36Q-1-32-17-42Z"
-        fill="#665852" opacity=".85" />
+        fill="#304751" opacity=".85" />
       <path d="M-17-29Q-9-23-3-27T9-27Q13-25 17-28C20-18 22-7 15-2Q10 4 3 0Q-2 5-8 1Q-14 4-19-2C-24-8-22-17-17-29Z"
-        fill="#fff6e8" stroke="#483a34" strokeWidth="1.4" strokeLinejoin="round" />
+        fill="url(#bean-paper)" stroke="#304751" strokeWidth="1.4" strokeLinejoin="round" />
       <path d="M-8 1Q-11-5-8-10M3 1Q0-5 3-10M13-1Q10-6 13-10"
         stroke="#806b5f" strokeWidth="1.15" fill="none" strokeLinecap="round" />
     </svg>
@@ -180,8 +180,8 @@ export function BatScene({ bat, onComplete }: { bat: BatSpec; onComplete: (id: n
     <div ref={sceneRef} className={styles.scene} data-double-trouble={bat.doubleTrouble || undefined} aria-hidden="true">
       <svg ref={beanRef} className={styles.bean} viewBox="0 0 22 26">
         <path d="M13 2C2 1 1 11 3 18s9 9 14 3c3-4 4-11-1-12-4-1-3-4-3-7Z"
-          fill={bat.color} stroke="#302a28" strokeWidth=".7" />
-        <path d="M11 5C4 10 15 15 10 21" fill="none" stroke="#302a28" strokeOpacity=".62" strokeWidth="1" strokeLinecap="round" />
+          fill={bat.color} stroke="#304751" strokeWidth=".7" />
+        <path d="M11 5C4 10 15 15 10 21" fill="none" stroke="#304751" strokeOpacity=".62" strokeWidth="1" strokeLinecap="round" />
         <path d="M6 9c-2 3-1 6 0 7" fill="none" stroke="white" strokeOpacity=".35" strokeWidth="1.2" strokeLinecap="round" />
       </svg>
       <Paw elementRef={firstRef} />

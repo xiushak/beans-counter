@@ -1,8 +1,8 @@
 .notice {
   position: fixed; inset: auto 1rem 1rem auto; margin: 0;
   max-width: min(20rem, calc(100vw - 2rem)); padding: .55rem .85rem;
-  border: 1px solid #ad8768; border-radius: 1rem;
-  background: #fff4e4; color: #49382e; box-shadow: 0 6px 24px #503e2922;
+  border: 1px solid var(--border); border-radius: 1rem;
+  background: var(--paper-grain), var(--surface); color: var(--foreground); box-shadow: var(--paper-shadow);
   pointer-events: none; z-index: 100; overflow: visible;
 }
 .notice[data-visible="false"] { display: none; }

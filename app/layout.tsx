@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ScrollToTop } from "../components/scroll-to-top";
 import "./globals.css";
+import { IllustrationPaints } from "@/lib/delights/shared/illustration-paints";
 import { ConfirmedDelights } from "@/lib/delights/contextual/confirmed-delights";
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
       <body>
+        <IllustrationPaints />
         {children}
         <ScrollToTop />
         <ConfirmedDelights />

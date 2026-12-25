@@ -1,10 +1,7 @@
 .workspace {
-  width: min(70rem, calc(100% - 3rem));
-  margin-inline: auto;
   padding-block: 2rem 4rem;
 }
 
-.header,
 .cardHeader {
   display: flex;
   flex-wrap: wrap;
@@ -13,15 +10,9 @@
   gap: 0.75rem;
 }
 
-.header {
-  margin-block-end: 1rem;
-}
-
-.header h1 {
-  font-size: clamp(2rem, 4vw, 3rem);
-  font-weight: 750;
-  letter-spacing: -0.06em;
-  line-height: 1.08;
+.cardHeader h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .headerActions,
@@ -85,22 +76,6 @@
   align-items: start;
   gap: 1rem;
   margin-block-start: 1rem;
-}
-
-.card {
-  min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.85rem;
-  background: var(--surface);
-}
-
-.card h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 1.15rem;
-  font-weight: 720;
-  letter-spacing: -0.03em;
 }
 
 .cardActions .button {
@@ -169,7 +144,7 @@
   width: 100%;
   height: 14rem;
   border-radius: 0.35rem;
-  background: var(--surface);
+  background: linear-gradient(transparent, var(--surface-soft) 86%, transparent);
 }
 
 .figure figcaption {
@@ -192,6 +167,11 @@
   cursor: pointer;
   font-size: 0.84rem;
   font-weight: 680;
+}
+
+.dataDisclosure summary:hover,
+.dataDisclosure tbody tr:hover {
+  background: var(--surface-hover);
 }
 
 .dataDisclosure table {
@@ -223,7 +203,6 @@
 
 @media (max-width: 46rem) {
   .workspace {
-    width: calc(100% - 2rem);
     padding-block: 1.4rem 2rem;
   }
 
@@ -239,6 +218,7 @@
 }
 
 .subtitle {
+  overflow-wrap: anywhere;
   margin-block-start: 0.2rem;
   color: var(--muted);
   font-size: 0.8rem;
@@ -336,13 +316,6 @@
   align-items: center;
   gap: 0.35rem;
   overflow-wrap: anywhere;
-}
-
-.swatch {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 0.65rem;
-  height: 0.65rem;
 }
 
 .tableScroll {
