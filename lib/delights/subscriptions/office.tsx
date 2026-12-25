@@ -1,5 +1,6 @@
 "use client";
 
+import { Art } from "../shared/art";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SubscriptionData } from "../../planning/subscriptions";
@@ -41,27 +42,15 @@ function Desk({ children, scene, compact = false }: {
   </span>;
 }
 
-function Mitten() {
-  return <g fill="url(#bean-paper)" stroke="#445c5c" strokeWidth="1.6" strokeLinecap="round">
-    <path d="M-10 2Q-13-10 0-10Q13-10 10 2Q10 8 0 8Q-10 8-10 2Z" />
-    <path d="M-4 7V3M4 7V3" />
-  </g>;
-}
-
 export function RecurringDetective({ detected }: Pick<SubscriptionData, "detected">) {
   const familiar = detected.some(service => (service.alerts ?? 0) > 1);
   return <Desk scene={familiar ? "familiarClue" : "recurringClue"}>
     <Image src="/delights/beansprout-portrait.png" width={448} height={502} className={styles.sleuth} alt="" unoptimized />
-    <svg filter="url(#bean-watercolor)" viewBox="0 0 120 80" fill="none" stroke="#445c5c" strokeWidth="1.8" strokeLinejoin="round">
-      <path d="M42 35h72v38H4V59h38Z" fill="url(#bean-ochre)" />
-      <path d="M50 66V21l5 3 5-3 5 3 5-3 5 3 5-3 5 3 5-3 5 3 5-3 5 3 4-3v45Z" fill="url(#bean-paper)" />
-      <path d="M60 32h23M92 32h7M60 44h23M92 44h7M60 56h23M92 56h7" stroke="#b39b83" />
+    <svg viewBox="0 0 120 80">
+      <Art name="receipt" x={47} y={10} width={68} height={64} />
       <g className={styles.glass}>
-        <path d="M64 53L43 66" strokeWidth="8" strokeLinecap="round" />
-        <circle cx="74" cy="44" r="16" fill="url(#bean-teal)" fillOpacity=".8" strokeWidth="4" />
-        <path d="M63 44h22" strokeWidth="3" />
-        <path d="M65 40q2-6 10-6" stroke="white" strokeLinecap="round" strokeWidth="3" />
-        <g transform="translate(44 63)"><Mitten /></g>
+        <Art name="lens" x={-90} y={26} width={47} height={41} transform="scale(-1 1)" />
+        <Art name="mitten" x={32} y={53} width={24} height={20} />
       </g>
     </svg>
   </Desk>;
@@ -69,12 +58,8 @@ export function RecurringDetective({ detected }: Pick<SubscriptionData, "detecte
 
 export function CaughtUpCat() {
   return <Desk scene="filesClear">
-    <svg filter="url(#bean-watercolor)" viewBox="0 0 120 80" fill="url(#bean-paper)" stroke="#445c5c" strokeWidth="1.6" strokeLinejoin="round">
-      <path d="M8 48h100v26H8Z" />
-      <path d="M10 54h98M6 59h97M9 64h100M13 69h94" stroke="#cda67c" />
-      <path d="M5 49h107v7H5Z" fill="url(#bean-ochre)" />
-      <path d="M83 49h24v28H83Z" fill="#f8dfa0" />
-      <path d="M88 65l5 5 9-13" fill="none" stroke="#546951" strokeWidth="3" />
+    <svg viewBox="0 0 120 80">
+      <Art name="files" x={5} y={44} width={108} height={34} />
     </svg>
     <Image src="/delights/beansprout-nap.png" width={480} height={270} className={styles.nap} alt="" unoptimized />
   </Desk>;
@@ -84,42 +69,24 @@ type HistoryProps = Pick<SubscriptionData, "bills"> & { name: string; linked: Su
 
 export function FilingCabinet({ bills, name, linked }: HistoryProps) {
   return <Desk compact scene={historyScene(bills, name, linked)}>
-    <svg filter="url(#bean-watercolor)" viewBox="0 0 120 80" stroke="#445c5c" strokeWidth="2" strokeLinejoin="round">
-      <rect x="8" y="4" width="64" height="69" rx="5" fill="url(#bean-clay)" />
-      <rect x="14" y="10" width="52" height="24" rx="3" fill="url(#bean-ochre)" />
-      <path d="M30 20v5h20v-5" fill="none" strokeWidth="3" />
-      <rect x="14" y="39" width="52" height="28" rx="2" fill="#735344" />
+    <svg viewBox="0 0 120 80">
+      <Art name="cabinet" x={6} y={3} width={68} height={71} />
       <g className={styles.drawer}>
-        <path d="M17 42h48l17 15H34Z" fill="#ffd185" />
-        <g className={styles.papers}>
-          <path d="M28 54l-3-24 33-4 5 29Z" fill="#f5dba6" />
-          <path d="M38 53l5-31 32 6-5 29Z" fill="url(#bean-paper)" />
-          <path d="M48 31l20 4m-22 3 19 4" stroke="#a39482" />
-        </g>
-        <rect x="29" y="48" width="54" height="27" rx="3" fill="url(#bean-ochre)" />
-        <path d="M46 58v5h20v-5" fill="none" strokeWidth="3" />
-        <path d="M114 46Q89 44 63 54l5 14q32-8 46-6" fill="url(#bean-tabby)" />
-        <path d="M84 48l4 13m6-14 2 10" strokeWidth="4" />
-        <g transform="translate(63 60) rotate(65)"><Mitten /></g>
+        <Art name="papers" className={styles.papers} x={23} y={21} width={49} height={39} />
+        <Art name="drawer" x={23} y={47} width={60} height={29} />
+        <Art name="arm" x={52} y={42} width={66} height={27} />
       </g>
     </svg>
   </Desk>;
 }
 
 function ApprovalStamp() {
-  return <svg filter="url(#bean-watercolor)" viewBox="0 0 100 78" stroke="#445c5c" strokeWidth="2" strokeLinejoin="round">
-    <path d="M7 43h74l10 28H17Z" fill="url(#bean-paper)" />
-    <path d="M17 50h14m-12 6h14m-12 6h11" stroke="#d4bfa8" />
-    <g className={styles.seal} fill="#ad5045" stroke="none">
-      <ellipse cx="57" cy="57" rx="20" ry="11" fill="none" stroke="#ad5045" />
-      <path d="M49 61q8-13 16 0c0 4-5 1-8 1s-8 3-8-1" />
-      {[47, 54, 61, 68].map(x => <ellipse key={x} cx={x} cy={x === 47 || x === 68 ? 56 : 52} rx="2.6" ry="2.3" />)}
-    </g>
+  return <svg viewBox="0 0 100 78">
+    <Art name="sheet" x={7} y={40} width={84} height={35} />
+    <Art name="seal" className={styles.seal} x={46} y={46} width={22} height={22} />
     <g className={styles.press}>
-      <path d="M52 22C18-4 94-4 62 22v9H52Z" fill="#be634e" />
-      <rect x="34" y="27" width="46" height="10" rx="3" fill="#cb955e" />
-      <path d="M36 37h42" strokeWidth="4" />
-      <g transform="translate(57 11) scale(1.4 1)"><Mitten /></g>
+      <Art name="stamp" x={34} y={4} width={46} height={34} />
+      <Art name="mitten" x={41} y={1} width={29} height={19} />
     </g>
   </svg>;
 }

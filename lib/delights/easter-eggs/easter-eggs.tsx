@@ -36,7 +36,7 @@ function Rain({ visual }: { visual: Visual }) {
 function Zoomies({ reduced }: { reduced: boolean }) {
   return <div className={styles.zoomies} data-reduced={reduced}>
     <span className={styles.runner}>
-      <Image src="/delights/beansprout-zoomies.svg" width={230} height={115} alt="" loading="eager" unoptimized draggable={false} />
+      <Image src="/delights/art/run.webp" width={230} height={115} alt="" loading="eager" unoptimized draggable={false} />
       <i className={styles.dust} /><i className={styles.dust} /><i className={styles.dust} />
     </span>
   </div>;
@@ -44,7 +44,7 @@ function Zoomies({ reduced }: { reduced: boolean }) {
 
 function Treat({ food, reduced }: { food: "tuna" | "egg" | "yogurt"; reduced: boolean }) {
   return <div className={styles.treat} data-food={food} data-reduced={reduced}>
-    <Image src={`/delights/beansprout-${food}.svg`} width={100} height={54} alt="" loading="eager" unoptimized draggable={false} />
+    <Image src={`/delights/art/${food}.webp`} width={100} height={54} alt="" loading="eager" unoptimized draggable={false} />
   </div>;
 }
 

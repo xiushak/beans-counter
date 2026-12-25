@@ -15,8 +15,8 @@
   --focus: #954324;
   --charcoal: #194453;
   --peach: #f9dfca;
-  --paper-grain: url("/watercolor/paper.svg");
-  --wash: url("/watercolor/wash.svg");
+  --paper-grain: url("/watercolor/paper.webp");
+  --wash: url("/watercolor/wash.webp");
   --paper-shadow: 0 2px 3px rgb(25 68 83 / 5%), 0 9px 22px rgb(25 68 83 / 6%);
   --illustration-filter: saturate(0.92) contrast(0.97);
   --display-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
@@ -81,8 +81,7 @@ body {
   flex: none;
   width: 2.15rem;
   height: 2.15rem;
-  filter: url("#bean-watercolor");
-  background: url("/delights/beansprout-paw.svg") center / contain no-repeat;
+  background: url("/delights/art/logo.png") center / contain no-repeat;
 }
 
 .workspace-nav {
@@ -109,7 +108,7 @@ body {
 }
 
 .workspace-nav a[aria-current="page"] {
-  background: url("/watercolor/stroke.svg") center / 100% 100% no-repeat;
+  background: url("/watercolor/stroke.webp") center / 100% 100% no-repeat;
   text-decoration: underline;
   text-underline-offset: 0.32em;
   text-decoration-color: var(--accent);
@@ -334,7 +333,7 @@ body {
   display: none;
 }
 
-.report-choices summary svg {
+.report-choices summary img {
   flex: none;
   color: var(--accent);
 }
@@ -456,7 +455,7 @@ body {
   cursor: pointer;
 }
 
-.category-choice__parent button[aria-expanded="true"] svg {
+.category-choice__parent button[aria-expanded="true"] img {
   transform: rotate(180deg);
 }
 

@@ -65,7 +65,7 @@ export function BeansproutPortrait({ filterKey, sideBubble = false }: { filterKe
                 unoptimized
                 draggable={false}
               />
-              {pose === "boop" && <svg filter="url(#bean-watercolor)" className={styles.heart} viewBox="0 0 40 40" aria-hidden="true"><path d="M20 34C7 25 3 20 5 12c3-9 13-8 15-1 3-7 13-8 15 1 2 8-2 13-15 22Z" fill="url(#bean-clay)" stroke="#894d55" strokeWidth="1.5"/></svg>}
+              {pose === "boop" && <Image className={styles.heart} src="/delights/art/heart.webp" alt="" width={40} height={40} unoptimized />}
             </span>
           )}
           {pose === "demands" && <span className={styles.sign} key={serial}>{text}</span>}

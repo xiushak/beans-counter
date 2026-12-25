@@ -195,8 +195,8 @@
   42%, 50% { transform: translate(3px, 2px); }
 }
 @keyframes scribble {
-  0%, 22% { stroke-dasharray: 120; stroke-dashoffset: 120; }
-  52%, 100% { stroke-dasharray: 120; stroke-dashoffset: 0; }
+  0%, 22% { clip-path: inset(0 0 100%); }
+  52%, 100% { clip-path: inset(0); }
 }
 @keyframes approve {
   45%, 80% { transform: none; }
@@ -255,8 +255,8 @@
   100% { transform: translateX(72px) rotate(490deg); }
 }
 @keyframes tangle {
-  0%, 100% { stroke-dasharray: 1; stroke-dashoffset: 1; }
-  55%, 76% { stroke-dasharray: 1; stroke-dashoffset: 0; }
+  0%, 100% { clip-path: inset(0 0 0 100%); }
+  55%, 76% { clip-path: inset(0); }
 }
 @keyframes flutter {
   0%, 25% { opacity: 0; transform: none; }

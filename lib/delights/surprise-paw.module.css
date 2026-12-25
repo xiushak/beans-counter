@@ -18,11 +18,17 @@
   will-change: transform, opacity;
 }
 .paw {
+  object-fit: contain;
+  object-position: center bottom;
   width: 64px;
   height: 124px;
   transform-origin: top left;
 }
 .bean {
+  background-image: url("/delights/art/bean.webp");
+  background-size: 100% 100%;
+  background-blend-mode: luminosity;
+  mask: url("/delights/art/bean.webp") center / 100% 100% no-repeat;
   width: 19px;
   height: 23px;
   transform-origin: center;

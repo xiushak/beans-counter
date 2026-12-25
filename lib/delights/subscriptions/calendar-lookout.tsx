@@ -49,9 +49,7 @@ export function CalendarLookout({ delivery, effect, durationMs, motion, idle, bu
     <div className={styles.desk} data-scene={effect ?? "rest"} data-motion={motion} data-idle={idle}
       style={{ "--act": `${durationMs}ms` } as CSSProperties}>
       <div className={styles.stage}>
-        <svg filter="url(#bean-watercolor)" key={scene ?? pet} viewBox="0 0 164 112" aria-hidden="true" stroke="#304751"
-          strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <ellipse cx="84" cy="97" rx="80" ry="6" fill="#79503920" stroke="none" />
+        <svg key={scene ?? pet} viewBox="0 0 164 112" aria-hidden="true">
           {(!effect || effect === "calendar") && <DeskCalendar loose={!!effect} />}
           {effect === "audit" && <AuditBoard />}
           {effect === "tuna" && <DeliveryApplication delivery={delivery} />}
@@ -85,8 +83,8 @@ export function CalendarLookout({ delivery, effect, durationMs, motion, idle, bu
 }
 
 export function HistoryYarn({ motion }: { motion: boolean }) {
-  return <svg filter="url(#bean-watercolor)" className={styles.history} data-motion={motion} data-scene="yarn" aria-hidden="true"
-    viewBox="90 18 75 88" stroke="#304751" strokeWidth="1.9" strokeLinecap="round">
+  return <svg className={styles.history} data-motion={motion} data-scene="yarn" aria-hidden="true"
+    viewBox="90 18 75 88">
     <Yarn />
   </svg>;
 }

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { isSheetErrorText } from "@/lib/sheets/cells";
 import { updateTransactionDraft, type TransactionDraft } from "@/lib/transactions/draft";
@@ -105,10 +106,7 @@ export function TransactionEditor({ editor, available, onSaved, onReload }: {
               setFeedback(null);
               setEditing(field);
             }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-                <path d="m3 21 5-1L21 7l-4-4L4 16z" fill="url(#bean-ochre)" />
-                <path d="M14 6l4 4M4 16l4 4" />
-              </svg>
+              <Image src="/delights/art/pencil.webp" alt="" width={16} height={16} unoptimized />
             </button>
           </dt>
           <dd className={styles.memo}>{values[field] || "None"}</dd>

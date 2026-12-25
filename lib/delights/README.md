@@ -11,7 +11,7 @@ The accountant is decoration, never the authority on financial data or whether a
 - `easter-eggs/`: sequence recognition, mobile menu, and effects. Effects communicate through the dashboard-local `beansprout:effect` custom event. Typed characters are never stored or transmitted.
 - `contextual/`: chart inspector, review detective, and validated-receipt animations. `config/contextual.ts` holds contextual settings.
 - `shared/motion.ts`: shared reduced-motion and visibility helpers. CSS also honors reduced motion.
-- `public/delights/`: transparent artwork and vector illustrations.
+- `public/delights/`: transparent PNG and WebP artwork. Animated scenes use `shared/art.tsx` to position independent image layers in a viewBox. Keep joint positions stable when replacing layers. The runner uses four equally sized horizontal frames.
 
 Keep durations, thresholds, bounds and probabilities in the relevant feature configuration, not scattered around event handlers. No delight should run a permanent animation loop, intercept unrelated interactions, or require live financial data.
 

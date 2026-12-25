@@ -52,35 +52,34 @@
 .trail {
   flex: none;
   width: clamp(5rem, 16vw, 9rem);
-  color: var(--accent);
+  display: flex;
+  justify-content: space-between;
   opacity: 0.78;
-  filter: url("#bean-watercolor");
 }
 
+.trail,
 .peek img,
 .nap img {
   filter: var(--illustration-filter);
 }
 
-.trail g {
-  fill: url("#bean-teal");
-  stroke: currentColor;
-  stroke-width: 0.55;
+.trail img {
+  width: 19%;
+  transform: translateY(28%) rotate(58deg);
 }
 
-.trail g:nth-child(even) {
-  fill: url("#bean-cocoa");
-  color: var(--muted);
+.trail img:nth-child(even) {
+  transform: translateY(-28%) rotate(80deg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .trail g {
+  .trail img {
     animation: stamp 200ms ease-out backwards;
   }
 
-  .trail g:nth-child(2) { animation-delay: 120ms; }
-  .trail g:nth-child(3) { animation-delay: 240ms; }
-  .trail g:nth-child(4) { animation-delay: 360ms; }
+  .trail img:nth-child(2) { animation-delay: 120ms; }
+  .trail img:nth-child(3) { animation-delay: 240ms; }
+  .trail img:nth-child(4) { animation-delay: 360ms; }
 
   @keyframes stamp {
     from { opacity: 0; }

@@ -42,8 +42,11 @@
   filter: drop-shadow(0 2px 3px #3d302637);
 }
 .runner { display: block; position: relative; animation: turn-run 4.2s linear both; }
-.runner img, .treat img { filter: url("#bean-watercolor"); }
-.runner img { width: 100%; height: auto; display: block; }
+.runner img { display: block; width: 100%; height: auto; aspect-ratio: 2; object-fit: cover; object-position: left top; }
+@media (prefers-reduced-motion: no-preference) {
+  .zoomies[data-reduced="false"] .runner img { animation: stride .26s steps(4) infinite; }
+}
+@keyframes stride { to { object-position: 133.333% top; } }
 @keyframes zoom-across {
   0% { transform: translateX(-120%); }
   39% { transform: translateX(calc(100vw - 80%)); }
@@ -81,7 +84,7 @@
   filter: drop-shadow(0 3px 4px #614c3d4b);
   animation: fish-swim 3.5s ease-in-out both;
 }
-.treat img { display: block; width: 100%; height: auto; }
+.treat img { display: block; width: 100%; height: auto; aspect-ratio: 100 / 54; object-fit: contain; }
 .treat[data-food="egg"] { animation-name: egg-flip; }
 .treat[data-food="yogurt"] { animation-name: cup-wobble; }
 @keyframes egg-flip {

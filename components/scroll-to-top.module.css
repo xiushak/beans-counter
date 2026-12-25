@@ -11,10 +11,5 @@
 }
 
 .button:is(:hover, :focus-visible) {
-  color: var(--accent);
-}
-
-.button:is(:hover, :focus-visible) path:first-child {
-  fill: var(--accent-soft);
-  stroke: var(--accent);
+  background: var(--accent-soft);
 }
