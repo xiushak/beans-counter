@@ -2,10 +2,10 @@ import { Art } from "../../shared/art";
 import styles from "./desk.module.css";
 
 function Eye({ x }: { x: number }) {
-  return <g transform={`translate(${x} 49)`}>
+  return <g transform={`translate(${x} 52)`}>
     <g className={styles.eye}>
       <g className={styles.pupil}>
-        <Art name="eye" x={-7} y={-6.5} width={14} height={13} />
+        <Art name="eye" x={-8.5} y={-8} width={17} height={16} />
       </g>
     </g>
   </g>;
@@ -23,8 +23,8 @@ export function Accountant({ audit, box, stamp, watch }: {
     <g className={styles.head}>
       <Art name="ear" className={styles.ear} x={0} y={0} width={40.625} height={33.75} />
       <Art name="head" x={0} y={0} width={100} height={90} />
-      <Eye x={39} /><Eye x={68} />
-      {audit && <Art name="glasses" className={styles.glasses} x={18} y={34} width={71} height={30} />}
+      <Eye x={37} /><Eye x={69} />
+      {audit && <Art name="glasses" className={styles.glasses} x={18} y={37} width={71} height={30} />}
       <Art name="alarm" className={styles.alarm} x={92} y={12} width={9} height={24} />
     </g>
     {box && <Art name="box-front" className={styles.box} x={6} y={69} width={87} height={34} />}
