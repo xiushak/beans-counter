@@ -24,7 +24,7 @@ async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) 
   function selections(value?: string | string[]) {
     return [...new Set([value ?? ""].flat().map(item => item.trim()).filter(Boolean))];
   }
-  const result = await getMonthlyReportForOwner(month);
+  const result = await getMonthlyReportForOwner(month, true);
 
   if (result.kind === "signed-out") redirect("/sign-in");
   if (result.kind === "invalid-month") redirect("/");
@@ -53,6 +53,7 @@ async function OwnerDashboard({ searchParams }: { searchParams: SearchParams }) 
     <TransactionDialogProvider>
       <Dashboard
         report={result.report}
+        cashFlow={result.cashFlow}
         cards={selections(card)}
         childKeys={selections(child).flatMap(value => {
           const pair = parseChild(value);

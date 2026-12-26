@@ -17,6 +17,7 @@ Use the map below to find the feature's UI and data service before changing shar
 | Feature | UI entry points | Data and behavior |
 | --- | --- | --- |
 | Monthly dashboard | `app/page.tsx`, `components/dashboard/dashboard.tsx`, `components/filter-choices.tsx`, `components/dashboard/spending-breakdown.tsx`, `components/dashboard/contribution-list.tsx` | `lib/reports/owner-report.ts`, `lib/reports/monthly.ts`, `lib/reports/date-filters.ts` |
+| Checking cash flow | `components/dashboard/cash-flow-panel.tsx`, shared `balance-line.tsx` | `lib/planning/owner-cash-flow.ts`, `lib/planning/cash-flow.ts` use Pacific today independently of report filters. |
 | Review queue | `app/review/page.tsx`, `app/review/review-panel.tsx` | `lib/review/owner-queue.ts`, `lib/review/queue.ts`, `lib/review/transactions.ts` |
 | Merchant rules | `app/review/merchant-rule-editor.tsx` | `lib/review/merchant-rules.ts` |
 | Transaction list and standalone detail | `components/filter-choices.tsx`, `app/transactions/page.tsx`, `app/transactions/[key]/page.tsx` | `lib/transactions/service.ts`, `lib/transactions/data.ts`, `lib/transactions/types.ts` |

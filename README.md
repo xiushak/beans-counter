@@ -69,3 +69,11 @@ npm run build
 ```
 
 The dashboard and `GET /api/v1/reports/monthly?month=YYYY-MM` share the same reporting service. Verify the live dashboard from a trusted browser using your owner account, a signed-out session, and a second Google account. Check that a closed month matches the workbook's two report definitions before reconciling posted activity against an independent control total. Card alert totals can include charges whose posting is unverified.
+
+## Overview cash flow
+
+The owner-only Overview reads Checking Cash Flow A3:E66 and H6:L206 plus Bills & Subscriptions A6:J200 separately from monthly spending. The rolling window is today through day 29 in the workbook’s Pacific time zone. Use a verified available balance in B4 and its date in E4 (today or yesterday). It must include bank activity through that date. Older snapshots cannot safely be rolled forward from partial email coverage.
+
+Include a **Checking** schedule named Paycheck, Payroll, Salary or Payday for the pre-payday low. Use matching descriptions on plans and posted bills. The view uses daily workbook inflows and outflows where available, expands the same six frequencies for detail and uncovered dates, and reconciles unique same-direction matches within three days. Payroll amounts may vary. Posted items already covered by B4 still retire estimates. An available but pending deposit uses Planned with the importer’s “Available pending |” note. Unresolved conflicts suppress balances. Lows compare the opening balance with daily closes, excluding payday itself for the pre-payday figure. They cannot predict intraday ordering.
+
+Venmo receipts and card purchases never feed the checking balance directly. Record a bank transfer or card payment in checking once. Linked Venmo reimbursements reduce Net paid in Reimbursements. The monthly Budget Data spending definition is unchanged. This view cannot infer missed bank alerts or a recurring paycheck from an isolated deposit.

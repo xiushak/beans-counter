@@ -1,5 +1,8 @@
 import { categoryGroups } from "@/lib/reports/category-filters";
-import { useId, type ReactNode } from "react";
+import { CashFlowPanel } from "./cash-flow-panel";
+import type { CashFlow } from "@/lib/planning/cash-flow";
+import { BalanceLine } from "./balance-line";
+import type { ReactNode } from "react";
 import Form from "next/form";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
 import Link from "next/link";
@@ -93,12 +96,7 @@ function MetricCard({ month, rows, title, amountMinor, explanation }: {
   amountMinor: number;
   explanation: string;
 }) {
-  const washId = useId();
   const totals = runningTotals(rows, month);
-  const low = Math.min(...totals);
-  const high = Math.max(...totals);
-  const y = (amount: number) => 60 - 56 * (amount - low) / (high - low || 1);
-  const points = totals.map((amount, day) => `${day * 300 / (totals.length - 1)},${y(amount)}`);
   return (
     <article className={`metric-card metric-card--emphasis ${tail.flick}`}>
       <SurprisePaw />
@@ -106,18 +104,7 @@ function MetricCard({ month, rows, title, amountMinor, explanation }: {
       <p className="metric-card__amount">{displayAmount(amountMinor)}</p>
       {rows.length > 0 && (
         <figure className="mb-3">
-          <svg className="w-full h-16" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label={`${title} running total by day`}>
-            <defs>
-              <linearGradient id={washId} x1="0" y1="0" x2="0" y2="1">
-                <stop stopColor="currentColor" stopOpacity=".32" />
-                <stop offset="65%" stopColor="currentColor" stopOpacity=".13" />
-                <stop offset="100%" stopColor="currentColor" stopOpacity=".04" />
-              </linearGradient>
-            </defs>
-            <polygon points={`0,${y(0)} ${points.join(" ")} 300,${y(0)}`} fill={`url(#${washId})`} />
-            <path d={`M0 ${y(0)} H300`} stroke="currentColor" opacity=".25" />
-            <polyline points={points.join(" ")} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-          </svg>
+          <BalanceLine totals={totals} label={`${title} running total by day`} />
           <figcaption className="flex justify-between text-xs">
             <span>Day 1</span><span>Running total</span><span>Day {totals.length - 1}</span>
           </figcaption>
@@ -139,8 +126,8 @@ function BreakdownHeading({ month }: { month: string }) {
   );
 }
 
-export function Dashboard({ report: original, cards, categories, childKeys, sessionControl }: Filters & {
-  report: MonthlyReport; sessionControl?: ReactNode;
+export function Dashboard({ report: original, cashFlow, cards, categories, childKeys, sessionControl }: Filters & {
+  report: MonthlyReport; cashFlow: CashFlow | null; sessionControl?: ReactNode;
 }) {
   const rows = original.status === "unavailable" ? [] : original.contributions.net;
   const hasFilters = cards.length + categories.length + childKeys.length > 0;
@@ -193,35 +180,38 @@ export function Dashboard({ report: original, cards, categories, childKeys, sess
               amountMinor={report.netBudgetSpendingMinor}
               explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
             />
-            <div className="dashboard__details">
-              <SpendingBreakdown
-                id="category-subtotals-heading"
-                title="Spending by category"
-                description="Net budget spending by category"
-                emptyMessage="No net spending for this selection."
-                items={categoryTotals(report.contributions.net)}
-                totalMinor={report.netBudgetSpendingMinor}
-              />
-              <SpendingBreakdown
-                id="card-subtotals-heading"
-                title="Spending by card"
-                description="Net budget spending by card"
-                emptyMessage="No net spending for this selection."
-                items={netCardTotals(report.contributions.net)}
-                totalMinor={report.netBudgetSpendingMinor}
-              />
-              <section className="report-panel dashboard__transactions" aria-labelledby="contributions-heading">
-                <BreakdownHeading month={report.month} />
-                <ContributionList
-                  title="Net budget spending"
-                  rows={report.contributions.net}
-                  amountMinor={report.netBudgetSpendingMinor}
-                  initialOpen={report.contributions.net.length > 0}
-                  net
-                />
-              </section>
-            </div>
           </>
+        )}
+        <CashFlowPanel flow={cashFlow} />
+        {report.status === "ready" && (
+          <div className="dashboard__details">
+            <SpendingBreakdown
+              id="category-subtotals-heading"
+              title="Spending by category"
+              description="Net budget spending by category"
+              emptyMessage="No net spending for this selection."
+              items={categoryTotals(report.contributions.net)}
+              totalMinor={report.netBudgetSpendingMinor}
+            />
+            <SpendingBreakdown
+              id="card-subtotals-heading"
+              title="Spending by card"
+              description="Net budget spending by card"
+              emptyMessage="No net spending for this selection."
+              items={netCardTotals(report.contributions.net)}
+              totalMinor={report.netBudgetSpendingMinor}
+            />
+            <section className="report-panel dashboard__transactions" aria-labelledby="contributions-heading">
+              <BreakdownHeading month={report.month} />
+              <ContributionList
+                title="Net budget spending"
+                rows={report.contributions.net}
+                amountMinor={report.netBudgetSpendingMinor}
+                initialOpen={report.contributions.net.length > 0}
+                net
+              />
+            </section>
+          </div>
         )}
       </main>
     </>

@@ -21,7 +21,7 @@ export const SPLIT_HEADERS = ["Transaction ID", "Signed amount", "Category", "Su
 
 const SHEET_ERRORS = /^#(?:REF!|N\/A|DIV\/0!|VALUE!|NAME\?|NUM!|NULL!|ERROR!)$/;
 
-function dataRows(rows: SheetRows, headers: readonly string[]) {
+export function dataRows(rows: SheetRows, headers: readonly string[]) {
   const [head, ...body] = rows;
   if (!headers.every((header, index) => head?.[index] === header)) {
     throw new Error("Unexpected planning headers.");
@@ -29,13 +29,13 @@ function dataRows(rows: SheetRows, headers: readonly string[]) {
   return body;
 }
 
-function text(value: unknown): string {
+export function text(value: unknown): string {
   if (value == null || value === "") return "";
   if (typeof value !== "string" || SHEET_ERRORS.test(value.trim())) throw new Error("Invalid planning text.");
   return value.trim();
 }
 
-function money(value: unknown): number | null {
+export function money(value: unknown): number | null {
   if (value == null || value === "") return null;
   if (typeof value !== "number") throw new Error("Invalid planning amount.");
   const rounded = Math.round(value * 100);
@@ -43,7 +43,7 @@ function money(value: unknown): number | null {
   return rounded === 0 ? 0 : rounded;
 }
 
-function date(value: unknown): string | null {
+export function date(value: unknown): string | null {
   if (value == null || value === "") return null;
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0 || value > 2_958_465) {
     throw new Error("Invalid planning date.");
@@ -63,8 +63,8 @@ function subscriptionIncluded(value: unknown): boolean {
   throw new Error("Invalid subscription inclusion flag.");
 }
 
-export function readSubscriptions([schedule, recurring]: readonly SheetRows[]) {
-  const bills = dataRows(schedule, SCHEDULE_HEADERS).flatMap((row, index) => {
+export function readSchedule(schedule: SheetRows) {
+  return dataRows(schedule, SCHEDULE_HEADERS).flatMap((row, index) => {
     const name = text(row[0]);
     if (!name) return [];
     return [{
@@ -73,7 +73,10 @@ export function readSubscriptions([schedule, recurring]: readonly SheetRows[]) {
       status: text(row[8]), notes: text(row[9]),
     }];
   }).sort((a, b) => (a.nextDate ?? "9999").localeCompare(b.nextDate ?? "9999"));
+}
 
+export function readSubscriptions([schedule, recurring]: readonly SheetRows[]) {
+  const bills = readSchedule(schedule);
   const detected = dataRows(recurring, RECURRING_HEADERS).flatMap((row, index) => {
     const name = text(row[0]);
     if (!name) return [];
