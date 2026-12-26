@@ -6,6 +6,12 @@ This is a private Next.js App Router budgeting app backed by Google Sheets. Read
 
 Use the map below to find the feature's UI and data service before changing shared components. Keep this guide current when moving entry points or changing data flows. Keep project guidance outside the generated Next.js blocks below.
 
+## Working across repositories
+
+Read [the maintenance guide](docs/maintenance.md) before changing a workbook contract. [Budget Sync](https://github.com/xiushak/beans-counting-sync) is the separate GitHub repository for the bound Apps Script importer. Its Gmail writes, the app's direct edits and scheduled exception review are independent.
+
+Use the private Budgeting Drive index **00 Start here and reusable prompts** when available. Read the relevant sections, verify them against the current branch and update affected guides with the change. Use guide 06 for environment differences, 08–09 for dependencies and migrations, 11 for access, 12 for handoff and 15 for reconciliation. Keep private links, workbook identifiers, credentials and real examples out of Git. If Drive is unavailable, include any outstanding documentation change in the handoff.
+
 ## UI and theme compatibility
 
 - Every new or changed UI element, including buttons, dialogs, forms, charts, icons and animations, must work in all registered themes, currently **Default** and **Watercolor**.

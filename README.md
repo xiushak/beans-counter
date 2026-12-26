@@ -4,6 +4,8 @@ A private budgeting dashboard backed by Google Sheets, with optional editing for
 
 See [Themes](docs/themes.md) to customize Default and Watercolor or add a new theme.
 
+See [the maintenance guide](docs/maintenance.md) for cross-repository dependencies, workbook compatibility and recovery. Read [AGENTS.md](AGENTS.md) before making changes.
+
 ## Local setup
 
 1. Install dependencies with `npm ci`.
