@@ -1,5 +1,7 @@
 # Beans Counter coding guide
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests and PRs. Use the [agent bootstrap](docs/agent-bootstrap.md) for new assignments and [role guide](docs/agent-roles.md) for parallel work. Check [architecture](docs/architecture.md), [dependencies](docs/dependencies.md) and [decisions](docs/decisions/README.md) before changing shared contracts.
+
 ## Start here
 
 This is a private Next.js App Router budgeting app backed by Google Sheets. Read `README.md` for setup, authorization, and workbook requirements; use `.env.example` for configuration names. Fixture mode still requires the configured owner's session. Use `package.json` for current versions and commands.
