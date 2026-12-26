@@ -1,5 +1,7 @@
 # Beans Counter
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests and PRs. Use the [agent bootstrap](docs/agent-bootstrap.md) for new assignments and [role guide](docs/agent-roles.md) for parallel work. Check [architecture](docs/architecture.md), [dependencies](docs/dependencies.md) and [decisions](docs/decisions/README.md) before changing shared contracts.
+
 A private budgeting dashboard backed by Google Sheets, with optional editing for the configured workbook. Overview shows net budget spending, its daily running total, spending by category and card, and the contributing transactions. The monthly report API also provides gross card charges and card subtotals.
 
 See [Themes](docs/themes.md) to customize Default and Watercolor or add a new theme.

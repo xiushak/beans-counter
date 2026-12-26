@@ -1,0 +1,43 @@
+name: "Contributor or agent task"
+description: "Assign bounded work with explicit ownership and handoff."
+title: "[task] "
+body:
+  - type: markdown
+    attributes:
+      value: "Use synthetic examples only. Omit private URLs, credentials, personal transactions and raw messages. Identify affected areas such as UI, API, workbook or authentication."
+  - type: textarea
+    id: goal-and-deliverable
+    attributes:
+      label: "Goal and deliverable"
+    validations:
+      required: true
+  - type: textarea
+    id: role-and-owned-paths
+    attributes:
+      label: "Role and owned paths"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: "Acceptance criteria"
+    validations:
+      required: true
+  - type: textarea
+    id: base-branch-and-related-work
+    attributes:
+      label: "Base branch and related work"
+    validations:
+      required: false
+  - type: textarea
+    id: shared-contracts-and-exclusions
+    attributes:
+      label: "Shared contracts and exclusions"
+    validations:
+      required: false
+  - type: textarea
+    id: checks-and-next-owner
+    attributes:
+      label: "Checks and next owner"
+    validations:
+      required: false
