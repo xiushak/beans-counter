@@ -44,7 +44,7 @@ function payroll(row: Movement) {
 
 function matches(a: Movement, b: Movement) {
   if (Math.sign(a.amount) !== Math.sign(b.amount) || Math.abs(gap(a.day, b.day)) > 3) return false;
-  if (/^(account transfer|venmo transfer|reimbursement|deposit)$/i.test(a.name) && a.amount !== b.amount) return false;
+  if (/^(account transfer|venmo transfer|reimbursement|deposit|withdrawal)$/i.test(a.name) && a.amount !== b.amount) return false;
   return a.name.toLowerCase() === b.name.toLowerCase() || (payroll(a) && payroll(b));
 }
 
@@ -80,7 +80,7 @@ function readActivity(rows: Rows, today: string) {
       }
       identities.set(id, entry);
     }
-    if (/\breview\b/i.test(notes) || /^deposit$/i.test(name)) review = true;
+    if (/\breview\b/i.test(notes) || /^(?:deposit|withdrawal)$/i.test(name)) review = true;
     entries.push(entry);
   }
   return { entries, review };

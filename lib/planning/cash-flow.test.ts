@@ -71,6 +71,8 @@ test("missing, stale, future, ambiguous and conflicting data do not produce a fa
   assert.equal(forecast([], [], [], "").low, null);
   for (const asOf of ["", d - 2, d + 1]) assert.equal(forecast([], [], [], 10, asOf).low, null);
   assert.equal(forecast([[d, "Deposit", 50, "Posted"]], []).needsReview, true);
+  assert.equal(forecast([[d, "Withdrawal", -50, "Posted"]], []).needsReview, true);
+  assert.equal(forecast([[d, "Withdrawal", -50, "Posted"]], []).low, null);
   assert.equal(forecast([], [], [[d, 100, 0]]).low, null);
   assert.equal(forecast([[d, "Rent", -90, "Posted"], [d, "Rent", -90, "Planned"],
     [d + 1, "Rent", -100, "Planned"]], []).low, null);
@@ -79,7 +81,7 @@ test("missing, stale, future, ambiguous and conflicting data do not produce a fa
 test("empty baseline row still allows upcoming plans without inventing a balance", () => {
   const flow = buildCashFlow([
     [["Opening balance", "", "", "Balance as of"], [], ["60-day forecast"], FORECAST_HEADERS],
-    [ACTIVITY_HEADERS, [d - 10, "Deposit", 12, "Posted"], [d + 4, "Utilities", -45, "Planned"]],
+    [ACTIVITY_HEADERS, [d - 10, "Deposit", 12, "Posted"], [d - 10, "Withdrawal", -15, "Posted"], [d + 4, "Utilities", -45, "Planned"]],
     [SCHEDULE_HEADERS, ["Card subscription", "Money out", 20, "Monthly", d, "Card", "", true]],
   ], today);
   assert.equal(flow.opening, null);
