@@ -90,3 +90,18 @@ test("legacy overrides remain readable and a linked credit must be unique and ex
   assert.equal(planReimbursementChange(5000, [linked], entry, update).status, 409);
   assert.equal(planReimbursementChange(5000, [linked], entry, { ...update, creditId: null }).error, undefined);
 });
+
+test("deleting tracking suppresses a linked payment even when the expected amount is unknown", () => {
+  for (const expectedMinor of [null, 3000]) {
+    const original = { ...linked, expectedMinor };
+    const visible = reimbursementSnapshot(original, 5000);
+    const remove = { ...payload, expectedBalance: visible, expectedLinkedBalance: visible,
+      expectedMinor: null, receivedMinor: 0, deleted: true };
+    assert.equal(planReimbursementChange(5000, [original], undefined, remove).after, null);
+    const saved = readReimbursementOverrides([reimbursementTabDefinition.headers, [id, "Deleted", 0, "rev"]]).get(id);
+    const detail = transactionReimbursement(id, 5000, [original], saved, true);
+    assert.equal(detail.source, "none");
+    assert.equal(detail.canClear, true);
+    assert.equal(detail.linkedBalance?.receivedMinor, 500);
+  }
+});

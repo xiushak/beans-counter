@@ -43,9 +43,9 @@ export type TransactionDetail = TransactionSummary & {
   deletion?: TransactionDeletion;
   memo?: string;
   memoUnavailable?: string;
-  memoRowHref?: string;
   sources: { label: string; href: string }[];
   editor?: {
+    memoKey?: string;
     sheet: string;
     recordId: string;
     identity: string;

@@ -37,3 +37,15 @@ test("treatment-specific decisions require a real category or verified charge ID
   assert.equal(parse("Transfer", "Dining Out"), null);
   assert.equal(parse("Review"), null);
 });
+
+test("Venmo spending retains its subcategory and other treatments reject one", () => {
+  const item = queue(row).items[0];
+  const parse = (treatment: string, category: string) => parseWorkbookEdit({
+    requestId: "01234567-89ab-4cde-8abc-0123456789ab", type: "venmo.resolve",
+    payload: { id: item.id, revision: item.revision, treatment, category, subcategory: "Coffee", charge: "" },
+  });
+  const decision = parse("Spending", "Dining Out");
+  assert.ok(decision?.type === "venmo.resolve");
+  assert.equal(decision.payload.subcategory, "Coffee");
+  assert.equal(parse("Transfer", ""), null);
+});

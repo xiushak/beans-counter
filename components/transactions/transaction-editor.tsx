@@ -59,10 +59,13 @@ export function TransactionEditor({ editor, available, onSaved, onReload }: {
       return;
     }
 
-    const receipt = await write({
+    const receipt = await write(base.memoKey ? {
+      type: "transaction.memo.set",
+      payload: { id: base.recordId, key: base.memoKey, revision: base.identity, expected: base.fields.memo, memo: values.memo },
+    } : {
       type: "transaction.correct",
       payload: { sheet: base.sheet, recordId: base.recordId, identity: base.identity, changes, expected },
-    }, "Correction saved to Google Sheets.");
+    }, "Changes saved.");
     if (receipt) {
       setDraft(undefined);
       setSubmitted(draft);
@@ -74,7 +77,7 @@ export function TransactionEditor({ editor, available, onSaved, onReload }: {
   return (
     <>
       {editing ? <div className={styles.wide}>
-        <dt>Memo and tags</dt>
+        <dt>{editor.memoKey ? "Memo" : "Memo and tags"}</dt>
         <dd>
           <form className={styles.editor} onSubmit={saveCorrection}>
             <fieldset disabled={!available || busy || waiting}>
@@ -82,10 +85,10 @@ export function TransactionEditor({ editor, available, onSaved, onReload }: {
                 <textarea autoFocus={editing === "memo"} name="memo" rows={3} maxLength={1000} value={values.memo}
                   onChange={(event) => changeValue("memo", event.target.value)} />
               </label>
-              <label>Tags
+              {!editor.memoKey && <label>Tags
                 <input autoFocus={editing === "tags"} name="tags" maxLength={250} value={values.tags}
                   onChange={(event) => changeValue("tags", event.target.value)} />
-              </label>
+              </label>}
               <div className={styles.actions}>
                 <button className={styles.primary} type="submit" disabled={!draft || Boolean(conflict)}>{busy ? "Saving…" : "Save changes"}</button>
                 <button className="account-action" type="button" onClick={() => {
@@ -101,13 +104,13 @@ export function TransactionEditor({ editor, available, onSaved, onReload }: {
         <div key={field} className={field === "memo" ? styles.wide : undefined}>
           <dt className={styles.editLabel}>
             {field === "memo" ? "Memo" : "Tags"}
-            <button type="button" title={`${values[field] ? "Edit" : "Add"} ${field}`}
+            {(!editor.memoKey || field === "memo") && <button type="button" title={`${values[field] ? "Edit" : "Add"} ${field}`}
               aria-label={`${values[field] ? "Edit" : "Add"} ${field}`} disabled={!available || waiting} onClick={() => {
               setFeedback(null);
               setEditing(field);
             }}>
               <ThemeImage art="pencil" alt="" width={16} height={16} />
-            </button>
+            </button>}
           </dt>
           <dd className={styles.memo}>{values[field] || "None"}</dd>
         </div>

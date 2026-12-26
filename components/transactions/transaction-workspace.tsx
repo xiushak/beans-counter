@@ -63,12 +63,6 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
                 <p className={styles.memo}>{transaction.memo || "No memo"}</p>
                 {!deletion?.deleted && <>
                   <p className={styles.muted}>{transaction.memoUnavailable}</p>
-                  {transaction.memoRowHref && <p>
-                    <a className={styles.textLink} href={transaction.memoRowHref} target="_blank" rel="noreferrer">
-                      {transaction.memo ? "Edit memo" : "Add memo"} in Google Sheets
-                    </a>
-                    {" "}— verify the transaction, then use the Memo cell in column O.
-                  </p>}
                   <Link className={styles.textLink} href="/settings" prefetch={false}>Workbook settings</Link>
                 </>}
               </dd>

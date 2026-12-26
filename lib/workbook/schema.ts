@@ -7,11 +7,11 @@ import { type MerchantRule, MAX_RULE_SUBCATEGORY_LENGTH } from "../review/mercha
 import { isDecision, type DecisionKind, type ReviewSnapshot } from "../review/queue";
 import { isSheetErrorText } from "../sheets/cells";
 import { isCategoryTransactionId, type CategorySelection } from "../transactions/category-overrides";
-import { isReimbursementAmount, isReimbursementBalanceSnapshot, reimbursementSnapshot, validReimbursementAmounts, type ReimbursementEditPayload } from "../transactions/reimbursement-data";
+import { isCreditId, isReimbursementAmount, isReimbursementBalanceSnapshot, reimbursementSnapshot, validReimbursementAmounts, type ReimbursementEditPayload } from "../transactions/reimbursement-data";
 import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
-const editTypes = ["venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
+const editTypes = ["transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
 export const treatments = ["Spending", "Reimbursement", "Transfer", "Other receipt", "Already counted"] as const;
 export type WorkbookEditType = typeof editTypes[number];
 
@@ -26,7 +26,8 @@ export type SubscriptionChange = { name: string; expectedRevision: string } & (
   | { action: "link" | "unlink"; transactionId: string }
 );
 type WorkbookAction =
-  | { type: "venmo.resolve"; payload: { id: string; revision: string; treatment: typeof treatments[number]; category: string; charge: string } }
+  | { type: "transaction.memo.set"; payload: { id: string; key: string; expected: string; revision: string; memo: string } }
+  | { type: "venmo.resolve"; payload: { id: string; revision: string; treatment: typeof treatments[number]; category: string; subcategory?: string; charge: string } }
   | { type: "subscription.change"; payload: SubscriptionChange }
   | { type: "transaction.correct"; payload: {
       sheet: string; recordId: string; identity: string; changes: CorrectionValues; expected: CorrectionValues;
@@ -143,13 +144,22 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   if (!isUuid(requestId) || !editTypes.some((candidate) => candidate === type) || !isObject(payload)) return null;
   switch (type) {
     case "venmo.resolve": {
-      const { id, revision, treatment, category, charge } = payload;
-      if (!permittedKeys(payload, ["id","revision","treatment","category","charge"]) ||
+      const { id, revision, treatment, category, charge, subcategory = "" } = payload;
+      if (!permittedKeys(payload, ["id","revision","treatment","category","subcategory","charge"]) ||
           typeof id !== "string" || !/^[a-z0-9]{12,30}$/i.test(id) ||
           typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision) || !isChoice(treatments, treatment) ||
+          !limitedText(subcategory, MAX_RULE_SUBCATEGORY_LENGTH) || (treatment !== "Spending" && subcategory !== "") ||
           !limitedText(category, MAX_CATEGORY_LENGTH) || (treatment === "Spending" ? !category.trim() : category !== "") ||
           (treatment === "Reimbursement" ? !isCategoryTransactionId(charge) : charge !== "") || typeof charge !== "string") return null;
-      return { requestId, type, payload: { id, revision, treatment, category, charge } };
+      return { requestId, type, payload: { id, revision, treatment, category, charge, ...(subcategory ? { subcategory } : {}) } };
+    }
+    case "transaction.memo.set": {
+      const { id, key, expected, revision, memo } = payload;
+      if (!permittedKeys(payload, ["id", "key", "expected", "revision", "memo"]) || typeof id !== "string" ||
+          !(isCategoryTransactionId(id) || /^bank-[A-Za-z0-9_-]{43}$/.test(id)) ||
+          typeof key !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(key) || !(revision === "" || isUuid(revision)) ||
+          !limitedText(expected, 1000) || !limitedText(memo, 1000) || isSheetErrorText(memo)) return null;
+      return { requestId, type, payload: { id, key, expected, revision, memo } };
     }
     case "transaction.correct": {
       if (!permittedKeys(payload, ["sheet", "recordId", "identity", "changes", "expected"])) return null;
@@ -170,10 +180,11 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       return { requestId, type, payload: { transactionId, category, subcategory, expectedRevision } };
     }
     case "transaction.reimbursement.set": {
-      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision", "expectedBalance", "expectedLinkedBalance", "creditId"])) return null;
+      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision", "expectedBalance", "expectedLinkedBalance", "creditId", "deleted"])) return null;
+      if (payload.deleted !== undefined && (payload.deleted !== true || payload.expectedMinor !== null)) return null;
       const { creditId } = payload;
       if (creditId !== undefined && creditId !== null &&
-          (!isCategoryTransactionId(creditId) || creditId === payload.transactionId ||
+          (!isCreditId(creditId) || creditId === payload.transactionId ||
            payload.expectedMinor === null || !payload.receivedMinor)) return null;
       const { transactionId, expectedMinor, receivedMinor, expectedRevision, expectedBalance, expectedLinkedBalance } = payload;
       if (!isCategoryTransactionId(transactionId) || !(expectedRevision === "" || isUuid(expectedRevision)) ||
@@ -181,7 +192,7 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
           !validReimbursementAmounts(expectedMinor, receivedMinor) || !isReimbursementBalanceSnapshot(expectedBalance) ||
           (expectedLinkedBalance !== null && !isReimbursementBalanceSnapshot(expectedLinkedBalance))) return null;
       return { requestId, type, payload: {
-        transactionId, expectedMinor, receivedMinor, expectedRevision, ...(creditId !== undefined ? { creditId } : {}),
+        transactionId, expectedMinor, receivedMinor, expectedRevision, ...(payload.deleted ? { deleted: true } : {}), ...(creditId !== undefined ? { creditId } : {}),
         expectedBalance: reimbursementSnapshot(expectedBalance, expectedBalance.originalMinor),
         expectedLinkedBalance: expectedLinkedBalance && reimbursementSnapshot(expectedLinkedBalance, expectedLinkedBalance.originalMinor),
       } };

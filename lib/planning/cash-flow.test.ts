@@ -3,7 +3,7 @@ import test from "node:test";
 import { ACTIVITY_HEADERS, buildCashFlow, FORECAST_HEADERS, shiftDay } from "./cash-flow";
 import { readReimbursements, REIMBURSEMENT_HEADERS, SCHEDULE_HEADERS, SPLIT_HEADERS } from "./data";
 
-const today = "2027-01-31";
+const today = "2027-01-02";
 const d = Date.parse(today) / 86_400_000 + 25_569;
 function forecast(activity: unknown[][], bills: unknown[][], daily: unknown[][] = [], opening: unknown = 100, asOf: unknown = d - 1) {
   return buildCashFlow([
@@ -21,8 +21,8 @@ test("replaces a variable paycheck and posted bill once, including the workbook 
   assert.equal(flow.series[0].balance, 75000);
   assert.equal(flow.payday, shiftDay(today, 15));
   assert.equal(flow.incoming, 355000);
-  assert.equal(flow.outgoing, 100000); // Jan 31 and Feb 28
-  assert.equal(flow.series.at(-1)?.balance, 265000);
+  assert.equal(flow.outgoing, 50000);
+  assert.equal(flow.series.at(-1)?.balance, 315000);
   assert.equal(forecast(rows, bills, [], 750, d).series[0].balance, 75000);
 });
 
@@ -52,15 +52,15 @@ test("available pending is an estimate, displaced by posting and never stacked w
   }
 });
 
-test("bounds plans to 30 days and shows the distinct pre-payday low", () => {
+test("bounds plans to this month and shows the distinct pre-payday low", () => {
   const flow = forecast([[d + 1, "Power", -80, "Planned"], [d + 29, "Rent", -200, "Planned"],
     [d + 30, "Outside", 300, "Planned"], [d, "Gone", 50, "Canceled"]], [
     ["Payroll", "Money in", 100, "Once", d + 4, "Checking", "", true],
     ["Music", "Money out", 20, "Monthly", d, "Card", "", true],
     ["Skipped", "Money in", 25, "Weekly", d, "Checking", "", false],
   ]);
-  assert.deepEqual(flow.beforePay, { day: "2027-02-01", balance: 2000 });
-  assert.deepEqual(flow.low, { day: "2027-03-01", balance: -8000 });
+  assert.deepEqual(flow.beforePay, { day: "2027-01-03", balance: 2000 });
+  assert.deepEqual(flow.low, { day: "2027-01-31", balance: -8000 });
   assert.equal(flow.events.length, 3);
 });
 
@@ -87,4 +87,20 @@ test("empty baseline row still allows upcoming plans without inventing a balance
   assert.equal(flow.low, null);
   assert.equal(flow.outgoing, 4500);
   assert.equal(flow.needsReview, false);
+});
+
+test("month end includes earlier postings once and excludes next month from estimates", () => {
+  const last = "2028-02-29";
+  const serial = Date.parse(last) / 86400000 + 25569;
+  const flow = buildCashFlow([
+    [["Opening balance", "", "", "Balance as of"], ["", 500, "", "", serial], [], FORECAST_HEADERS],
+    [ACTIVITY_HEADERS, [serial - 28, "Paycheck", 300, "Posted"], [serial - 29, "Old", -500, "Posted"],
+      [serial, "Water", -20, "Posted"], [serial, "Gas", -15, "Planned"], [serial + 1, "Rent", -400, "Planned"]],
+    [SCHEDULE_HEADERS],
+  ], last);
+  assert.equal(flow.end, last);
+  assert.equal(flow.actual.incoming, 30000);
+  assert.equal(flow.actual.outgoing, 2000);
+  assert.equal(flow.outgoing, 3500);
+  assert.deepEqual(flow.series, [{ day: last, balance: 48500 }]);
 });

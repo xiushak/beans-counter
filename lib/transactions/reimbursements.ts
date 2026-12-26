@@ -1,6 +1,9 @@
 import "server-only";
 
-import { availableCredits } from "./reimbursement-credits";
+import { chartToday } from "../charts/ranges";
+import { CASH_RANGES } from "../planning/cash-flow";
+import { venmoRange } from "../review/venmo";
+import { availableCredits, receiptChoices } from "./reimbursement-credits";
 
 import { readReimbursementCharges } from "@/lib/planning/data";
 import type { WorkbookWriteAccess } from "@/lib/workbook/access";
@@ -18,6 +21,11 @@ import {
   type ReimbursementEditPayload, type ReimbursementOverride, type TransactionReimbursement,
 } from "./reimbursement-data";
 import type { TransactionSummary } from "./types";
+
+async function readReceipts(access: WorkbookReadAccess) {
+  const [bank, venmo] = await readSheetValues(access, [CASH_RANGES[1], venmoRange]);
+  return receiptChoices(bank, venmo, chartToday());
+}
 
 function isCharge(transaction: TransactionSummary) {
   return transaction.type === "Charge" && isReimbursementAmount(transaction.amountMinor) && transaction.amountMinor > 0;
@@ -80,7 +88,8 @@ export async function getTransactionReimbursement(
     const workbook = readReimbursementCharges(balanceRows).get(transactionId)?.balances ?? [];
     const writable = canWrite && !!tab && (override?.row ?? nextRow) <= reimbursementTabDefinition.rowCount;
     const reimbursement = transactionReimbursement(transactionId, charge.amountMinor, workbook, override, writable);
-    const credits = deletions ? availableCredits(byId, deletions, overrides, transactionId, charge.amountMinor) : [];
+    const credits = deletions ? availableCredits(byId, deletions, overrides, transactionId, charge.amountMinor,
+      writable ? await readReceipts(access).catch(() => []) : []) : [];
     const credit = credits.find(item => item.id === override?.creditId && -item.amountMinor === override.receivedMinor);
     if (writable) reimbursement.credits = credits;
     return { reimbursement, related: credit ? byId.get(credit.id)?.summary : undefined };
@@ -125,7 +134,8 @@ export async function planReimbursementEdit(
   if (row > reimbursementTabDefinition.rowCount) throw new WorkbookWriteError("The reimbursement tracking tab is full.", 422);
 
   const { creditId } = payload;
-  if (creditId && !availableCredits(indexTransactionsById(transactions), deletions, overrides, transactionId, charge.amountMinor)
+  if (creditId && !availableCredits(indexTransactionsById(transactions), deletions, overrides, transactionId, charge.amountMinor,
+    isCategoryTransactionId(creditId) ? [] : await readReceipts(access))
     .some(credit => credit.id === creditId && -credit.amountMinor === receivedMinor)) {
     throw new WorkbookWriteError("This credit changed or is already linked. Reload before saving.", 409);
   }
@@ -137,11 +147,11 @@ export async function planReimbursementEdit(
     }
     requests.push(updateRow(tab.sheetId, 1, 5, [creditHeader]));
   }
-  requests.push(updateRow(tab.sheetId, row, 1, [transactionId, expectedMinor ?? "", receivedMinor, requestId,
+  requests.push(updateRow(tab.sheetId, row, 1, [transactionId, payload.deleted ? "Deleted" : expectedMinor ?? "", receivedMinor, requestId,
     ...(hasHeader || creditId ? [creditId ?? ""] : [])]));
   return {
     requests,
     audit: [transactionId, JSON.stringify(existing?.creditId ? { ...change.before, creditId: existing.creditId } : change.before),
-      JSON.stringify(creditId ? { ...change.after, creditId } : change.after)] as [string, string, string],
+      JSON.stringify(payload.deleted ? { deleted: true } : creditId ? { ...change.after, creditId } : change.after)] as [string, string, string],
   };
 }

@@ -1,3 +1,4 @@
+import { ReceiptPicker } from "./receipt-picker";
 import { useState, type FormEvent } from "react";
 import { displayAmount } from "@/lib/format";
 import { updateTransactionDraft, type TransactionDraft } from "@/lib/transactions/draft";
@@ -51,7 +52,6 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
   onSaved: () => void;
   onReload?: () => void;
 }) {
-  const [search, setSearch] = useState("");
   const [confirmed, setConfirmed] = useState<{ previous: Reimbursement; value: Reimbursement }>();
   const [draft, setDraft] = useState<TransactionDraft<Reimbursement, Fields>>();
   const saved = confirmed?.previous === reimbursement ? confirmed.value : reimbursement;
@@ -75,22 +75,22 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
     setDraft(updateTransactionDraft(draft, saved, values, savedFields));
   }
 
-  async function save(expectedMinor: number | null, receivedMinor: number) {
+  async function save(expectedMinor: number | null, receivedMinor: number, deleted = false) {
     const receipt = await write({
       type: "transaction.reimbursement.set",
       payload: {
         transactionId: base.transactionId, expectedRevision: base.revision,
         expectedBalance: reimbursementSnapshot(base, base.originalMinor),
         expectedLinkedBalance: linkedSnapshot(base),
-        expectedMinor, receivedMinor, creditId: expectedMinor === null ? null : creditId || null,
+        ...(deleted ? { deleted } : {}), expectedMinor, receivedMinor, creditId: expectedMinor === null ? null : creditId || null,
       },
-    }, expectedMinor === null ? "Reimbursement override cleared." : "Reimbursement saved.");
+    }, deleted ? "Reimbursement deleted from tracking." : expectedMinor === null ? "Reimbursement override cleared." : "Reimbursement saved.");
     if (!receipt) return;
 
     setConfirmed({
       previous: reimbursement,
       value: { credits: base.credits, ...transactionReimbursement(base.transactionId, base.originalMinor, base.linkedBalance ? [base.linkedBalance] : [], {
-        row: 0, revision: receipt.id, expectedMinor, receivedMinor, creditId: expectedMinor === null ? undefined : creditId || undefined,
+        row: 0, deleted, revision: receipt.id, expectedMinor, receivedMinor, creditId: expectedMinor === null ? undefined : creditId || undefined,
       }, true) },
     });
     setDraft(undefined);
@@ -121,27 +121,10 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
           {enabled && (
             <>
               <div className="col-span-full grid min-w-0 gap-2">
-                <label>Find a reimbursement credit
-                  <input type="search" placeholder="Merchant, date, card or amount" value={search}
-                    onChange={event => setSearch(event.target.value)} />
-                </label>
-                <label>Reimbursement transaction
-                  <select className="min-w-0 w-full" value={creditId} onChange={event => {
-                    const credit = base.credits?.find(item => item.id === event.target.value);
-                    const amount = credit ? toInput(-credit.amountMinor) : "";
-                    update({ ...fields, creditId: credit?.id ?? "", expected: expected || amount, received: amount });
-                  }}>
-                    <option value="">No link · enter received manually</option>
-                    {creditId && !base.credits?.some(item => item.id === creditId) &&
-                      <option disabled value={creditId}>Credit unavailable · unlink or replace</option>}
-                    {base.credits?.filter(item => item.id === creditId ||
-                      [item.date, item.card, item.merchant, displayAmount(-item.amountMinor)].join(" ")
-                        .toLowerCase().includes(search.trim().toLowerCase())).map(item =>
-                      <option key={item.id} value={item.id}>
-                        {item.date} · {item.merchant} · {displayAmount(-item.amountMinor)} · {item.card} · {item.id.slice(-5)}
-                      </option>)}
-                  </select>
-                </label>
+                <ReceiptPicker choices={base.credits ?? []} value={creditId} onChange={credit => {
+                  const amount = credit ? toInput(-credit.amountMinor) : "";
+                  update({ ...fields, creditId: credit?.id ?? "", expected: expected || amount, received: amount });
+                }} />
                 <p className={styles.muted}>{base.credits?.length
                   ? "Linking replaces Received with the full credit. Removing the link resets Received to zero."
                   : "No unused credits within the charge amount are available."}</p>
@@ -166,10 +149,16 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
           </button>
         </fieldset>
       </form>}
+      {saved.source !== "none" && (saved.canEdit || saved.canClear) && <div className={styles.editor}>
+        <p className={styles.muted}>Remove this reimbursement from totals. The purchase and original payment stay in your history.</p>
+        <button className={styles.textLink} type="button" disabled={busy || Boolean(conflict)} onClick={() => {
+          if (window.confirm("Delete reimbursement tracking for this purchase?")) void save(null, 0, true);
+        }}>Delete reimbursement</button>
+      </div>}
       {saved.canClear && <div className={styles.editor}>
         {base.linkedBalance && <p className={styles.muted}>Clearing the override restores the linked workbook balance.</p>}
         <button className={styles.textLink} type="button" disabled={busy || Boolean(conflict)} onClick={() => { void save(null, 0); }}>
-          Clear reimbursement override
+          {saved.source === "none" ? "Restore workbook tracking" : "Clear reimbursement override"}
         </button>
       </div>}
       <TransactionSaveStatus feedback={feedback} />
