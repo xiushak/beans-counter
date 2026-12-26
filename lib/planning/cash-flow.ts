@@ -4,7 +4,7 @@ import { directions, frequencies, isChoice } from "./schedule";
 
 export const CASH_RANGES = [
   "'Checking Cash Flow'!A3:E66",
-  "'Checking Cash Flow'!H6:L206",
+  "'Checking Cash Flow'!H6:L50006",
   "'Bills & Subscriptions'!A6:J200",
 ] as const;
 export const ACTIVITY_HEADERS = ["Date", "Description", "Signed amount", "Status", "Notes / source"];
