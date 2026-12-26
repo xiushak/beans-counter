@@ -116,8 +116,19 @@ body {
 }
 
 .workspace-nav a:hover {
-  background: var(--surface-soft);
+  position: relative;
+  isolation: isolate;
   color: var(--foreground);
+}
+
+.workspace-nav a:hover:not([aria-current])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--nav-hover-background);
+  mask: var(--nav-hover-mask);
 }
 
 .workspace-nav a[aria-current="page"] {

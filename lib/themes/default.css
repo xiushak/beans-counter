@@ -14,6 +14,8 @@
   --charcoal: #383133;
   --display-font: Georgia, "Times New Roman", serif;
   --page-background: var(--background);
+  --nav-hover-background: var(--surface-soft);
+  --nav-hover-mask: none;
   --active-page-background: var(--accent-soft);
   --hero-background: linear-gradient(110deg, #f7ece2, #ede0d7 68%, #f5e5d9);
   --sock-background: linear-gradient(

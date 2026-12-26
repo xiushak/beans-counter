@@ -117,7 +117,7 @@ These are in [Watercolor CSS](../lib/themes/watercolor.css). Default uses plain 
 | --- | --- | --- |
 | [paper.webp](../public/themes/watercolor/paper.webp) 160×160 | `--paper-grain` | Repeating paper texture across the page, panels, notices and cards. Keep edges seamless and contrast low. |
 | [wash.webp](../public/themes/watercolor/wash.webp) 1440×480 | `--wash` | Painted backdrop on headers, cards, sign-in, review, categories, transactions, subscriptions and menus. Allow cropping and stretching. |
-| [stroke.webp](../public/themes/watercolor/stroke.webp) 360×104 | `--active-page-background` | Brushstroke stretched to the active navigation item. Leave room for the label. |
+| [stroke.webp](../public/themes/watercolor/stroke.webp) 360×104 | `--nav-stroke` | Brushstroke for the active page and mask for the warm hover wash. Leave room for the label. |
 
 ## Animation and alignment
 
@@ -138,7 +138,8 @@ These are in [Watercolor CSS](../lib/themes/watercolor.css). Default uses plain 
 | Controls and focus | `--accent`, `--accent-hover`, `--accent-soft`, `--focus` | Terracotta | Teal with burnt orange focus |
 | Brand and headings | `--display-font`, `--brand-size`, `--panel-font`, `--panel-size` | Georgia brand at 1.42rem, body font panels at 1.2rem | Iowan or Palatino serif stack, 1.55rem brand and 1.4rem panels |
 | Surfaces | `--page-background`, `--paper-grain`, `--wash`, `--paper-shadow` | Solid page and subtle shadow | Textured page, washes and layered shadows |
-| Navigation | `--active-page-background`, `--active-decoration` | Accent fill | Brushstroke and underline |
+| Navigation hover | `--nav-hover-background`, `--nav-hover-mask` | Soft surface fill | Apricot and coral gradient masked by `--nav-stroke` |
+| Active navigation | `--active-page-background`, `--active-decoration` | Accent fill | Brushstroke and underline |
 | Sign-in and overview | `--sign-in-background`, `--hero-background`, `--sock-background` | Warm gradients and striped sock on month turn | Paper, wash and cool stripes. `--peach` is a Watercolor-only gradient color |
 | Emphasized totals | `--metric-background`, `--metric-text`, `--metric-blend` | Charcoal with radial lines, normal blend | Teal gradient with paper and wash, multiply and soft light |
 | Illustrations | `--illustration-filter`, `--portrait-halo` | Neutral saturation, halo disabled with `none` | Softer contrast, halo enabled with an empty CSS string `""` |
