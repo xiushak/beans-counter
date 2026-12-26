@@ -53,9 +53,9 @@ Chart layouts and review decisions save directly. In **Transaction review**, an 
 
 Keep `BUDGET_RECORD_ID_COLUMN` unset in production until a test on a private workbook copy confirms that the Gmail importer preserves the association between transactions and columns AB and AC during late arrivals and month rollover. When transaction row editing is enabled with `BUDGET_RECORD_ID_COLUMN=AB`, column AB holds a literal UUID and AC records `Edited` on corrections. Change History records the before and after values in the same save. Run **Assign missing transaction IDs** to backfill new monthly rows if needed. Move complete rows if manually sorting, and coordinate direct structural changes with web saves.
 
-Open a charge and select **Expect reimbursement** if needed. Search for an imported credit under **Reimbursement transaction** and save. One credit can cover all or part of one charge. Its full amount replaces Received. Select **No link** to return to manual entry. The first link adds Reimbursement Credit ID in column E of Transaction Reimbursements. Deleting a linked credit retains the saved amount until you edit or clear the override.
+Open a charge and select **Expect reimbursement** if needed. Under **Reimbursement transaction**, choose All, Cards, Venmo or Checking. Search by name, memo, amount or date, select a receipt and save. One credit can cover all or part of one charge. Its full amount replaces Received. Select **Unlink** to reset Received to zero in the draft, then enter any manual amount before saving. The first link adds Reimbursement Credit ID in column E of Transaction Reimbursements. Deleting a linked credit retains the saved amount until you edit or clear the override.
 
-The transaction dialog uses existing workbook reimbursement balances until you save a manual amount. Manual amounts go into the `Transaction Reimbursements` tab and drive the app’s **Reimbursements** totals. If the workbook balance changes while the dialog is open, reload the balance before saving. Monthly net spending comes from the workbook’s report formulas. The dialog displays the original merchant, transaction date, and ET time as read-only fields while importer behavior for those corrections remains unverified.
+The transaction dialog uses existing workbook reimbursement balances until you save a manual amount. Manual amounts go into the `Transaction Reimbursements` tab and drive the app’s **Reimbursements** totals. If the workbook balance changes while the dialog is open, reload the balance before saving. Monthly net spending combines workbook allocations and eligible posted checking expenses. Reimbursement tracking is separate. The dialog displays the original merchant, transaction date, and ET time as read-only fields while importer behavior for those corrections remains unverified.
 
 **Delete transaction** records a reversible exclusion in the `Transaction Deletions` tab created by **Prepare edit tabs**. The app enables deletion only when the canonical transaction has a unique Gmail ID and both spending reports match the source. The gross report must have a verified Gmail link in `Budget Data!I` under `Gmail source`, `Gmail URL`, or `Email`. The app rechecks the transaction shown in the confirmation before saving. Open **Deleted transactions** to restore the record even if its source row has moved, is ambiguous, or is missing. The original workbook rows and reimbursement records are retained.
 
@@ -72,7 +72,7 @@ npm test
 npm run build
 ```
 
-The dashboard and `GET /api/v1/reports/monthly?month=YYYY-MM` share the same reporting service. Verify the live dashboard from a trusted browser using your owner account, a signed-out session, and a second Google account. Check that a closed month matches the workbook's two report definitions before reconciling posted activity against an independent control total. Card alert totals can include charges whose posting is unverified.
+The dashboard and `GET /api/v1/reports/monthly?month=YYYY-MM` share the same reporting service. Verify the live dashboard from a trusted browser using your owner account, a signed-out session, and a second Google account. Compare closed-month gross charges with the workbook and reconcile app net spending against allocations plus eligible checking expenses before reconciling posted activity against an independent control total. Card alert totals can include charges whose posting is unverified.
 
 ## Overview cash flow
 
@@ -90,3 +90,13 @@ The checking reader permits 50,000 activity rows. Sheets trims trailing blanks. 
 - Venmo Spending uses the shared category catalog and saves category and subcategory in G:H. Regular review opens the existing transaction editor. Category creation and assignment remain separate saves.
 - Transaction Reimbursements B accepts the literal Deleted to suppress a tracked balance without changing its source payments. Restore workbook tracking from the purchase. This restores the linked workbook balance, not a previous manual override. Column E holds a single card credit ID or a prefixed Venmo or bank reference. External choices are unlinked incoming receipts dated on or after the charge within its amount. An app-linked Venmo Review item stays out of the web queue until unlinked. This does not change its Gmail labels or Venmo Activity treatment.
 - Deploy this reader before using the new reimbursement actions. Older readers cannot interpret Deleted or external references. Before rolling back, restore workbook tracking and unlink external credits with the new reader. App-only memos remain stored but invisible to older readers.
+
+## Reading the subscription views
+
+| View | What to look for |
+| --- | --- |
+| Renewal clothesline | Choose 7, 14 or 30 days to total upcoming expenses. Select a bill for its same-day total. Follow past dates to check stale schedules. |
+| Subscription garden | Compare estimated annual cost, largest first. Plant size reflects linked charge history. A flower marks a yearly plan. |
+| Money conveyor | Select a payment to see the scheduled money in, money out and net change on that account through the selected date. |
+
+The clothesline and conveyor count each included plan’s next date once. The garden multiplies the renewal amount by 52, 26, 12, 4 or 1 according to frequency. Variable amounts appear separately. Use Overview for a checking projection with repeated occurrences.

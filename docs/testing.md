@@ -29,3 +29,17 @@ The [test runner](../scripts/test.mjs) discovers library tests. Browser flows re
 | Existing row moves during import | Identity and edit marker stay associated |
 
 Check formula versions and IDs before comparing a test copy with production. For documentation-only changes verify file paths, links, formatting and diff scope. Report checks that could not run and any remaining deployment validation.
+
+## Monthly activity regression checks
+
+| Scenario | Expected result |
+| --- | --- |
+| $900 rent posts and the same confirmation repeats | One $900 transaction, $900 more net spending, $900 less checking and no change to gross |
+| $200 card payoff and a $25 Venmo cash-out | Checking changes by −$175. Neither creates an expense or a second reimbursement |
+| Payday estimate replaced by a unique posting already included in B4 | One monthly inflow and no second increase to the balance line |
+| Last day of February with next month’s rent scheduled | Both panels stop at month-end, including February 29 in a leap year |
+| A partial or unknown-target reimbursement is deleted | Totals exclude it, source records remain and restoring tracking recovers the workbook balance |
+| A Venmo receipt is linked through the app | It leaves web review and becomes unavailable to another charge. Check I:J and Gmail independently |
+| Memo fallback on a verified checking event | Save literal text, search for it, reject a stale revision and confirm the original H:L row is unchanged |
+| Venmo Spending with a newly created child category | The parent and child persist in G:H only after Save decision |
+| Weekly $10 plan with one next date in the selected window | Clothesline shows $10, garden shows $520 per year and conveyor includes that payment once |
