@@ -18,11 +18,17 @@
   will-change: transform, opacity;
 }
 .paw {
+  object-fit: contain;
+  object-position: center bottom;
   width: 64px;
   height: 124px;
   transform-origin: top left;
 }
 .bean {
+  background-image: var(--art-bean);
+  background-size: 100% 100%;
+  background-blend-mode: luminosity;
+  mask: var(--art-bean) center / 100% 100% no-repeat;
   width: 19px;
   height: 23px;
   transform-origin: center;
@@ -47,7 +53,7 @@
   width: min(100%, 8.5rem);
   height: 7rem;
   flex: 0 0 auto;
-  background: url("/delights/beansprout-portrait.png") center top / 100% auto no-repeat;
+  background: var(--art-portrait) center top / 100% auto no-repeat;
   transform: rotate(-5deg);
   transform-origin: bottom;
 }
@@ -56,8 +62,8 @@
   margin-inline: 0.3rem;
   padding: 0.23rem 0.52rem;
   border-radius: 0.68rem;
-  background: #fff6e8;
-  color: #302a28;
+  background: var(--surface);
+  color: var(--foreground);
   box-shadow: 0 2px 5px #17110e40;
   text-align: center;
   font-size: clamp(0.6rem, 1.6vw, 0.75rem);
@@ -70,7 +76,7 @@
   position: absolute;
   width: 0.65rem;
   height: 0.65rem;
-  background: #fff6e8;
+  background: var(--surface);
   bottom: -0.25rem;
   left: 50%;
   transform: translateX(-50%) rotate(45deg);

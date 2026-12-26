@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
 import { ReviewDetective } from "@/lib/delights/contextual/review-detective";
 import { celebrateConfirmedSave } from "@/lib/delights/contextual/receipts";
@@ -136,7 +136,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
           </div>
           {showPeek && (
             <div className={styles.peek} aria-hidden="true">
-              <Image src="/delights/beansprout-side-eye.png" alt="" width={240} height={219} unoptimized />
+              <ThemeImage art="side-eye" alt="" width={240} height={219} />
             </div>
           )}
         </div>
@@ -244,7 +244,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
           ))}
         </div> : caughtUp ? (
           <div className={`review-empty ${styles.nap}`}>
-            <Image src="/delights/beansprout-nap.png" alt="Beansprout napping belly-up in her cardboard tray" width={480} height={270} unoptimized />
+            <ThemeImage art="nap" alt="Beansprout napping belly-up in her cardboard tray" width={480} height={270} />
             <div>
               <p className="review-empty__title">{queue.items.length ? "All decisions recorded" : "No card transactions need review"}</p>
               <p className="panel-empty"><BeansproutLine scene="caughtUp" /> — Beansprout</p>

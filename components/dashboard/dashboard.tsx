@@ -1,5 +1,5 @@
 import { categoryGroups } from "@/lib/reports/category-filters";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import Form from "next/form";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
 import Link from "next/link";
@@ -93,6 +93,7 @@ function MetricCard({ month, rows, title, amountMinor, explanation }: {
   amountMinor: number;
   explanation: string;
 }) {
+  const washId = useId();
   const totals = runningTotals(rows, month);
   const low = Math.min(...totals);
   const high = Math.max(...totals);
@@ -106,6 +107,14 @@ function MetricCard({ month, rows, title, amountMinor, explanation }: {
       {rows.length > 0 && (
         <figure className="mb-3">
           <svg className="w-full h-16" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label={`${title} running total by day`}>
+            <defs>
+              <linearGradient id={washId} x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor="currentColor" stopOpacity=".32" />
+                <stop offset="65%" stopColor="currentColor" stopOpacity=".13" />
+                <stop offset="100%" stopColor="currentColor" stopOpacity=".04" />
+              </linearGradient>
+            </defs>
+            <polygon points={`0,${y(0)} ${points.join(" ")} 300,${y(0)}`} fill={`url(#${washId})`} />
             <path d={`M0 ${y(0)} H300`} stroke="currentColor" opacity=".25" />
             <polyline points={points.join(" ")} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </svg>

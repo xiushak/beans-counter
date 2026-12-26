@@ -1,20 +1,9 @@
 @import "tailwindcss";
 
+@import "../lib/themes/default.css";
+@import "../lib/themes/watercolor.css";
+
 :root {
-  color-scheme: light;
-  --background: #f3f0ec;
-  --foreground: #302a28;
-  --muted: #675d58;
-  --surface: #fffcf8;
-  --surface-soft: #f6eee7;
-  --surface-hover: #f0e3d8;
-  --border: #ded4cb;
-  --accent: #8b4938;
-  --accent-hover: #70382b;
-  --accent-soft: #f0d8c8;
-  --focus: #8d4c39;
-  --charcoal: #383133;
-  --display-font: Georgia, "Times New Roman", serif;
   --body-font: system-ui, sans-serif;
   --mono-font: ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
@@ -28,7 +17,7 @@
 
 body {
   min-height: 100vh;
-  background: var(--background);
+  background: var(--page-background);
   color: var(--foreground);
   font-family: var(--body-font);
 }
@@ -44,7 +33,7 @@ body {
 }
 
 .workspace-header {
-  background: var(--surface);
+  background: var(--paper-grain), var(--wash) center / 100% 100% no-repeat, var(--surface);
   border-bottom: 1px solid var(--border);
 }
 
@@ -52,8 +41,41 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   min-height: 4.55rem;
   gap: 1rem;
+}
+
+.workspace-actions,
+.theme-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.theme-picker {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.theme-picker select {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background-color: var(--surface);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.theme-loaf {
+  background-image: var(--art-loaf);
+}
+
+.metric-card polygon {
+  opacity: var(--chart-wash);
 }
 
 .workspace-brand {
@@ -62,7 +84,7 @@ body {
   align-items: center;
   gap: 0.65rem;
   font-family: var(--display-font);
-  font-size: 1.42rem;
+  font-size: var(--brand-size);
   font-weight: 700;
   letter-spacing: -0.045em;
 }
@@ -72,7 +94,7 @@ body {
   flex: none;
   width: 2.15rem;
   height: 2.15rem;
-  background: url("/delights/beansprout-paw.svg") center / contain no-repeat;
+  background: var(--art-logo) center / contain no-repeat;
 }
 
 .workspace-nav {
@@ -94,12 +116,26 @@ body {
 }
 
 .workspace-nav a:hover {
-  background: var(--surface-soft);
+  position: relative;
+  isolation: isolate;
   color: var(--foreground);
 }
 
+.workspace-nav a:hover:not([aria-current])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--nav-hover-background);
+  mask: var(--nav-hover-mask);
+}
+
 .workspace-nav a[aria-current="page"] {
-  background: var(--accent-soft);
+  background: var(--active-page-background);
+  text-decoration: var(--active-decoration);
+  text-underline-offset: 0.32em;
+  text-decoration-color: var(--accent);
   color: var(--foreground);
 }
 
@@ -177,7 +213,8 @@ body {
   margin-block-end: 1.2rem;
   border: 1px solid var(--border);
   border-radius: 1.2rem;
-  background: var(--surface);
+  background: var(--paper-grain), var(--surface);
+  box-shadow: var(--paper-shadow);
 }
 
 .overview-hero {
@@ -187,7 +224,7 @@ body {
   min-height: 13.5rem;
   padding-inline: clamp(1.15rem, 4.4vw, 3.25rem);
   border-radius: 1.15rem 1.15rem 0 0;
-  background: linear-gradient(110deg, #f7ece2, #ede0d7 68%, #f5e5d9);
+  background: var(--hero-background);
 }
 
 .overview-hero__copy {
@@ -221,17 +258,9 @@ body {
   inset-inline-start: calc(100% + 0.2rem);
   width: 1.95rem;
   height: 0.95rem;
-  border: 1px solid #75655e;
+  border: 1px solid #627073;
   border-radius: 45% 24% 22% 45% / 54% 33% 31% 47%;
-  background: linear-gradient(
-    116deg,
-    #fffcf8 0 45%,
-    #a89a90 48% 57%,
-    #514747 59% 64%,
-    #a89a90 66% 75%,
-    #514747 77% 83%,
-    #8a7d76 85%
-  );
+  background: var(--sock-background);
   pointer-events: none;
   animation: paw-turn-page 520ms ease-out both;
 }
@@ -320,7 +349,7 @@ body {
   display: none;
 }
 
-.report-choices summary svg {
+.report-choices summary img {
   flex: none;
   color: var(--accent);
 }
@@ -442,7 +471,7 @@ body {
   cursor: pointer;
 }
 
-.category-choice__parent button[aria-expanded="true"] svg {
+.category-choice__parent button[aria-expanded="true"] img {
   transform: rotate(180deg);
 }
 
@@ -557,8 +586,8 @@ body {
 .report-panel {
   border: 1px solid var(--border);
   border-radius: 1rem;
-  background: var(--surface);
-  box-shadow: 0 2px 4px rgb(48 42 40 / 4%);
+  background: var(--paper-grain), var(--surface);
+  box-shadow: var(--paper-shadow);
 }
 
 .metric-card {
@@ -570,9 +599,8 @@ body {
   isolation: isolate;
   overflow: hidden;
   border-color: var(--charcoal);
-  background:
-    repeating-radial-gradient(ellipse at 100% -65%, transparent 0 2rem, rgb(255 247 237 / 7%) 1.65rem 2.25rem) 100% no-repeat,
-    var(--charcoal);
+  background: var(--metric-background);
+  background-blend-mode: var(--metric-blend);
   color: #fff9f1;
 }
 
@@ -601,7 +629,7 @@ body {
 }
 
 .metric-card--emphasis .metric-card__description {
-  color: #e9dcd3;
+  color: var(--metric-text);
 }
 
 .report-panel {
@@ -610,8 +638,9 @@ body {
 }
 
 .report-panel h2 {
-  font-size: 1.2rem;
-  font-weight: 720;
+  font-family: var(--panel-font);
+  font-size: var(--panel-size);
+  font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.035em;
 }
@@ -649,16 +678,11 @@ body {
 
 .spending-breakdown__bar {
   display: flex;
-  height: 0.5rem;
+  height: var(--bar-height);
   overflow: hidden;
   margin-block-end: 0.85rem;
   border-radius: 1rem;
   background: var(--surface-hover);
-}
-
-.spending-breakdown__segment {
-  flex: none;
-  height: 100%;
 }
 
 .spending-breakdown {
@@ -688,14 +712,6 @@ body {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.spending-breakdown__swatch {
-  flex: none;
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
 }
 
 .spending-breakdown__item dd,
@@ -799,8 +815,8 @@ body {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 1.25rem;
-  background: var(--surface);
-  box-shadow: 0 0.8rem 2.5rem rgb(48 42 40 / 8%);
+  background: var(--paper-grain), var(--surface);
+  box-shadow: var(--paper-shadow);
 }
 
 .sign-in__copy {
@@ -816,7 +832,7 @@ body {
   min-height: 17rem;
   align-items: end;
   justify-items: center;
-  background: radial-gradient(circle at 50% 58%, #e9c9b5 0 42%, #f2e1d5 43% 100%);
+  background: var(--sign-in-background);
 }
 
 .sign-in__art img {
@@ -880,7 +896,7 @@ body {
   }
 
   .month-form__controls > div {
-    flex: 1 1 8rem;
+    flex: 1 1 11rem;
   }
 
   .sign-in__card {

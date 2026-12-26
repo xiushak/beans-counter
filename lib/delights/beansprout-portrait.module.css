@@ -13,10 +13,12 @@
   width: 90%;
   max-width: 12rem;
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: #e9c9b5;
-  box-shadow: 0 0 0 0.38rem #f5e3d6;
-  content: "";
+  border-radius: 49% 51% 63% 37% / 62% 46% 54% 38%;
+  background:
+    var(--wash) center / cover,
+    radial-gradient(ellipse at 38% 40%, #fff4db, #f7cdb09c 58%, transparent 71%);
+  transform: rotate(-9deg);
+  content: var(--portrait-halo);
 }
 
 .button {
@@ -134,7 +136,7 @@
   inset-block-end: 0;
   width: 100%;
   aspect-ratio: 1;
-  background: url("/delights/beansprout-reaction-poses.webp") no-repeat 0 0 / 200% 200%;
+  background: var(--art-reaction-poses) no-repeat 0 0 / 200% 200%;
   pointer-events: none;
   transform-origin: bottom center;
   animation: pose-in 250ms ease-out both;
@@ -169,12 +171,12 @@
   min-width: 4.2rem;
   min-height: 2.5rem;
   padding: .35rem .55rem;
-  color: #4c3024;
-  background: repeating-linear-gradient(95deg, #d4aa7c 0 3px, #d9b183 3px 5px);
-  border: 1px solid #997352;
+  color: var(--charcoal);
+  background: var(--paper-grain), linear-gradient(125deg, #ffe4be, #fff3d9 38%, #eeb693);
+  border: 1px solid #b98863;
   border-radius: .2rem;
   box-shadow: inset 0 0 5px #a67a4c66, 1px 2px 2px #6c4d3e33;
-  font: 700 clamp(.65rem, 2vw, .87rem)/1.1 Georgia, serif;
+  font: 700 clamp(.65rem, 2vw, .87rem)/1.1 var(--display-font);
   letter-spacing: .02em;
   text-align: center;
   transform: rotate(-5deg);
@@ -212,7 +214,7 @@
   padding: 0.25rem 0.55rem;
   border: 1px solid var(--border);
   border-radius: 0.7rem 0.7rem 0.2rem;
-  background: var(--surface);
+  background: var(--paper-grain), var(--surface);
   color: var(--accent);
   font-size: 0.85rem;
   font-weight: 700;
@@ -222,9 +224,9 @@
 
 .purr[data-side-eye="true"] {
   color: #803a31;
-  background: #fff0dd;
+  background: var(--paper-grain), #fff0dd;
   border: 1px solid #b97f65;
-  font: 700 .95rem/1.2 Georgia, serif;
+  font: 700 .95rem/1.2 var(--display-font);
 }
 
 /* Leave room for speech without moving the filters when a reply appears. */

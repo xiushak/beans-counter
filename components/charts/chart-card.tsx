@@ -39,7 +39,7 @@ export function ChartCard({ chart, index, total, dataset, today, editing, onChan
   }
 
   return (
-    <section className={`${styles.card} ${delightStyles.chartScope}`} aria-labelledby={`chart-${chart.id}`}>
+    <section className={`report-panel ${delightStyles.chartScope}`} aria-labelledby={`chart-${chart.id}`}>
       <div className={styles.cardHeader}>
         <h2 id={`chart-${chart.id}`}>{heading}</h2>
         {editing && <div className={styles.cardActions}>

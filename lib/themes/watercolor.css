@@ -1,0 +1,60 @@
+:root[data-theme="watercolor"] {
+  color-scheme: light;
+  --background: #f8f5eb;
+  --foreground: #173f46;
+  --muted: #465f62;
+  --surface: #fffdf6;
+  --surface-soft: #edf4ee;
+  --surface-hover: #dcebe5;
+  --border: #becfc7;
+  --accent: #17645e;
+  --accent-hover: #114e4b;
+  --accent-soft: #cee8df;
+  --focus: #954324;
+  --charcoal: #194453;
+  --peach: #f9dfca;
+  --paper-grain: url("/themes/watercolor/paper.webp");
+  --wash: url("/themes/watercolor/wash.webp");
+  --paper-shadow: 0 2px 3px rgb(25 68 83 / 5%), 0 9px 22px rgb(25 68 83 / 6%);
+  --illustration-filter: saturate(0.92) contrast(0.97);
+  --display-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --page-background: var(--paper-grain),
+    radial-gradient(ellipse 46rem 32rem at 0 8rem, #cbe5deaa, transparent),
+    radial-gradient(ellipse 40rem 44rem at right 35rem, var(--peach), transparent),
+    var(--background);
+  --nav-stroke: url("/themes/watercolor/stroke.webp");
+  --nav-hover-background: linear-gradient(105deg, #f5ad73, #ed8c79 55%, #ffc679);
+  --nav-hover-mask: var(--nav-stroke) center / 100% 85% no-repeat;
+  --active-page-background: var(--nav-stroke) center / 100% 100% no-repeat;
+  --hero-background: var(--wash) center / 100% 100% no-repeat;
+  --sock-background: linear-gradient(
+    116deg,
+    #fffdf6 0 39%,
+    #a0aaab 48% 54%,
+    #475259 60%,
+    #a0aaab 67% 72%,
+    #475259 80%,
+    #8e979c 88%
+  );
+  --metric-background: var(--paper-grain),
+    var(--wash) center / 100% 100% no-repeat,
+    linear-gradient(125deg, var(--charcoal), #235e61);
+  --sign-in-background: var(--paper-grain),
+    var(--wash) right center / auto 100% no-repeat,
+    radial-gradient(ellipse at 58% 56%, var(--peach), transparent 69%),
+    var(--surface-soft);
+  --metric-text: #dbede8;
+  --metric-blend: multiply, soft-light, normal;
+  --panel-font: var(--display-font);
+  --panel-size: 1.4rem;
+  --brand-size: 1.55rem;
+  --active-decoration: underline;
+  --portrait-halo: "";
+  --stride-cycles: infinite;
+  --chart-wash: 1;
+  --swatch-radius: 58% 42% 61% 39% / 55% 63% 37% 45%;
+  --swatch-wash:
+    radial-gradient(ellipse at 30% 65%, rgb(255 255 255 / 28%), transparent 65%),
+    linear-gradient(165deg, transparent 40%, rgb(255 255 255 / 16%) 75%, transparent);
+  --bar-height: 0.75rem;
+}

@@ -22,10 +22,18 @@
   vertical-align: top;
 }
 
+.table thead {
+  background: var(--surface-soft) var(--wash) center / cover no-repeat;
+}
+
 .table thead th {
-  color: var(--muted);
+  color: var(--foreground);
   font-size: 0.78rem;
   font-weight: 680;
+}
+
+.table tbody tr:is(:hover, :focus-within) {
+  background: var(--surface-soft);
 }
 
 .table tbody tr:last-child > * {

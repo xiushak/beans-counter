@@ -1,0 +1,22 @@
+.swatch,
+.segment {
+  flex: none;
+  background-image: var(--swatch-wash);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 9%);
+}
+
+.swatch {
+  width: 0.86rem;
+  height: 0.78rem;
+  border-radius: var(--swatch-radius);
+}
+
+.swatch[data-total="true"] {
+  width: 1.15rem;
+  height: 0.32rem;
+  border-radius: 25% 45%;
+}
+
+.segment {
+  height: 100%;
+}

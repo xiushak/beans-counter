@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light;
+  --background: #f3f0ec;
+  --foreground: #302a28;
+  --muted: #675d58;
+  --surface: #fffcf8;
+  --surface-soft: #f6eee7;
+  --surface-hover: #f0e3d8;
+  --border: #ded4cb;
+  --accent: #8b4938;
+  --accent-hover: #70382b;
+  --accent-soft: #f0d8c8;
+  --focus: #8d4c39;
+  --charcoal: #383133;
+  --display-font: Georgia, "Times New Roman", serif;
+  --page-background: var(--background);
+  --nav-hover-background: var(--surface-soft);
+  --nav-hover-mask: none;
+  --active-page-background: var(--accent-soft);
+  --hero-background: linear-gradient(110deg, #f7ece2, #ede0d7 68%, #f5e5d9);
+  --sock-background: linear-gradient(
+    116deg,
+    #fffcf8 0 45%,
+    #a89a90 48% 57%,
+    #514747 59% 64%,
+    #a89a90 66% 75%,
+    #514747 77% 83%,
+    #8a7d76 85%
+  );
+  --metric-background: repeating-radial-gradient(ellipse at 100% -65%, transparent 0 2rem, rgb(255 247 237 / 7%) 1.65rem 2.25rem) 100% no-repeat,
+    var(--charcoal);
+  --sign-in-background: radial-gradient(circle at 50% 58%, #e9c9b5 0 42%, #f2e1d5 43% 100%);
+  --paper-grain: none;
+  --wash: none;
+  --paper-shadow: 0 2px 4px rgb(48 42 40 / 4%);
+  --illustration-filter: saturate(1);
+  --metric-text: #e9dcd3;
+  --metric-blend: normal;
+  --panel-font: var(--body-font);
+  --panel-size: 1.2rem;
+  --brand-size: 1.42rem;
+  --active-decoration: none;
+  --portrait-halo: none;
+  --stride-cycles: 0;
+  --chart-wash: 0;
+  --swatch-radius: 50%;
+  --swatch-wash: none;
+  --bar-height: 0.5rem;
+}

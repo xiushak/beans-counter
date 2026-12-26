@@ -14,7 +14,7 @@
   flex: none;
   width: 5rem;
   height: 4.5rem;
-  background: url("/delights/beansprout-loaf.webp") center / contain no-repeat;
+  background: var(--art-loaf) center / contain no-repeat;
 }
 
 .bubble {

@@ -2,6 +2,8 @@
 
 A private budgeting dashboard backed by Google Sheets, with optional editing for the configured workbook. Overview shows net budget spending, its daily running total, spending by category and card, and the contributing transactions. The monthly report API also provides gross card charges and card subtotals.
 
+See [Themes](docs/themes.md) to customize Default and Watercolor or add a new theme.
+
 ## Local setup
 
 1. Install dependencies with `npm ci`.

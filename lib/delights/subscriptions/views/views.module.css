@@ -1,7 +1,7 @@
 .workspace {
   margin-block: 1rem .5rem;
   padding: .8rem;
-  background: var(--surface-soft);
+  background: var(--paper-grain), var(--surface-soft);
   border-radius: .85rem;
   contain: inline-size;
   overflow-wrap: anywhere;
@@ -19,7 +19,7 @@
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
-  scrollbar-color: #b89f8d transparent;
+  scrollbar-color: var(--muted) transparent;
 }
 .workspace .rail .ticket {
   display: grid;
@@ -49,7 +49,7 @@
 }
 .rail[data-view=line] {
   padding-top: 2.1rem;
-  background: linear-gradient(#b56157, #b56157) left 1.9rem / 100% 3px no-repeat;
+  background: linear-gradient(90deg, #b46159, #de9686, #ad7159) left 1.9rem / 100% 3px no-repeat;
 }
 .rail[data-view=line] .ticket {
   padding-top: 1rem;
@@ -91,7 +91,7 @@
   flex: none;
   width: 3rem;
   height: 3.5rem;
-  background: url("/delights/beansprout-portrait.png") center bottom / contain no-repeat;
+  background: var(--art-portrait) center bottom / contain no-repeat;
   transform-origin: center bottom;
 }
 .post .supervisor { height: 2.5rem; width: 2.25rem; margin-right: -.5rem; }

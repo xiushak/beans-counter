@@ -7,7 +7,7 @@
   width: 7.6rem;
   height: min(96%, 9.5rem);
   transform-origin: 64% bottom;
-  background: url("/delights/beansprout-tail.png") right bottom / contain no-repeat;
+  background: var(--art-tail) right bottom / contain no-repeat;
   opacity: 0.33;
   pointer-events: none;
 }

@@ -1,8 +1,8 @@
 .notice {
   position: fixed; inset: auto 1rem 1rem auto; margin: 0;
   max-width: min(20rem, calc(100vw - 2rem)); padding: .55rem .85rem;
-  border: 1px solid #ad8768; border-radius: 1rem;
-  background: #fff4e4; color: #49382e; box-shadow: 0 6px 24px #503e2922;
+  border: 1px solid var(--border); border-radius: 1rem;
+  background: var(--paper-grain), var(--surface); color: var(--foreground); box-shadow: var(--paper-shadow);
   pointer-events: none; z-index: 100; overflow: visible;
 }
 .notice[data-visible="false"] { display: none; }
@@ -14,7 +14,7 @@
 .stamp { animation: approve .45s .85s both; transform-box: fill-box; transform-origin: center; }
 .detective { display: flex; align-items: center; gap: .65rem; color: var(--muted); font: italic .88rem Georgia, serif; min-height: 4rem; pointer-events: none; }
 .detectiveArt { position: relative; display: block; height: 4rem; width: 4.4rem; flex: none; }
-.detectiveArt img { height: 100%; width: 100%; object-fit: contain; }
+.detectiveArt img:first-child { height: 100%; width: 100%; object-fit: contain; }
 .glass { position: absolute; width: 2.4rem; right: -.3rem; bottom: .15rem; transform-origin: bottom right; animation: investigate 1.7s ease-in-out both; }
 .inspectorStage { position: relative; height: 2.5rem; overflow: hidden; pointer-events: none; }
 .inspector { position: absolute; width: 3.8rem; height: 3.45rem; right: .25rem; bottom: -1rem; transform: rotate(var(--inspect-tilt, 0deg)); visibility: hidden; }
@@ -23,8 +23,8 @@
   .chartScope:hover .inspector { visibility: visible; }
 }
 .chartScope:active .inspector { visibility: visible; }
-.inspector img, .glasses { display: block; width: 100%; height: auto; }
-.glasses { position: absolute; inset: 0; }
+.inspector img:first-child { display: block; width: 100%; height: auto; }
+.glasses { position: absolute; top: 36%; left: 9%; width: 68%; height: 34%; }
 @keyframes noticeIn { from { opacity:0; transform: translateY(.5rem); } to { opacity:1; transform: none; } }
 @keyframes drop { 0% { transform: translateY(-3rem) rotate(-35deg); opacity: 1; } 65% { transform: translateY(22px) rotate(10deg); opacity: 1; } 82% { transform: translateY(28px); opacity: 1; } 100% { transform: translateY(31px); opacity: 0; } }
 @keyframes approve { from { opacity: 0; scale: 1.6; } to { opacity: 1; scale: 1; } }

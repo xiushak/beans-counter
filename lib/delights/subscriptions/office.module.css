@@ -4,7 +4,7 @@
   gap: .75rem;
   color: var(--muted);
   pointer-events: none;
-  font: italic .9rem/1.35 Georgia, serif;
+  font: italic .9rem/1.35 var(--display-font);
 }
 
 .stage {

@@ -1,3 +1,4 @@
+import { ThemePicker } from "@/lib/themes/provider";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutOwner } from "@/lib/auth/actions";
@@ -23,11 +24,14 @@ export function WorkspaceNav({ current, sessionControl }: {
           <span className="paw-mark" aria-hidden="true" />
           Beans Counter
         </Link>
-        {sessionControl ?? (
-          <form action={signOutOwner}>
-            <button className="account-action" type="submit">Sign out</button>
-          </form>
-        )}
+        <div className="workspace-actions">
+          <ThemePicker />
+          {sessionControl ?? (
+            <form action={signOutOwner}>
+              <button className="account-action" type="submit">Sign out</button>
+            </form>
+          )}
+        </div>
       </div>
       <nav aria-label="Budgeting workspace" className="dashboard-frame workspace-nav">
         {pages.map(({ href, label }) => (

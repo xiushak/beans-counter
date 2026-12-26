@@ -1,10 +1,10 @@
 "use client";
 
 import { classicCollection } from "./easter-eggs/registry";
-import Image from "next/image";
+import { ThemeImage } from "@/lib/themes/provider";
 import type { CSSProperties } from "react";
 import { useSecretMenu } from "./easter-eggs/secret-menu";
-import { portraitArtwork, usePortraitReactions } from "./portrait/use-portrait-reactions";
+import { usePortraitReactions } from "./portrait/use-portrait-reactions";
 import { reactionConfig, type Pose } from "./portrait/reactions";
 import styles from "./beansprout-portrait.module.css";
 
@@ -37,35 +37,34 @@ export function BeansproutPortrait({ filterKey, sideBubble = false }: { filterKe
       >
         <span className={styles.art} aria-hidden="true">
           {restingInBox || loaf ? (
-            <Image
+            <ThemeImage
               className={styles.flop}
-              src={loaf ? portraitArtwork.loaf : portraitArtwork.flop}
+              art={loaf ? "loaf" : "nap"}
               alt=""
               width={480}
               height={loaf ? 335 : 270}
               loading="eager"
-              unoptimized
             />
           ) : sideEye ? (
             <span key={serial} className={styles.wake}>
-              <Image className={styles.wakingNap} src={portraitArtwork.flop} alt="" width={480} height={270} unoptimized />
-              <Image className={styles.sideEye} src={portraitArtwork.sideEye} alt="" width={240} height={219} unoptimized />
+              <ThemeImage className={styles.wakingNap} art="nap" alt="" width={480} height={270} />
+              <ThemeImage className={styles.sideEye} art="side-eye" alt="" width={240} height={219} />
             </span>
           ) : sprite ? (
             <span key={serial} className={styles.sprite} data-sprite={sprite} />
           ) : (
             <span key={serial} className={styles.upright} data-pose={pose}>
-              <Image
-                src={portraitArtwork.upright}
+              <ThemeImage
+                art="portrait"
                 alt=""
                 width={448}
                 height={502}
                 preload={serial === 0}
                 loading={serial > 0 ? "eager" : undefined}
-                unoptimized
+
                 draggable={false}
               />
-              {pose === "boop" && <svg className={styles.heart} viewBox="0 0 40 40" aria-hidden="true"><path d="M20 34C7 25 3 20 5 12c3-9 13-8 15-1 3-7 13-8 15 1 2 8-2 13-15 22Z" fill="#bc6d76" stroke="#894d55" strokeWidth="1.5"/></svg>}
+              {pose === "boop" && <ThemeImage className={styles.heart} art="heart" alt="" width={40} height={40} />}
             </span>
           )}
           {pose === "demands" && <span className={styles.sign} key={serial}>{text}</span>}

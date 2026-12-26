@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Image from "next/image";
+import { ThemeImage, ThemePicker } from "@/lib/themes/provider";
 import { redirect } from "next/navigation";
 import { signInAsOwner } from "@/lib/auth/actions";
 import { getOwnerAuthConfig } from "@/lib/auth/config";
@@ -37,12 +37,13 @@ export default function SignInPage(props: PageProps<"/sign-in">) {
           <span className="paw-mark" aria-hidden="true" />
           <h1>Beans Counter</h1>
           <p className="panel-empty">Sign in to your private budgeting workspace.</p>
+          <ThemePicker />
           <Suspense fallback={<p role="status">Loading sign-in.</p>}>
             <SignInForm {...props} />
           </Suspense>
         </div>
         <div className="sign-in__art">
-          <Image src="/delights/beansprout-portrait.png" alt="Beansprout, a gray tabby with white paws" width={448} height={502} preload unoptimized />
+          <ThemeImage art="portrait" alt="Beansprout, a gray tabby with white paws" width={448} height={502} preload />
         </div>
       </section>
     </main>

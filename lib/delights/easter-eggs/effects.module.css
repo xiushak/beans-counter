@@ -14,8 +14,8 @@
   width: var(--size);
   height: calc(var(--size) * 1.35);
   border-radius: 54% 46% 48% 45%;
-  background: var(--bean-color);
-  border: 1px solid #6a4e3a90;
+  background: radial-gradient(ellipse at 35% 40%, #fff9e885, transparent 60%, #365d651f), var(--bean-color);
+  border: 1px solid #34595e87;
   box-shadow: inset 1px 2px 2px #fff4df80, 1px 2px 2px #52362923;
   animation: bean-fall var(--duration) var(--delay) linear both;
 }
@@ -23,7 +23,7 @@
   content: "";
   position: absolute;
   inset: 20% 35% 18% 27%;
-  border-right: 1px solid #63463b85;
+  border-right: 1px solid #34595e85;
   border-radius: 50%;
   transform: rotate(12deg);
 }
@@ -42,7 +42,11 @@
   filter: drop-shadow(0 2px 3px #3d302637);
 }
 .runner { display: block; position: relative; animation: turn-run 4.2s linear both; }
-.runner img { width: 100%; height: auto; display: block; }
+.runner img { display: block; width: 100%; height: auto; aspect-ratio: 2; object-fit: cover; object-position: left top; }
+@media (prefers-reduced-motion: no-preference) {
+  .zoomies[data-reduced="false"] .runner img { animation: stride .26s steps(4) var(--stride-cycles); }
+}
+@keyframes stride { to { object-position: 133.333% top; } }
 @keyframes zoom-across {
   0% { transform: translateX(-120%); }
   39% { transform: translateX(calc(100vw - 80%)); }
@@ -60,7 +64,7 @@
   position: absolute;
   bottom: 4%;
   left: 6%;
-  background: #e6caba;
+  background: radial-gradient(ellipse, #e7b995 20%, transparent 72%);
   height: .55rem;
   width: .8rem;
   border-radius: 60%;
@@ -80,7 +84,7 @@
   filter: drop-shadow(0 3px 4px #614c3d4b);
   animation: fish-swim 3.5s ease-in-out both;
 }
-.treat img { display: block; width: 100%; height: auto; }
+.treat img { display: block; width: 100%; height: auto; aspect-ratio: 100 / 54; object-fit: contain; }
 .treat[data-food="egg"] { animation-name: egg-flip; }
 .treat[data-food="yogurt"] { animation-name: cup-wobble; }
 @keyframes egg-flip {

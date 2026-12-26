@@ -22,12 +22,16 @@
   border: 1px solid var(--border);
   border-radius: 0.9rem;
   background: var(--surface);
+  box-shadow: var(--paper-shadow);
+}
+
+.filters {
+  background: var(--surface-soft) var(--wash) right center / cover no-repeat;
 }
 
 .panel h2 {
   margin-block-end: 0.25rem;
-  font-size: 1.16rem;
-  font-weight: 730;
+  font: 600 1.32rem / 1.25 var(--display-font);
 }
 
 .filters, .editor fieldset {
@@ -116,8 +120,8 @@
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
-  background: var(--surface-soft);
-  color: var(--accent);
+  background: var(--peach);
+  color: var(--foreground);
 }
 
 .results {
@@ -143,7 +147,7 @@
 
 .resultRow:hover,
 .resultRow:focus-within {
-  background: var(--surface-soft);
+  background: var(--surface-soft) var(--wash) left center / cover no-repeat;
 }
 
 .resultMain, .resultSecondary, .resultAmount {
@@ -258,7 +262,7 @@
 }
 
 .editLabel button:hover {
-  background: var(--border);
+  background: var(--accent-soft);
 }
 
 .editLabel button:disabled {
