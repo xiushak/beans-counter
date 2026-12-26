@@ -44,6 +44,15 @@ flowchart TD
   N --> T["All Transactions filters"]
   N --> S["S6 allocations and AE net"]
   B --> G["Gross card charges excluding Venmo"]
+  S --> R["App net spending and charts"]
+  C["Checking Cash Flow H:L"] --> P["Eligible posted expenses"]
+  P --> R
+  P --> L["App Transactions"]
+  N --> L
+  C --> F["Current month cash flow"]
+  D["Included Checking plans"] --> F
 ```
 
-Checking and reimbursement balances have distinct inputs. Reconcile by stable transaction ID before counting rows. See [dependencies](dependencies.md) and [the decision record](decisions/0001-workbook-ownership.md).
+The imported checking ledger stays separate from the monthly card tabs. The app joins eligible withdrawals at read time. A posted rent payment therefore appears in Transactions and app net spending even when it has no row in All Transactions. Card payoffs and account transfers affect checking only.
+
+The reimbursement tracker reads workbook balances and app overrides separately. A Venmo link in Transaction Reimbursements E can hide a receipt in web review without changing Venmo Activity I:J or Gmail. Check both sources before resolving a discrepancy. Reconcile by stable transaction ID before counting rows. See [dependencies](dependencies.md) and [the decision record](decisions/0001-workbook-ownership.md).
