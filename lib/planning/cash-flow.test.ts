@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ACTIVITY_HEADERS, buildCashFlow, FORECAST_HEADERS, shiftDay } from "./cash-flow";
+import { readReimbursements, REIMBURSEMENT_HEADERS, SCHEDULE_HEADERS, SPLIT_HEADERS } from "./data";
+
+const today = "2027-01-31";
+const d = Date.parse(today) / 86_400_000 + 25_569;
+function forecast(activity: unknown[][], bills: unknown[][], daily: unknown[][] = [], opening: unknown = 100, asOf: unknown = d - 1) {
+  return buildCashFlow([
+    [["Opening balance", "", "", "Balance as of"], ["", opening, "", "", asOf], [], FORECAST_HEADERS, ...daily],
+    [ACTIVITY_HEADERS, ...activity], [SCHEDULE_HEADERS, ...bills],
+  ], today);
+}
+
+test("replaces a variable paycheck and posted bill once, including the workbook daily totals", () => {
+  const rows = [[d, "Payroll", 1150, "Posted"], [d, "Rent", -500, "Posted"]];
+  const bills = [["Paycheck", "Money in", 1200, "Every 2 weeks", d + 1, "Checking", "", true],
+    ["Rent", "Money out", 500, "Monthly", d, "Checking", "", true]];
+  const flow = forecast(rows, bills, [[d, 0, 500], [d + 1, 1200, 0]]);
+  assert.equal(flow.series.length, 30);
+  assert.equal(flow.series[0].balance, 75000);
+  assert.equal(flow.payday, shiftDay(today, 15));
+  assert.equal(flow.incoming, 355000);
+  assert.equal(flow.outgoing, 100000); // Jan 31 and Feb 28
+  assert.equal(flow.series.at(-1)?.balance, 265000);
+  assert.equal(forecast(rows, bills, [], 750, d).series[0].balance, 75000);
+});
+
+test("a held reimbursement offsets its charge independently of a single bank transfer", () => {
+  const received = readReimbursements([[REIMBURSEMENT_HEADERS,
+    ["linked", d, "Dinner", 80, 35, 35, 0, 45, 45, "Settled"]], [SPLIT_HEADERS]]);
+  assert.equal(received.charges[0].net, 4500);
+  assert.equal(forecast([], []).incoming, 0);
+  const transfer = [d, "Venmo transfer", 35, "Posted", "Confirmation WFsample-0 | bank"];
+  const flow = forecast([transfer, transfer, [d, "Card payment", -25, "Posted"],
+    [d, "Account transfer", -10, "Posted"]], []);
+  assert.equal(flow.events.length, 3);
+  assert.equal(flow.incoming, 3500);
+  assert.equal(flow.outgoing, 3500);
+  assert.equal(flow.series[0].balance, 10000);
+  assert.equal(forecast([[d, "Reimbursement", 35, "Posted"]], []).events[0].name, "Reimbursement");
+});
+
+test("available pending is an estimate, displaced by posting and never stacked with scheduled pay", () => {
+  const early = [d, "Paycheck", 550, "Planned", "Available pending | Confirmation WFsample-0 | bank"];
+  const bills = [["Salary", "Money in", 500, "Once", d + 2, "Checking", "", true]];
+  const daily = [[d, 550, 0], [d + 2, 500, 0]];
+  for (const activity of [[early], [early, [d, "Paycheck", 550, "Posted"]]]) {
+    const flow = forecast(activity, bills, daily);
+    assert.equal(flow.incoming, 55000);
+    assert.equal(flow.series.at(-1)?.balance, 65000);
+  }
+});
+
+test("bounds plans to 30 days and shows the distinct pre-payday low", () => {
+  const flow = forecast([[d + 1, "Power", -80, "Planned"], [d + 29, "Rent", -200, "Planned"],
+    [d + 30, "Outside", 300, "Planned"], [d, "Gone", 50, "Canceled"]], [
+    ["Payroll", "Money in", 100, "Once", d + 4, "Checking", "", true],
+    ["Music", "Money out", 20, "Monthly", d, "Card", "", true],
+    ["Skipped", "Money in", 25, "Weekly", d, "Checking", "", false],
+  ]);
+  assert.deepEqual(flow.beforePay, { day: "2027-02-01", balance: 2000 });
+  assert.deepEqual(flow.low, { day: "2027-03-01", balance: -8000 });
+  assert.equal(flow.events.length, 3);
+});
+
+test("missing, stale, future, ambiguous and conflicting data do not produce a false low", () => {
+  assert.equal(forecast([], [], [], 0).opening, 0);
+  assert.equal(forecast([], [], [], 0).low, null);
+  assert.equal(forecast([[d + 1, "Income", 1, "Planned"]], [], [], 0).low?.balance, 0);
+  assert.equal(forecast([], [], [], "").low, null);
+  for (const asOf of ["", d - 2, d + 1]) assert.equal(forecast([], [], [], 10, asOf).low, null);
+  assert.equal(forecast([[d, "Deposit", 50, "Posted"]], []).needsReview, true);
+  assert.equal(forecast([], [], [[d, 100, 0]]).low, null);
+  assert.equal(forecast([[d, "Rent", -90, "Posted"], [d, "Rent", -90, "Planned"],
+    [d + 1, "Rent", -100, "Planned"]], []).low, null);
+});
+
+test("empty baseline row still allows upcoming plans without inventing a balance", () => {
+  const flow = buildCashFlow([
+    [["Opening balance", "", "", "Balance as of"], [], ["60-day forecast"], FORECAST_HEADERS],
+    [ACTIVITY_HEADERS, [d - 10, "Deposit", 12, "Posted"], [d + 4, "Utilities", -45, "Planned"]],
+    [SCHEDULE_HEADERS, ["Card subscription", "Money out", 20, "Monthly", d, "Card", "", true]],
+  ], today);
+  assert.equal(flow.opening, null);
+  assert.equal(flow.asOf, null);
+  assert.equal(flow.low, null);
+  assert.equal(flow.outgoing, 4500);
+  assert.equal(flow.needsReview, false);
+});
