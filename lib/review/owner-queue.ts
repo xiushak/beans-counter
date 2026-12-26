@@ -1,5 +1,8 @@
 import "server-only";
 
+import { eventId } from "../transactions/checking";
+import { readReimbursementTracker } from "../transactions/reimbursements";
+import { workbookTabs } from "../workbook/sheets";
 import { readTransactionDeletions } from "@/lib/transactions/deletion-workbook";
 import { indexTransactionsById, parseTransactions } from "@/lib/transactions/data";
 import { transactionFixture } from "@/lib/transactions/fixtures";
@@ -57,10 +60,16 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
         const items = attachReviewTransactions(current.items, transactions, deletions, links);
         let venmo;
         if (receipts.ok) {
-          try { venmo = venmoQueue(receipts.ranges[0], receipts.ranges[1], transactions, deletions); }
+          try {
+            const candidate = venmoQueue(receipts.ranges[0], receipts.ranges[1], transactions, deletions);
+            const access = { id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken };
+            const tracker = await readReimbursementTracker(access, await workbookTabs(access));
+            const linked = new Set([...tracker.overrides.values()].map(entry => entry.creditId));
+            venmo = { ...candidate, items: candidate.items.filter(item => !linked.has(eventId("venmo", item.id))) };
+          }
           catch { /* Show a separate unavailable state without hiding card review. */ }
         }
-        return { ...current, items, ruleEditor, venmo, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
+        return { ...current, items, ruleEditor, categories, venmo, canRecord: Boolean(writeAccess) && current.decisionHistory === "available" };
       }
     } catch {
       // An unreadable queue must not present as a successful empty result.

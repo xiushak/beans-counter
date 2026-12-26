@@ -151,7 +151,7 @@ export function readReimbursements([reimbursements, allocations]: readonly Sheet
   const workbookCharges = readReimbursementCharges(reimbursements);
   const transactionIds = new Set([...workbookCharges.keys(), ...(view?.overrides.keys() ?? [])]);
   const charges = [...transactionIds].flatMap((transactionId) => {
-    if (view?.isDeleted(transactionId)) return [];
+    if (view?.isDeleted(transactionId) || view?.overrides.get(transactionId)?.deleted) return [];
     const workbook = workbookCharges.get(transactionId);
     const canonical = view?.verifiedCharges?.get(transactionId);
     const resolved = resolveReimbursement({

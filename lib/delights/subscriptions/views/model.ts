@@ -50,3 +50,24 @@ export const growthNotes = {
   leafy: `Linked charges span ${growthDays.leafy} to ${growthDays.mature - 1} days`,
   mature: `Linked charges span at least ${growthDays.mature} days`,
 };
+
+export function yearlyCost(bill: Bill) {
+  const frequency = suggestedFrequency(bill.frequency);
+  if (!frequency || frequency === "Once" || bill.amount === null) return null;
+  return bill.amount * ({ Weekly: 52, "Every 2 weeks": 26, Monthly: 12, Quarterly: 4, Yearly: 1 })[frequency];
+}
+
+export function scheduleTotal(bills: Bill[], value: (bill: Bill) => number | null) {
+  let total = 0;
+  let unknown = 0;
+  for (const bill of bills) {
+    const amount = value(bill);
+    if (amount === null) unknown++;
+    else total += amount;
+  }
+  return displayAmount(total) + (unknown ? " + " + unknown + " variable" : "");
+}
+
+export function destination(bill: Bill) {
+  return bill.cashAccount === "Card" ? bill.card || "Unspecified card" : bill.cashAccount || "Unspecified";
+}

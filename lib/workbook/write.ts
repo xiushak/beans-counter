@@ -1,4 +1,5 @@
 import "server-only";
+import { planMemo } from "../transactions/memos";
 import { planVenmo } from "../review/venmo-write";
 
 import { dismissalTab, linkTab, planSubscription, subscriptionState } from "../planning/subscriptions";
@@ -437,8 +438,12 @@ async function changeMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab
 }
 
 async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: WorkbookEdit, now: string): Promise<Mutation> {
-  if (edit.type === "venmo.resolve") return planVenmo(access, tabs, edit.payload, tab(tabs, "Venmo Activity").sheetId);
+  if (edit.type === "venmo.resolve") return planVenmo(access, tabs, edit.payload, tab(tabs, "Venmo Activity").sheetId, categoryRanges(tabs));
   const { requestId } = edit;
+  if (edit.type === "transaction.memo.set") {
+    await requireActiveTransaction(access, tabs, edit.payload.id);
+    return planMemo(access, tabs, edit);
+  }
   if (edit.type === "transaction.correct") return correctTransaction(access, tabs, edit.payload);
   if (edit.type === "transaction.category.set") return setTransactionCategory(access, tabs, edit);
   if (edit.type === "transaction.reimbursement.set") return planReimbursementEdit(access, tabs, edit);

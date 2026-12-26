@@ -1,5 +1,8 @@
 import "server-only";
 
+import { CASH_RANGES } from "../planning/cash-flow";
+import { memoIndex, readMemos } from "./memos";
+import { checkingDebits } from "./checking";
 import { CATEGORY_ADDITIONS_END, CATEGORY_ADDITIONS_RANGE, CATEGORY_RULE_OPTIONS_RANGE, categoryRuleOptions } from "@/lib/review/merchant-rules";
 import { checkWorkbookWriteAccess, type WorkbookWriteAccess } from "@/lib/workbook/access";
 import { hasWorkbookEditHistory } from "@/lib/workbook/history";
@@ -26,12 +29,14 @@ type TransactionFailure = { kind: "signed-out" | "invalid" | "unavailable" };
 type ReadableWorkbook = Extract<OwnerWorkbookSource, { kind: "fixture" | "sheets" }>;
 type SheetsWorkbook = Extract<ReadableWorkbook, { kind: "sheets" }>;
 
-async function readTransactionSnapshot(source: Pick<SheetsWorkbook, "kind" | "accessToken"> | { kind: "fixture" }) {
+async function readTransactionSnapshot(source: Pick<SheetsWorkbook, "kind" | "accessToken"> | { kind: "fixture" }, includeChecking = false) {
   try {
-    const result = source.kind === "sheets" ? await readReportRanges([TRANSACTION_RANGE], source.accessToken) : undefined;
+    const result = source.kind === "sheets" ? await readReportRanges(includeChecking ? [TRANSACTION_RANGE, CASH_RANGES[1]] : [TRANSACTION_RANGE], source.accessToken) : undefined;
     if (result && !result.ok) return null;
     const canonical = result ? result.ranges[0] : transactionFixture;
-    return { canonical, transactions: parseTransactions(canonical) };
+    const transactions = parseTransactions(canonical);
+    if (includeChecking && result) transactions.push(...checkingDebits(result.ranges[1]));
+    return { canonical, transactions };
   } catch {
     return null;
   }
@@ -69,7 +74,7 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
 
     const tabs = readTransactionTabs(source);
     const [snapshot, deletions] = await Promise.all([
-      readTransactionSnapshot(source),
+      readTransactionSnapshot(source, true),
       tabs.then((value) => value && readTransactionDeletions(source.accessToken, value)),
     ]);
     if (!deletions) return { kind: "unavailable" };
@@ -80,6 +85,15 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
     }
 
     if (!snapshot) return { kind: "unavailable" };
+    const known = await tabs;
+    if (known) {
+      const { entries } = await readMemos({ id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken }, known);
+      const index = memoIndex(snapshot.transactions);
+      for (const [id, entry] of entries) {
+        const transaction = index.get(id);
+        if (transaction) transaction.memo = entry.memo;
+      }
+    }
     const rows = snapshot.transactions.filter(({ cells }) => !isTransactionDeleted(deletions, cells[11]));
     return { kind: "list", list: { source: source.kind, ...filterTransactions(rows, filters) }, filters };
   } catch {
@@ -169,7 +183,7 @@ export async function getTransactionForOwner(key: string): Promise<
   try {
     const tabs = source.kind === "sheets" ? readTransactionTabs(source) : Promise.resolve(undefined);
     const [snapshot, deletions, write, knownTabs] = await Promise.all([
-      readTransactionSnapshot(source),
+      readTransactionSnapshot(source, true),
       source.kind === "sheets" ? tabs.then((value) => value && readTransactionDeletions(source.accessToken, value))
         .catch(() => undefined) : undefined,
       source.kind === "sheets" ? readEditingAccess(source, tabs) : undefined,
@@ -193,7 +207,7 @@ export async function getTransactionForOwner(key: string): Promise<
     const readyWrite = deletions && write?.kind === "ready" ? write : undefined;
     const deleted = Boolean(deletions && isTransactionDeleted(deletions, id));
     const canEdit = Boolean(readyWrite && !deleted);
-    const [editor, categoryEditor, reimbursement, deletion, refundLinks] = source.kind === "sheets" ? await Promise.all([
+    const [directEditor, categoryEditor, reimbursement, deletion, refundLinks] = source.kind === "sheets" ? await Promise.all([
       canEdit && locator ? readEditor(source, selected, locator, transactions) : undefined,
       deleted ? undefined : !verifiedId ? { kind: "unidentified" } as const : readyWrite
         ? readCategoryEditor(readyWrite.access, verifiedId, readyWrite.tabs)
@@ -206,6 +220,15 @@ export async function getTransactionForOwner(key: string): Promise<
         ? readRefundRows(source.accessToken).then(rows => indexRefundLinks(rows, byId, deletions).get(verifiedId))
         : undefined,
     ]) : [];
+    const memoId = typeof id === "string" && memoIndex(transactions).get(id) === selected ? id : undefined;
+    const saved = source.kind === "sheets" && knownTabs && memoId
+      ? (await readMemos({ id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken }, knownTabs)).entries.get(memoId)
+      : undefined;
+    const memo = saved?.memo ?? selected.memo;
+    const editor = !saved && directEditor ? directEditor : canEdit && memoId ? {
+      memoKey: selected.summary.key, sheet: "Transaction Memos", recordId: memoId, identity: saved?.revision ?? "",
+      edited: Boolean(saved), fields: { memo: memo ?? "", tags: selected.summary.tags ?? "", category: "", subcategory: "" },
+    } : undefined;
     const memoUnavailable = editor || deleted ? undefined
       : source.kind === "fixture" ? "Sample transactions are read-only."
       : write?.kind === "denied" ? "Connect workbook editing in Settings to save memos."
@@ -216,8 +239,7 @@ export async function getTransactionForOwner(key: string): Promise<
     return {
       kind: "detail",
       source: source.kind,
-      transaction: { ...selected.summary, memo: selected.memo, memoUnavailable,
-        memoRowHref: memoUnavailable && deletions ? locator?.href : undefined, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
+      transaction: { ...selected.summary, memo, memoUnavailable, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
         reimbursementRelated: deleted ? undefined : reimbursement?.related, deletion, refundLinks },
     };
   } catch {

@@ -81,7 +81,7 @@ test("a metadata failure preserves classified report errors", async (t) => {
 });
 
 test("a classified metadata failure is surfaced when the report read succeeds", async (t) => {
-  mockSheets(t, (query) => query.has("ranges") ? values(gross, net, canonical) : Response.json({
+  mockSheets(t, (query) => query.has("ranges") ? values(gross, net, canonical, []) : Response.json({
     error: { details: [{ reason: "SERVICE_DISABLED" }] },
   }, { status: 403 }));
   const result = await readDeletionAwareReportRanges(access.token, REPORT_RANGES);

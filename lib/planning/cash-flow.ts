@@ -11,7 +11,7 @@ export const ACTIVITY_HEADERS = ["Date", "Description", "Signed amount", "Status
 export const FORECAST_HEADERS = ["Date", "Money in", "Money out", "Net change", "Projected balance"];
 
 type Rows = readonly (readonly unknown[])[];
-type Movement = { day: string; name: string; amount: number; status: "Estimated" | "Posted" | "Available pending" };
+type Movement = { reference?: string; day: string; name: string; amount: number; status: "Estimated" | "Posted" | "Available pending" };
 type Point = { day: string; balance: number };
 const DAY = 86_400_000;
 
@@ -48,14 +48,14 @@ function matches(a: Movement, b: Movement) {
   return a.name.toLowerCase() === b.name.toLowerCase() || (payroll(a) && payroll(b));
 }
 
-function readActivity(rows: Rows, today: string) {
+export function readActivity(rows: Rows, today: string, start?: string, end?: string) {
   const entries: Movement[] = [];
   const identities = new Map<string, Movement>();
   let review = false;
   for (const row of dataRows(rows, ACTIVITY_HEADERS)) {
     if (row[3] === "Canceled" || row.every(value => value == null || value === "")) continue;
     const day = date(row[0]);
-    if (day && (gap(day, today) < -3 || gap(day, today) > 29)) continue;
+    if (day && ((start && day < start) || (end && day > end))) continue;
     const name = text(row[1]);
     const amount = money(row[2]);
     const notes = text(row[4]);
@@ -73,14 +73,20 @@ function readActivity(rows: Rows, today: string) {
     // Multiple movements in one bank summary share a Gmail URL. Prefer the item reference.
     const id = notes.match(/\bConfirmation ([\w-]+) \|/i)?.[1] ?? notes.match(/#all\/([a-f\d]{12,32})$/i)?.[1];
     if (id) {
-      const prior = identities.get(id);
+      entry.reference = id.toLowerCase();
+      const prior = identities.get(entry.reference);
       if (prior) {
+        if (prior.amount === amount && prior.name === name && prior.status !== status &&
+            (prior.status === "Posted" || status === "Posted")) {
+          if (status === "Posted") Object.assign(prior, entry);
+          continue;
+        }
         if (prior.amount !== amount || prior.day !== day || prior.status !== status || prior.name !== name) review = true;
         continue;
       }
-      identities.set(id, entry);
+      identities.set(entry.reference, entry);
     }
-    if (/\breview\b/i.test(notes) || /^deposit$/i.test(name)) review = true;
+    if (/\breview\b/i.test(notes) || /^(deposit|withdrawal)$/i.test(name)) review = true;
     entries.push(entry);
   }
   return { entries, review };
@@ -94,10 +100,12 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
   if (sheet[0]?.[0] !== "Opening balance" || sheet[0]?.[3] !== "Balance as of") throw Error("Unexpected balance headers");
   const opening = money(sheet[1]?.[1]);
   const asOf = date(sheet[1]?.[4]);
-  const days = Array.from({ length: 30 }, (_, i) => shiftDay(today, i));
+  const monthStart = today.slice(0, 8) + "01";
+  const nextMonth = shiftDay(monthStart, 31).slice(0, 8) + "01";
+  const days = Array.from({ length: gap(nextMonth, today) }, (_, i) => shiftDay(today, i));
   const forecast = new Map(dataRows(sheet.slice(3), FORECAST_HEADERS)
     .filter(row => row[0]).map(row => [date(row[0]), row]));
-  const { entries, review } = readActivity(activity, today);
+  const { entries, review } = readActivity(activity, today, shiftDay(monthStart, -3), shiftDay(nextMonth, -1));
   const plans = entries.filter(row => row.status === "Estimated");
   let needsReview = review;
   for (const bill of readSchedule(schedule)) {
@@ -116,6 +124,10 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
 
   // Reconcile first, even when the actual is already reflected in the opening balance.
   const actuals = entries.filter(row => row.status === "Posted");
+  const publicMovement = ({ day, name, amount, status }: Movement) => ({ day, name, amount, status });
+  const recorded = actuals.filter(row => row.day >= monthStart).map(publicMovement)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const actual = { events: recorded, incoming: sum(recorded, 1), outgoing: sum(recorded, -1), review };
   for (const early of entries.filter(row => row.status === "Available pending")) {
     if (!actuals.some(row => row.status === "Posted" && row.amount === early.amount && matches(row, early))) actuals.push(early);
   }
@@ -141,7 +153,7 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
     const base = [...planned, ...pending];
     const posted = actuals.filter(row => row.day === day && (!reliable || !asOf || day > asOf));
     const remaining = planned.filter(row => !replaced.has(row));
-    events.push(...posted, ...remaining);
+    events.push(...posted.map(publicMovement), ...remaining);
 
     // The sheet starts the day AFTER E4. Its daily totals include all Planned rows
     // but no Posted rows. Replace only the reconciled portions of those totals.
@@ -159,15 +171,19 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
     if (reliable) points.push({ day, balance });
   }
 
+  // The balance anchor already includes earlier postings. Monthly totals still need them.
+  const pendingMonth = actuals.filter(row => row.status === "Available pending" && row.day >= monthStart);
+  const monthly = [...recorded, ...pendingMonth.map(publicMovement), ...plans.filter(plan => !replaced.has(plan)).map(publicMovement)]
+    .sort((a, b) => a.day.localeCompare(b.day));
   const payday = events.find(row => row.status === "Estimated" && payroll(row))?.day;
   const series = needsReview || mismatch || !events.length ? [] : points;
   const minimum = (rows: Point[]) => rows.reduce<Point | null>((low, p) => !low || p.balance < low.balance ? p : low, null);
   const start = { day: today, balance: opening ?? 0 };
   const lows = series.length ? [start, ...series] : [];
   return {
-    today, end: days[29], opening, asOf, reliable, needsReview, mismatch, series, events, payday,
+    monthStart, actual, today, end: days.at(-1)!, opening, asOf, reliable, needsReview, mismatch, series, events: monthly, payday,
     low: minimum(lows), beforePay: payday ? minimum(lows.filter(p => p === start || p.day < payday)) : null,
-    incoming: sum(events, 1), outgoing: sum(events, -1),
+    incoming: sum(monthly, 1), outgoing: sum(monthly, -1),
   };
 }
 

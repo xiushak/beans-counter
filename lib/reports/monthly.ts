@@ -244,6 +244,7 @@ export function buildMonthlyReport(
       category,
       subcategory: subcategory || (isFullSource ? detail.subcategory : undefined),
       ...(detail ? { transactionKey: detail.key, timeEt: detail.timeEt } : {}),
+      ...(typeof cells[13] === "string" && cells[3] === "Withdrawal" ? { transactionKey: cells[13] } : {}),
       amountMinor,
     }];
   });

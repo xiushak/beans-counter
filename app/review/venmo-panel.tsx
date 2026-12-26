@@ -1,5 +1,7 @@
 "use client";
 
+import { CategoryFields, InlineCategoryForm, useCategoryChoices } from "@/components/category-selection";
+import type { RuleCategory } from "@/lib/review/merchant-rules";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { displayAmount, displayDay } from "@/lib/format";
@@ -7,7 +9,9 @@ import type { VenmoQueue } from "@/lib/review/venmo";
 import { treatments } from "@/lib/workbook/schema";
 import { saveWorkbookEdit } from "@/lib/workbook/save";
 
-export function VenmoPanel({ queue, writable }: { queue?: VenmoQueue; writable: boolean }) {
+export function VenmoPanel({ queue, writable, categories }: { categories: RuleCategory[]; queue?: VenmoQueue; writable: boolean }) {
+  const [options, add] = useCategoryChoices(categories);
+  const [choice, setChoice] = useState({ category: "", subcategory: "" });
   const router = useRouter();
   const [selected, select] = useState("");
   const [treatment, choose] = useState<typeof treatments[number] | "">("");
@@ -40,14 +44,15 @@ export function VenmoPanel({ queue, writable }: { queue?: VenmoQueue; writable: 
           <a className="underline" target="_blank" rel="noopener noreferrer" href={"https://mail.google.com/mail/u/0/#all/" + item.email}>Receipt</a>}</p>
         {!item.id ? <p>Check duplicate IDs, existing decisions or missing details in Sheets.</p> :
           writable && <button disabled={busy} className="account-action justify-self-start" onClick={() => {
-            select(selected === item.id ? "" : item.id); choose(""); setSearch(""); setMessage("");
+            select(selected === item.id ? "" : item.id); choose(""); setChoice({ category: "", subcategory: "" }); setSearch(""); setMessage("");
           }}>{selected === item.id ? "Cancel" : "Resolve"}</button>}
         {writable && item.id && selected === item.id && <form className="grid gap-3" onSubmit={async e => {
           e.preventDefault();
           if (busy || !treatment) return;
           const fields = new FormData(e.currentTarget);
           const payload = { id: item.id, revision: item.revision, treatment,
-            category: String(fields.get("category") ?? ""), charge: String(fields.get("charge") ?? "") };
+            category: treatment === "Spending" ? choice.category : "",
+            subcategory: treatment === "Spending" ? choice.subcategory : "", charge: String(fields.get("charge") ?? "") };
           const key = JSON.stringify(payload);
           const requestId = requests.current.get(key) ?? crypto.randomUUID();
           requests.current.set(key, requestId);
@@ -66,10 +71,9 @@ export function VenmoPanel({ queue, writable }: { queue?: VenmoQueue; writable: 
             {treatments.filter(t => item.direction === "Paid" ? t !== "Reimbursement" && t !== "Other receipt" : t !== "Spending")
               .map(t => <option key={t}>{t}</option>)}
           </select>
-          {treatment === "Spending" && <select className="rounded border p-2" aria-label="Category" name="category" required disabled={busy}>
-            <option value="">Choose category</option>
-            {queue.categories.map(c => <option key={c}>{c}</option>)}
-          </select>}
+          {treatment === "Spending" && <fieldset disabled={busy} className="grid gap-2">
+            <CategoryFields categories={options} choice={choice} onChange={setChoice} required />
+          </fieldset>}
           {treatment === "Reimbursement" && <>
             <input className="rounded border p-2" placeholder="Find a charge by merchant, date or amount" aria-label="Find charge"
               value={search} disabled={busy} onChange={e => setSearch(e.target.value)} />
@@ -82,6 +86,8 @@ export function VenmoPanel({ queue, writable }: { queue?: VenmoQueue; writable: 
           </>}
           <button className="account-action justify-self-start" disabled={busy || !treatment}>Save decision</button>
         </form>}
+        {writable && item.id && selected === item.id && treatment === "Spending" && !busy &&
+          <InlineCategoryForm categories={options} choice={choice} onAdded={addition => setChoice(add(addition))} />}
       </article>)}
     </details>}
   </section>;

@@ -28,7 +28,7 @@ async function OwnerReview() {
             ))}
           </span>
         </div>
-        {queue.source === "sheets" && <VenmoPanel queue={queue.venmo} writable={!!queue.canRecord} />}
+        {queue.source === "sheets" && <VenmoPanel categories={queue.categories ?? []} queue={queue.venmo} writable={!!queue.canRecord} />}
         <TransactionDialogProvider>
           <ReviewPanel queue={queue} />
         </TransactionDialogProvider>

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { CASH_RANGES } from "../planning/cash-flow";
+import { checkingNetRows } from "./checking";
 import { readReportRanges } from "../sheets/client";
 import type { WorkbookEdit } from "../workbook/schema";
 import {
@@ -114,7 +116,7 @@ export async function readDeletionAwareReportRanges(
   reportRanges: string[],
 ): ReturnType<typeof readReportRanges> {
   const [report, deletionResult] = await Promise.all([
-    readReportRanges([...reportIdentityRanges, TRANSACTION_RANGE], accessToken),
+    readReportRanges([...reportIdentityRanges, TRANSACTION_RANGE, CASH_RANGES[1]], accessToken),
     readTransactionDeletions(accessToken).then((deletions) => ({ ok: true, deletions }) as const, (error: unknown) => ({
       ok: false,
       reason: error instanceof WorkbookReadError ? error.reason : error instanceof WorkbookWriteError && error.status === 422
@@ -128,7 +130,8 @@ export async function readDeletionAwareReportRanges(
   }
   if (!deletionResult.ok) return deletionResult;
 
-  const [gross, net, canonical] = report.ranges;
+  const [gross, net, canonical, activity] = report.ranges;
   const filtered = filterDeletedReportRows(gross, net, canonical, deletionResult.deletions);
-  return filtered ? { ok: true, ranges: [...filtered, canonical] } : { ok: false, reason: "workbook-data" };
+  if (!filtered) return { ok: false, reason: "workbook-data" };
+  return { ok: true, ranges: [filtered[0], [...filtered[1], ...checkingNetRows(activity)], canonical] };
 }

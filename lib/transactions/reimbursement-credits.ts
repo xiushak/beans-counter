@@ -1,11 +1,14 @@
-import { isCategoryTransactionId } from "./category-overrides";
+import { date, dataRows, money } from "../planning/data";
+import { venmoHeaders } from "../review/venmo";
+import { checkingAccount, checkingEvents, eventId } from "./checking";
+import { transactionIdFromEmail, isCategoryTransactionId } from "./category-overrides";
 import type { indexTransactionsById } from "./data";
 import { isTransactionDeleted, type TransactionDeletions } from "./deletion";
 import type { CreditChoice, ReimbursementOverride } from "./reimbursement-data";
 
 export function availableCredits(
   transactions: ReturnType<typeof indexTransactionsById>, deletions: TransactionDeletions,
-  overrides: Map<string, ReimbursementOverride>, chargeId: string, amount: number,
+  overrides: Map<string, ReimbursementOverride>, chargeId: string, amount: number, receipts: CreditChoice[] = [],
 ): CreditChoice[] {
   const used = new Set(Array.from(overrides, ([id, entry]) => id === chargeId ? undefined : entry.creditId));
   return Array.from(transactions).flatMap(([id, transaction]) => {
@@ -13,5 +16,37 @@ export function availableCredits(
     const { key, merchant, card, date, amountMinor, type } = transaction.summary;
     return type === "Credit" && amountMinor < 0 && -amountMinor <= amount
       ? [{ id, key, merchant, card, date, amountMinor }] : [];
-  }).sort((a, b) => b.date.localeCompare(a.date));
+  }).concat(receipts.filter(row => !used.has(row.id) && -row.amountMinor <= amount &&
+    row.date >= (transactions.get(chargeId)?.summary.date ?? ""))).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+type Rows = readonly (readonly unknown[])[];
+
+export function receiptChoices(bank: Rows, venmo: Rows, today: string): CreditChoice[] {
+  const choices = new Map<string, CreditChoice | null>();
+  const add = (choice: CreditChoice) => choices.set(choice.id, choices.has(choice.id) ? null : choice);
+  for (const { day, name, amount, id } of checkingEvents(bank, today)) {
+    if (amount <= 0 || /\b(?:venmo|transfer|payroll|paycheck|salary|payday|cashout)\b/i.test(name)) continue;
+    add({ id, key: id, date: day, merchant: name, card: checkingAccount, amountMinor: -amount });
+  }
+  const rows = dataRows(venmo, venmoHeaders);
+  const seen = new Set<unknown>();
+  const duplicates = new Set<unknown>();
+  for (const row of rows) {
+    for (const value of [row[12], transactionIdFromEmail(row[13])]) {
+      if (seen.has(value)) duplicates.add(value);
+      seen.add(value);
+    }
+  }
+  for (const row of rows) {
+    const ref = row[12], email = transactionIdFromEmail(row[13]);
+    if (row[1] !== "Received" || !["Review", "Other receipt"].includes(String(row[8])) || row[9] ||
+        typeof ref !== "string" || !/^[a-z0-9]{12,30}$/i.test(ref) || !email || duplicates.has(ref) || duplicates.has(email) ||
+        typeof row[0] !== "number" || typeof row[3] !== "number" || typeof row[2] !== "string" || !row[2].trim()) continue;
+    const day = date(row[0]), amount = money(row[3]);
+    if (!day || day > today || !amount || amount < 0) continue;
+    const id = eventId("venmo", ref);
+    add({ id, key: id, date: day, merchant: [row[2], row[4]].filter(Boolean).join(" · "), card: "Venmo", amountMinor: -amount });
+  }
+  return [...choices.values()].filter((choice): choice is CreditChoice => !!choice);
 }

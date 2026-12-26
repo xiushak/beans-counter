@@ -9,9 +9,14 @@ export const reimbursementTabDefinition = {
 export const reimbursementOverridesRange = `'${reimbursementTabDefinition.title}'!A1:D${reimbursementTabDefinition.rowCount}`;
 export const reimbursementBalancesRange = "'Reimbursements'!A6:K1000";
 
+export function isCreditId(value: unknown): value is string {
+  return isCategoryTransactionId(value) || (typeof value === "string" && /^(bank|venmo)-[A-Za-z0-9_-]{43}$/.test(value));
+}
+
 export const creditHeader = "Reimbursement Credit ID";
 
 export type ReimbursementEditPayload = {
+  deleted?: boolean;
   creditId?: string | null;
   transactionId: string;
   expectedRevision: string;
@@ -54,6 +59,7 @@ export type TransactionReimbursement = ReimbursementBalanceSnapshot & {
 };
 
 export type ReimbursementOverride = {
+  deleted?: boolean;
   creditId?: string;
   row: number;
   revision: string;
@@ -109,7 +115,8 @@ export function readReimbursementOverrides(rows: readonly (readonly unknown[])[]
   for (const [index, row] of rows.slice(1).entries()) {
     if (row.every((value) => value == null || value === "")) continue;
     const [id, rawExpected, receivedMinor, revision] = row;
-    const expectedMinor = rawExpected == null || rawExpected === "" ? null : rawExpected;
+    const deleted = rawExpected === "Deleted";
+    const expectedMinor = deleted || rawExpected == null || rawExpected === "" ? null : rawExpected;
     if (!isCategoryTransactionId(id) || overrides.has(id) || typeof revision !== "string" || !revision ||
         (expectedMinor !== null && !isReimbursementAmount(expectedMinor)) ||
         !isReimbursementAmount(receivedMinor) || !validReimbursementAmounts(expectedMinor, receivedMinor)) {
@@ -117,11 +124,11 @@ export function readReimbursementOverrides(rows: readonly (readonly unknown[])[]
     }
     const creditId = row[4] || undefined;
     if (creditId !== undefined) {
-      if (rows[0][4] !== creditHeader || !isCategoryTransactionId(creditId) || creditId === id ||
+      if (rows[0][4] !== creditHeader || !isCreditId(creditId) || creditId === id ||
           linked.has(creditId) || expectedMinor === null || !receivedMinor) throw new Error("Invalid reimbursement credit.");
       linked.add(creditId);
     }
-    overrides.set(id, { ...(creditId ? { creditId } : {}), row: index + 2, revision, expectedMinor, receivedMinor });
+    overrides.set(id, { ...(deleted ? { deleted } : {}), ...(creditId ? { creditId } : {}), row: index + 2, revision, expectedMinor, receivedMinor });
   }
   return overrides;
 }
@@ -157,9 +164,12 @@ export function resolveReimbursement({
   const workbookOutsideManualBounds = originalMinor !== undefined &&
     ((linkedBalance?.expectedMinor ?? 0) > originalMinor || (linkedBalance?.receivedMinor ?? 0) > originalMinor);
   const canEdit = canWrite && !manualConflict && (hasManual || !workbookOutsideManualBounds);
-  const canClear = canWrite && hasManual;
+  const canClear = canWrite && (hasManual || Boolean(override?.deleted));
   if (workbookConflict) {
     return { source: "none", balance: null, linkedBalance: null, issue: "workbook", canEdit, canClear } as const;
+  }
+  if (override?.deleted) {
+    return { source: "none", balance: null, linkedBalance, issue: undefined, canEdit, canClear } as const;
   }
   if (hasManual && !manualConflict && originalMinor !== undefined) {
     const { owed, net, status } = reimbursementBalance(originalMinor, expectedMinor, receivedMinor);
@@ -214,13 +224,13 @@ export function planReimbursementChange(
   }
 
   const { expectedMinor, receivedMinor } = payload;
-  if (expectedMinor === null ? !resolved.canClear : !resolved.canEdit) {
+  if (payload.deleted ? !resolved.balance : expectedMinor === null ? !resolved.canClear : !resolved.canEdit) {
     return { error: "This reimbursement override cannot be changed. Reload it before saving.", status: 409 } as const;
   }
   if (!validReimbursementAmounts(expectedMinor, receivedMinor) ||
       (expectedMinor ?? 0) > originalMinor || receivedMinor > originalMinor) {
     return { error: "Reimbursement amounts must be within the original charge.", status: 422 } as const;
   }
-  const after = expectedMinor === null ? linked : reimbursementSnapshot({ expectedMinor, receivedMinor }, originalMinor);
+  const after = payload.deleted ? null : expectedMinor === null ? linked : reimbursementSnapshot({ expectedMinor, receivedMinor }, originalMinor);
   return { before: resolved.balance ? before : null, after };
 }

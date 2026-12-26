@@ -25,7 +25,7 @@ Use the private Budgeting Drive index **00 Start here and reusable prompts** whe
 | Feature | UI entry points | Data and behavior |
 | --- | --- | --- |
 | Monthly dashboard | `app/page.tsx`, `components/dashboard/dashboard.tsx`, `components/filter-choices.tsx`, `components/dashboard/spending-breakdown.tsx`, `components/dashboard/contribution-list.tsx` | `lib/reports/owner-report.ts`, `lib/reports/monthly.ts`, `lib/reports/date-filters.ts` |
-| Checking cash flow | `components/dashboard/cash-flow-panel.tsx`, shared `balance-line.tsx` | `lib/planning/owner-cash-flow.ts`, `lib/planning/cash-flow.ts` use Pacific today independently of report filters. |
+| Checking cash flow | `components/dashboard/cash-flow-panel.tsx`, shared `balance-line.tsx` | `lib/planning/owner-cash-flow.ts`, `lib/planning/cash-flow.ts` use the current Pacific month independently of report filters. Posted checking expenses in `lib/transactions/checking.ts` feed Transactions and net reports. |
 | Review queue | `app/review/page.tsx`, `app/review/review-panel.tsx` | `lib/review/owner-queue.ts`, `lib/review/queue.ts`, `lib/review/transactions.ts` |
 | Merchant rules | `app/review/merchant-rule-editor.tsx` | `lib/review/merchant-rules.ts` |
 | Transaction list and standalone detail | `components/filter-choices.tsx`, `app/transactions/page.tsx`, `app/transactions/[key]/page.tsx` | `lib/transactions/service.ts`, `lib/transactions/data.ts`, `lib/transactions/types.ts` |
@@ -73,7 +73,7 @@ Subscription dismissals live in Subscription Dismissals A2:B5001, keyed by `serv
 ## Transaction and review details
 
 - `TransactionDialogProvider` owns the modal; `TransactionOptions` opens it; `TransactionWorkspace` renders the shared editors. Check all callers before changing these components: Review, dashboard contributions, and transaction views share them.
-- The pen beside Memo in transaction details opens the shared correction editor. When the workbook row cannot be edited in-app, show the reason and the workbook row link when available.
+- The pen beside Memo in transaction details opens the shared correction editor. When direct correction is unavailable, use the verified ID and revision in `lib/transactions/memos.ts`. Never direct users to edit a source row for a memo.
 - Review's **Categorize** control belongs inside the expanded item, directly below **Create rule for this merchant**. It uses the same assignment and category/subcategory creation forms as transaction details.
 - `attachReviewTransactions` in `lib/review/transactions.ts` attaches verified display metadata. Its absence must not silently hide categorization: `reviewTransactionKey` in `lib/review/queue.ts` also supports a valid email-ID lookup, resolved by `getTransactionForOwner` in `lib/transactions/service.ts`.
 - Missing references or unavailable category editors should show an explanation. Preserve identity checks at lookup/save time; opening a dialog is not evidence that a transaction is writable.
