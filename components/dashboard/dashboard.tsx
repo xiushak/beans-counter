@@ -1,3 +1,4 @@
+import { chartToday } from "@/lib/charts/ranges";
 import { categoryGroups } from "@/lib/reports/category-filters";
 import { CashFlowPanel } from "./cash-flow-panel";
 import type { CashFlow } from "@/lib/planning/cash-flow";
@@ -62,7 +63,7 @@ type Filters = { cards: string[]; categories: string[]; childKeys: string[] };
 function ReportFilters({ month, availableMonths, cards, categories, childKeys, rows }: Pick<MonthlyReport, "month" | "availableMonths"> & Filters & {
   rows: ReportContribution[];
 }) {
-  const months = [...new Set([month, ...availableMonths])].sort().reverse();
+  const months = [...new Set([month, chartToday().slice(0, 7), ...availableMonths])].sort().reverse();
 
   return (
     <Form className="month-form" action="/" prefetch={false}>
