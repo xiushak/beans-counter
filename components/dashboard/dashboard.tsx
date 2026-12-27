@@ -198,7 +198,7 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
             />
           </div>
         )}
-        <div className={report.status === "ready" ? "grid gap-[1.1rem] md:grid-cols-2 mt-4 items-start" : "mt-4"}>
+        <div className="mt-4 grid grid-cols-1 gap-[1.1rem]">
           <CheckingAccount flow={cashFlow} />
           {report.status === "ready" && (
             <section className="report-panel dashboard__transactions min-w-0" aria-labelledby="contributions-heading">
