@@ -81,7 +81,7 @@ export async function subscriptionState(access: WorkbookReadAccess, tabs: Workbo
   };
 }
 
-export type SubscriptionData = Awaited<ReturnType<typeof subscriptionState>>["data"];
+export type SubscriptionData = Awaited<ReturnType<typeof subscriptionState>>["data"] & { posted?: import("./reconciliation").Entry[]; reconciliationUnavailable?: boolean };
 
 export function planSubscription({ raw, data, dismissalId }: { dismissalId?: number; raw: unknown[][]; data: SubscriptionData },
   change: SubscriptionChange, scheduleId: number, linksId: number) {

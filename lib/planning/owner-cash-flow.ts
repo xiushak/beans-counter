@@ -1,4 +1,5 @@
 import "server-only";
+import { samplePaycheck } from "./sample-paycheck";
 import { chartToday } from "../charts/ranges";
 import { readReportRanges } from "../sheets/client";
 import { ACTIVITY_HEADERS, buildCashFlow, historicalCashFlow, CASH_RANGES, FORECAST_HEADERS } from "./cash-flow";
@@ -6,12 +7,23 @@ import { SCHEDULE_HEADERS } from "./data";
 
 function sample(today: string) {
   const day = Date.parse(today) / 86_400_000 + 25_569;
+  const history = Array.from({ length: 15 }, (_, index) => {
+    const first = Date.UTC(2025, 8 + index, 1) / 86_400_000 + 25_569;
+    if (first >= day - Number(today.slice(-2)) + 1) return [];
+    return [
+      [first + 4, "Sample paycheck", 3200, "Posted"],
+      [first + 11, "Sample card payment", -460 - index * 10, "Posted"],
+      [first + 20, "Sample savings transfer", -125, "Posted"],
+    ];
+  }).flat();
   return [
     [["Opening balance", "", "", "Balance as of"], ["", 2460, "", "", day - 1], [], FORECAST_HEADERS],
-    [ACTIVITY_HEADERS, [day, "Venmo transfer", 85, "Posted"], [day + 2, "Card payment", -460, "Planned"]],
+    [ACTIVITY_HEADERS, ...history,
+      [day, "Sample savings transfer", -125, "Posted"],
+      [day, "Venmo transfer", 85, "Posted"], [day + 2, "Card payment", -460, "Planned"]],
     [SCHEDULE_HEADERS,
       ["Rent", "Money out", 1550, "Monthly", day + 4, "Checking", "", true],
-      ["Paycheck", "Money in", 2100, "Every 2 weeks", day + 7, "Checking", "", true],
+      samplePaycheck,
       ["Electricity", "Money out", 92, "Monthly", day + 12, "Checking", "", true]],
   ];
 }

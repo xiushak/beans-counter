@@ -41,3 +41,17 @@ test("growth measures observed charge span only and needs two distinct dates", (
   assert.equal(plantGrowth([charge(today), charge("2026-07-01")], today), "leafy");
   assert.equal(plantGrowth([charge("2025-12-23"), charge(today)], today), "mature");
 });
+
+test("conveyor advances recurring deposits and skips expired one-offs without changing source dates", () => {
+  const pay = bill(7, { direction: "Money in", frequency: "Every 2 weeks", nextDate: "2026-12-25" });
+  const bills = [pay, { ...pay, key: 8, frequency: "Once" }, { ...pay, key: 9, included: false }];
+  assert.deepEqual(entriesFor(bills, "belt", "2026-12-26").map(row => row.nextDate), ["2027-01-08"]);
+  assert.equal(pay.nextDate, "2026-12-25");
+});
+
+test("conveyor skips settled checking plans and preserves original month end", () => {
+  const rent = bill(10, { name: "Rent", nextDate: "2026-01-31" });
+  const paid = [{ day: "2026-02-27", name: "Rent", amount: -2500 }];
+  assert.equal(entriesFor([rent], "belt", "2026-02-28", paid)[0].nextDate, "2026-03-31");
+  assert.equal(entriesFor([{ ...rent, frequency: "Once", nextDate: "2026-02-28" }], "belt", "2026-02-28", paid).length, 0);
+});

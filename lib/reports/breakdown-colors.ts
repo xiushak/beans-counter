@@ -1,6 +1,6 @@
 const palette = [
-  "#b84f35", "#287d78", "#8263aa", "#b27c20", "#3c78ad",
-  "#ad507e", "#638439", "#705e50", "#527d92", "#9c6743",
+  "#da7255", "#39958b", "#9072b6", "#e1a03d", "#5487bc",
+  "#c76588", "#87a251", "#a26d52", "#52758b", "#b49260",
 ];
 
 export function assignBreakdownColors(keys: readonly string[]): Map<string, string> {

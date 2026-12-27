@@ -1,13 +1,16 @@
+import { displayAmount } from "@/lib/format";
+import { chartToday } from "@/lib/charts/ranges";
 import { categoryGroups } from "@/lib/reports/category-filters";
-import { CashFlowPanel } from "./cash-flow-panel";
+import { CheckingAccount, MonthlySummary } from "./cash-flow-panel";
 import type { CashFlow } from "@/lib/planning/cash-flow";
-import { BalanceLine } from "./balance-line";
+import { Trend } from "./trend";
+import { isIncome } from "@/lib/planning/checking-summary";
 import type { ReactNode } from "react";
 import Form from "next/form";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
+import { activityGap } from "@/lib/reports/coverage";
 import Link from "next/link";
-import { displayAmount } from "@/lib/format";
-import { categoryTotals, netCardTotals, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
+import { categoryTotals, netCardTotals, reportCard, runningSavings, summarizeContributions } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "@/lib/delights/beansprout-portrait";
 import tail from "@/lib/delights/tail.module.css";
@@ -61,7 +64,9 @@ type Filters = { cards: string[]; categories: string[]; childKeys: string[] };
 function ReportFilters({ month, availableMonths, cards, categories, childKeys, rows }: Pick<MonthlyReport, "month" | "availableMonths"> & Filters & {
   rows: ReportContribution[];
 }) {
-  const months = [...new Set([month, ...availableMonths])].sort().reverse();
+  const [year, number] = month.split("-").map(Number);
+  const adjacent = (offset: number) => new Date(Date.UTC(year, number - 1 + offset, 1)).toISOString().slice(0, 7);
+  const months = [...new Set([month, chartToday().slice(0, 7), ...availableMonths])].sort().reverse();
 
   return (
     <Form className="month-form" action="/" prefetch={false}>
@@ -75,6 +80,10 @@ function ReportFilters({ month, availableMonths, cards, categories, childKeys, r
           </select>
         </div>
         <button type="submit">View month</button>
+        <div className="flex gap-3">
+          <Link href={`/?month=${adjacent(-1)}`} className="account-action" aria-label="Previous month">←</Link>
+          {month < chartToday().slice(0, 7) && <Link href={`/?month=${adjacent(1)}`} className="account-action" aria-label="Next month">→</Link>}
+        </div>
       </div>
       <Choices
         key={JSON.stringify([month, cards, categories, childKeys])}
@@ -89,28 +98,24 @@ function ReportFilters({ month, availableMonths, cards, categories, childKeys, r
   );
 }
 
-function MetricCard({ month, rows, title, amountMinor, explanation }: {
-  month: string;
-  rows: ReportContribution[];
-  title: string;
-  amountMinor: number;
-  explanation: string;
-}) {
-  const totals = runningTotals(rows, month);
+function SpendingInsights({ month, rows, flow }: { month: string; rows: ReportContribution[]; flow: CashFlow | null }) {
+  const receipts = flow?.actual.events.filter(row => row.amount > 0 && (row.income || isIncome(row.name))) ?? [];
+  const totals = runningSavings(rows, month, receipts, chartToday());
   return (
     <article className={`metric-card metric-card--emphasis ${tail.flick}`}>
       <SurprisePaw />
-      <h2>{title}</h2>
-      <p className="metric-card__amount">{displayAmount(amountMinor)}</p>
-      {rows.length > 0 && (
+      <h2>Spending Insights</h2>
+      {totals.length ? <>
+        <p className="metric-card__amount">{displayAmount(totals.at(-1)!)}</p>
         <figure className="mb-3">
-          <BalanceLine totals={totals} label={`${title} running total by day`} />
+          <Trend totals={totals} label="Running income minus net spending by day" start={month + "-01"}
+            events={[...receipts, ...rows.map(row => ({ day: row.date, name: row.label, amount: -row.amountMinor }))]} />
           <figcaption className="flex justify-between text-xs">
-            <span>Day 1</span><span>Running total</span><span>Day {totals.length - 1}</span>
+            <span>Start · $0</span><span>Running savings</span><span>Day {totals.length - 1}</span>
           </figcaption>
         </figure>
-      )}
-      <p className="metric-card__description">{explanation}</p>
+        <p className="metric-card__description">Paychecks and other income raise the line. Net spending lowers it.</p>
+      </> : <p>Waiting for recorded income to chart savings.</p>}
     </article>
   );
 }
@@ -129,6 +134,8 @@ function BreakdownHeading({ month }: { month: string }) {
 export function Dashboard({ report: original, cashFlow, cards, categories, childKeys, sessionControl }: Filters & {
   report: MonthlyReport; cashFlow: CashFlow | null; sessionControl?: ReactNode;
 }) {
+  const gap = original.status === "ready" ? activityGap(original.month,
+    [...original.contributions.gross, ...original.contributions.net].map(row => row.date)) : 0;
   const rows = original.status === "unavailable" ? [] : original.contributions.net;
   const hasFilters = cards.length + categories.length + childKeys.length > 0;
   const report = original.status === "unavailable" || !hasFilters
@@ -144,7 +151,7 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
           <div className="overview-hero">
             <div className="overview-hero__copy">
               <ReportMonth month={report.month} label={formatMonth(report.month)} />
-              <h1>Spending overview</h1>
+              <h1>Monthly overview</h1>
               {(report.source === "fixture" || (report.status !== "unavailable" && report.asOfDate)) && (
                 <p className="dashboard__period">
                   {report.status !== "unavailable" && report.asOfDate && (
@@ -157,6 +164,10 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
             <BeansproutPortrait filterKey={JSON.stringify([report.month, cards, categories, childKeys])} />
           </div>
           <ReportFilters month={report.month} availableMonths={report.availableMonths} cards={cards} categories={categories} childKeys={childKeys} rows={rows} />
+        </div>
+        <div className={report.status === "ready" ? "grid gap-[1.1rem] md:grid-cols-2 mt-4" : "mt-4"}>
+          <MonthlySummary flow={cashFlow} filtered={hasFilters} spending={original.status === "ready" ? original.netBudgetSpendingMinor : undefined} previous={original.status === "ready" ? original.previousSpending : undefined} />
+          {report.status === "ready" && <SpendingInsights month={report.month} rows={report.contributions.net} flow={cashFlow} />}
         </div>
         {report.status === "unavailable" ? (
           <section className="report-panel report-notice" aria-labelledby="unavailable-heading">
@@ -173,19 +184,13 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
             {!report.contributions.net.length && hasFilters && (
               <p className="panel-empty">No transactions match these filters. <BeansproutLine scene="noMatches" /></p>
             )}
-            <MetricCard
-              month={report.month}
-              rows={report.contributions.net}
-              title="Net budget spending"
-              amountMinor={report.netBudgetSpendingMinor}
-              explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
-            />
+            {gap > 0 && <p className="panel-empty"><strong>Possible partial data.</strong> {gap} consecutive days have no spending records before filters. Check card statements for missing purchases.</p>}
           </>
         )}
-        <CashFlowPanel flow={cashFlow} />
         {report.status === "ready" && (
           <div className="dashboard__details">
             <SpendingBreakdown
+              filter="category" month={report.month}
               id="category-subtotals-heading"
               title="Spending by category"
               description="Net budget spending by category"
@@ -194,6 +199,7 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
               totalMinor={report.netBudgetSpendingMinor}
             />
             <SpendingBreakdown
+              filter="card" month={report.month}
               id="card-subtotals-heading"
               title="Spending by card"
               description="Net budget spending by card"
@@ -201,7 +207,12 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
               items={netCardTotals(report.contributions.net)}
               totalMinor={report.netBudgetSpendingMinor}
             />
-            <section className="report-panel dashboard__transactions" aria-labelledby="contributions-heading">
+          </div>
+        )}
+        <div className="mt-4 grid grid-cols-1 gap-[1.1rem]">
+          <CheckingAccount flow={cashFlow} sample={original.source === "fixture"} charges={original.status === "ready" ? original.contributions.gross : []} />
+          {report.status === "ready" && (
+            <section className="report-panel dashboard__transactions min-w-0" aria-labelledby="contributions-heading">
               <BreakdownHeading month={report.month} />
               <ContributionList
                 title="Net budget spending"
@@ -211,8 +222,8 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
                 net
               />
             </section>
-          </div>
-        )}
+          )}
+        </div>
       </main>
     </>
   );

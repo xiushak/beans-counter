@@ -27,9 +27,9 @@ export function ScheduleViews({ data, today, motion }: Props) {
   const [windowDays, setWindowDays] = useState(7);
   const current = views.find(v => v.id === view)!;
   const entries = useMemo(() => {
-    const rows = entriesFor(data.bills, view, today);
+    const rows = entriesFor(data.bills, view, today, data.posted);
     return view === "garden" ? rows.sort((a, b) => (yearlyCost(b) ?? -1) - (yearlyCost(a) ?? -1)) : rows;
-  }, [data.bills, view, today]);
+  }, [data.bills, data.posted, view, today]);
   const active = entries.find(bill => bill.key === selection?.key) ?? entries[0];
   const growth = useMemo(() => {
     if (view !== "garden") return null;
@@ -45,6 +45,7 @@ export function ScheduleViews({ data, today, motion }: Props) {
         onClick={() => { setView(id); select(undefined); }}>{title}</button>)}
     </div>
     <p>{current.description}</p>
+    {view === "belt" && data.reconciliationUnavailable && <p>Checking activity is incomplete. Some scheduled items may already have posted.</p>}
     {view === "line" && <>
       <div className={styles.modes}>
         {[7, 14, 30].map(n => <button key={n} type="button" aria-pressed={n === windowDays}

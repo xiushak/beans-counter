@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { transactionFixture } from "../transactions/fixtures";
 import { monthlyReportFixture } from "./fixtures";
-import { buildMonthlyReport, netCardTotals, summarizeContributions, runningTotals, loadMonthlyReport } from "./monthly";
+import { buildMonthlyReport, netCardTotals, summarizeContributions, runningSavings, runningTotals, loadMonthlyReport } from "./monthly";
 
 function copyFixture(): [unknown[][], unknown[][]] {
   return [
@@ -224,4 +224,11 @@ test("overview keeps child selections scoped across both ledgers and missing mon
     { category: "Home", children: ["Supplies"] },
     { category: "Office", children: ["Supplies"] },
   ]);
+});
+
+test("savings follows dated income and spending without counting transfers or future days", () => {
+  const rows = [{ date: "2026-11-01", amountMinor: 1250 }, { date: "2026-11-03", amountMinor: -250 }];
+  const posted = ["Paycheck", "Savings transfer", "Bonus"].map(name => ({ day: "2026-11-02", name, amount: 2000 }));
+  assert.deepEqual(runningSavings(rows, "2026-11", posted, "2026-11-03"), [0, -1250, 2750, 3000]);
+  assert.deepEqual(runningSavings(rows, "2026-11", [], "2026-11-03"), []);
 });

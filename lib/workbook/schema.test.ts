@@ -204,3 +204,21 @@ test("rule updates and deletions require a complete snapshot inside the rule tab
   }
   assert.equal(parseWorkbookEdit({ ...remove, payload: { expected: { ...expected, enabled: "false" } } }), null);
 });
+
+test("reconciliation validates dates, compares snapshots and writes only B4 and E4", async () => {
+  const { planBalance } = await import("./balance");
+  const payload = { balance: 12005, expected: 0, day: "2025-12-31", asOf: null };
+  const edit = { type: "checking.reconcile", requestId, payload };
+  assert.ok(parseWorkbookEdit(edit));
+  for (const change of [{ day: "2999-01-01" }, { balance: 1.2 }, { asOf: "invalid" }])
+    assert.equal(parseWorkbookEdit({ ...edit, payload: { ...payload, ...change } }), null);
+  const label = (stringValue: string) => ({ userEnteredValue: { stringValue } });
+  const headers = [label("Opening balance"), {}, {}, label("Balance as of")];
+  const cells = [{}, { userEnteredValue: { numberValue: 0 }, effectiveValue: { numberValue: 0 } }];
+  const result = planBalance(41, [headers, cells], payload);
+  assert.equal(result.requests.length, 2);
+  assert.match(JSON.stringify(result.requests), /"rowIndex":3,"columnIndex":1/);
+  assert.match(JSON.stringify(result.requests), /"rowIndex":3,"columnIndex":4/);
+  assert.throws(() => planBalance(41, [headers, cells], { ...payload, expected: 100 }));
+  assert.throws(() => planBalance(41, [headers, [{}, { userEnteredValue: { formulaValue: "=0" } }]], payload));
+});

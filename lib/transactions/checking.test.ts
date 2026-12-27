@@ -60,3 +60,9 @@ test("memo planning rechecks the bank event and saves literal user text without 
   assert.match(JSON.stringify(plan.requests[2]), /"stringValue":"=example"/);
   await assert.rejects(planMemo(access, [], { ...edit, payload: { ...edit.payload, expected: "stale" } }), /changed/);
 });
+
+test("card autopays and savings contributions stay out of spending", () => {
+  const names = ["Chase Sapphire Autopay", "Chase Freedom Autopay", "Brokerage contribution", "Electric autopay"];
+  const activity = names.map(name => [day, name, -10, "Posted"]);
+  assert.deepEqual(checkingDebits([ACTIVITY_HEADERS, ...activity]).map(row => row.summary.merchant), ["Electric autopay"]);
+});

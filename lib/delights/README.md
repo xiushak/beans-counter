@@ -31,7 +31,7 @@ For another page, define typed entries in `easter-eggs/registry.ts`, pass the sa
 
 The panel calls `useOfficeReceipt` only for real save results. Clear the previous notice before a new attempt. Sample edits have no receipt. `office-scenes.ts` selects contextual lines from available evidence. The filing room shares a yarn cooldown across open histories and resets on departure.
 
-The clothesline and conveyor use only included entries with a current or future next date. The garden includes recurring expenses because bills and subscriptions share a schedule. It uses the span of linked charges, with a neutral pot for insufficient evidence. No view projects later occurrences or creates workbook reads.
+The clothesline uses recorded upcoming expense dates. The conveyor advances included recurring plans to the first occurrence on or after today, keeping the original anchor. Expired one-offs are excluded. The garden includes recurring expenses because bills and subscriptions share a schedule. It uses the span of linked charges, with a neutral pot for insufficient evidence. The conveyor reads recent checking activity to reconcile posted occurrences and warns if that read fails.
 
 ## Contextual animations
 

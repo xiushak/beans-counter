@@ -52,7 +52,7 @@ test("available pending is an estimate, displaced by posting and never stacked w
   }
 });
 
-test("bounds plans to this month and shows the distinct pre-payday low", () => {
+test("bounds plans to 30 days and shows the distinct pre-payday low", () => {
   const flow = forecast([[d + 1, "Power", -80, "Planned"], [d + 29, "Rent", -200, "Planned"],
     [d + 30, "Outside", 300, "Planned"], [d, "Gone", 50, "Canceled"]], [
     ["Payroll", "Money in", 100, "Once", d + 4, "Checking", "", true],
@@ -73,7 +73,7 @@ test("missing, stale, future, ambiguous and conflicting data do not produce a fa
   assert.equal(forecast([[d, "Deposit", 50, "Posted"]], []).needsReview, true);
   assert.equal(forecast([], [], [[d, 100, 0]]).low, null);
   assert.equal(forecast([[d, "Rent", -90, "Posted"], [d, "Rent", -90, "Planned"],
-    [d + 1, "Rent", -100, "Planned"]], []).low, null);
+    [d + 1, "Rent", -90, "Planned"]], []).low, null);
 });
 
 test("empty baseline row still allows upcoming plans without inventing a balance", () => {
@@ -89,7 +89,7 @@ test("empty baseline row still allows upcoming plans without inventing a balance
   assert.equal(flow.needsReview, false);
 });
 
-test("month end includes earlier postings once and excludes next month from estimates", () => {
+test("month end keeps monthly totals separate from rolling estimates", () => {
   const last = "2028-02-29";
   const serial = Date.parse(last) / 86400000 + 25569;
   const flow = buildCashFlow([
@@ -98,11 +98,12 @@ test("month end includes earlier postings once and excludes next month from esti
       [serial, "Water", -20, "Posted"], [serial, "Gas", -15, "Planned"], [serial + 1, "Rent", -400, "Planned"]],
     [SCHEDULE_HEADERS],
   ], last);
-  assert.equal(flow.end, last);
+  assert.equal(flow.end, "2028-03-29");
   assert.equal(flow.actual.incoming, 30000);
   assert.equal(flow.actual.outgoing, 2000);
   assert.equal(flow.outgoing, 3500);
-  assert.deepEqual(flow.series, [{ day: last, balance: 48500 }]);
+  assert.equal(flow.series[0].balance, 48500);
+  assert.equal(flow.series.at(-1)?.balance, 8500);
 });
 
 test("past months show only posted checking activity through month-end", () => {
@@ -116,4 +117,82 @@ test("past months show only posted checking activity through month-end", () => {
   assert.equal(flow.actual.incoming, 40000);
   assert.equal(flow.actual.outgoing, 11000);
   assert.equal(historicalCashFlow(rows, "2026-12", today).actual.events.length, 0);
+});
+
+test("December shows January payday without crediting either unposted deposit", () => {
+  const serial = Date.parse("2026-12-25") / 86400000 + 25569;
+  const run = (rows: unknown[][]) => buildCashFlow([
+    [["Opening balance", "", "", "Balance as of"], ["", 500, "", "", serial], [], FORECAST_HEADERS],
+    [ACTIVITY_HEADERS, ...rows],
+    [SCHEDULE_HEADERS, ["Paycheck Deposit", "Money in", 900, "Every 2 weeks", serial, "Checking", "", true]],
+  ], "2026-12-26");
+  const result = run([]);
+  assert.equal(result.payday, "2027-01-08");
+  assert.equal(result.paycheck?.amount, 90000);
+  assert.equal(result.beforePay?.balance, 50000);
+  assert.equal(result.incoming, 0);
+  assert.equal(result.unmatchedIncome.length, 1);
+  const matched = run([[serial - 1, "Payroll", 890, "Posted"]]);
+  assert.equal(matched.unmatchedIncome.length, 0);
+  assert.equal(matched.incoming, 89000);
+});
+
+test("rolls a recorded closing balance across months and starts projections at the calculated balance", () => {
+  const pay = [d - 5, "Payroll", 800, "Posted", "Confirmation abc123 | bank"];
+  const result = forecast([[d, "Rent", -300, "Posted"], [d - 10, "Old", 90, "Posted"],
+    pay, pay, [d, "Bonus", 25, "Planned", "Available pending | bank"],
+    [d + 1, "Power", -50, "Planned"]], [], [], 0, d - 10);
+  assert.equal(result.calculated, 50000);
+  assert.deepEqual(result.ledger.map(row => row.balance), [80000, 50000]);
+  assert.equal(result.actual.incoming, 0);
+  assert.equal(result.series[0].balance, 52500);
+  assert.equal(result.series[1].balance, 47500);
+  assert.equal(forecast([pay], [], [], 0, d).calculated, 0);
+  assert.equal(forecast([pay], [], [], "", d).calculated, null);
+  assert.equal(forecast([pay], [], [], 100, d + 1).calculated, null);
+});
+
+test("a partial rent posting cannot retire a larger bill", () => {
+  const flow = forecast([[d - 1, "Rent", -20, "Posted"]], [["Rent", "Money out", 900, "Monthly", d, "Checking", "", true]], [], 1000, d - 2);
+  assert.equal(flow.low?.balance, 8000);
+});
+
+test("conflicting identities suppress the calculated balance", () => {
+  const flow = forecast([-20, -900].map(value => [d, "Rent", value, "Posted", "Confirmation X | bank"]), []);
+  assert.equal(flow.calculated, null);
+  assert.equal(flow.needsReview, true);
+  assert.equal(flow.ledger.length, 0);
+});
+
+test("stale pending alerts do not retire today's payroll", () => {
+  const flow = forecast([[d - 1, "Payroll", 500, "Planned", "Available pending | bank"]],
+    [["Payroll", "Money in", 500, "Every 2 weeks", d, "Checking", "", true]]);
+  assert.equal(flow.payday, today);
+  assert.equal(flow.stalePending.length, 1);
+  assert.equal(flow.actual.incoming, 0);
+});
+
+test("early pay across New Year advances to the second January payday", () => {
+  const flow = buildCashFlow([
+    [["Opening balance", "", "", "Balance as of"], ["", 500, "", "", d - 4], [], FORECAST_HEADERS],
+    [ACTIVITY_HEADERS, [d - 3, "Payroll", 800, "Posted"]],
+    [SCHEDULE_HEADERS, ["Paycheck", "Money in", 900, "Every 2 weeks", d - 1, "Checking", "", true]],
+  ], "2026-12-31");
+  assert.equal(flow.payday, "2027-01-15");
+  assert.equal(flow.matches.length, 1);
+  assert.equal(flow.series.at(-1)?.balance, 310000);
+});
+
+test("confirmed income metadata survives the public event without exposing notes", () => {
+  const flow = forecast([[d, "Deposit", 25, "Posted", "Income | private proof"],
+    [d, "Venmo transfer", 30, "Posted", "Income | transfer"]], []);
+  assert.equal(flow.actual.events[0].income, true);
+  assert.equal(flow.actual.events[1].income, undefined);
+  assert.equal(JSON.stringify(flow).includes("private proof"), false);
+});
+
+test("past bills without checking evidence are listed without deducting them as posted", () => {
+  const flow = forecast([], [["Rent", "Money out", 500, "Monthly", d - 1, "Checking", "", true]]);
+  assert.equal(flow.missingBills.length, 1);
+  assert.equal(flow.actual.outgoing, 0);
 });
