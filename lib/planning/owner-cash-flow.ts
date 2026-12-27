@@ -8,7 +8,11 @@ function sample(today: string) {
   const day = Date.parse(today) / 86_400_000 + 25_569;
   return [
     [["Opening balance", "", "", "Balance as of"], ["", 2460, "", "", day - 1], [], FORECAST_HEADERS],
-    [ACTIVITY_HEADERS, [day, "Venmo transfer", 85, "Posted"], [day + 2, "Card payment", -460, "Planned"]],
+    [ACTIVITY_HEADERS,
+      // Match the November 2026 spending fixture without leaking samples into Sheets mode.
+      [Date.UTC(2026, 10, 5) / 86_400_000 + 25_569, "Sample paycheck", 2100, "Posted"],
+      [Date.UTC(2026, 10, 12) / 86_400_000 + 25_569, "Sample card payment", -460, "Posted"],
+      [day, "Venmo transfer", 85, "Posted"], [day + 2, "Card payment", -460, "Planned"]],
     [SCHEDULE_HEADERS,
       ["Rent", "Money out", 1550, "Monthly", day + 4, "Checking", "", true],
       ["Paycheck", "Money in", 2100, "Every 2 weeks", day + 7, "Checking", "", true],
