@@ -250,6 +250,11 @@ export function buildMonthlyReport(
     }];
   });
 
+  const [year, number] = month.split("-").map(Number);
+  const prior = new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
+  const previousRows = netRows.filter(row => row.date.startsWith(prior));
+  const previousSpending = previousRows.length
+    ? previousRows.reduce((total, row) => sumMinor(total, amountInMinorUnits(row.cells[12])), 0) : undefined;
   const asOfDate = dates.filter((date) => date.startsWith(month)).sort().at(-1) ?? null;
   const newestFirst = (a: { date: string }, b: { date: string }) => b.date.localeCompare(a.date);
 
@@ -257,6 +262,7 @@ export function buildMonthlyReport(
     status: asOfDate ? "ready" : "empty",
     month,
     availableMonths,
+    previousSpending,
     currency: "USD",
     source,
     asOfDate,
@@ -301,8 +307,8 @@ export async function loadMonthlyReport(month?: string, accessToken?: string): P
 }
 
 export function runningSavings(rows: Pick<ReportContribution, "date" | "amountMinor">[], month: string,
-  posted: readonly { day: string; name: string; amount: number }[], today: string) {
-  const income = posted.filter(event => event.amount > 0 && isIncome(event.name) && event.day.startsWith(month + "-"));
+  posted: readonly { day: string; name: string; amount: number; income?: boolean }[], today: string) {
+  const income = posted.filter(event => event.amount > 0 && (event.income || isIncome(event.name)) && event.day.startsWith(month + "-"));
   if (!income.length) return [];
   const totals = runningTotals([
     ...rows.map(row => ({ date: row.date, amountMinor: -row.amountMinor })),

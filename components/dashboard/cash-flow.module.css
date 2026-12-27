@@ -114,3 +114,15 @@
 .ledger :is(td,th) { padding: .45rem .2rem; border-bottom: 1px solid var(--border); }
 .ledger :is(td,th):first-child { text-align: left; }
 .ledger caption { text-align: left; margin-top: 1rem; font-weight: bold; }
+
+.tools { margin-block: 1rem; }
+.tools input {
+  max-width: 100%;
+  width: 10rem;
+  padding: .45rem;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+}
+.tools label { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin: .5rem 1rem .5rem 0; }
+.tools [role="alert"] { color: var(--accent); font-weight: bold; }

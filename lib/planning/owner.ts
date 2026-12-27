@@ -1,3 +1,5 @@
+import { chartToday } from "../charts/ranges";
+import { CASH_RANGES, readActivity, shiftDay } from "./cash-flow";
 import "server-only";
 import { samplePaycheck } from "./sample-paycheck";
 
@@ -37,7 +39,21 @@ export async function getSubscriptionsForOwner() {
   if (source.kind === "sheets" && id) {
     try {
       const access = { id, token: source.accessToken };
-      const { data } = await subscriptionState(access, await workbookTabs(access));
+      const [state, result] = await Promise.all([
+        workbookTabs(access).then(tabs => subscriptionState(access, tabs)),
+        readReportRanges([CASH_RANGES[1]], source.accessToken).catch(() => null),
+      ]);
+      const data: SubscriptionData = { ...state.data, reconciliationUnavailable: true };
+      if (result?.ok) {
+        try {
+          const today = chartToday();
+          const activity = readActivity(result.ranges[0], today, shiftDay(today, -3), today);
+          if (!activity.conflict) {
+            data.posted = activity.entries.filter(row => row.status === "Posted").map(({ day, name, amount }) => ({ day, name, amount }));
+            data.reconciliationUnavailable = activity.review;
+          }
+        } catch { /* Keep the schedule available with a warning. */ }
+      }
       return { status: "ready", source: "sheets", data } as const;
     } catch {
       // Avoid presenting incomplete links as an empty history.

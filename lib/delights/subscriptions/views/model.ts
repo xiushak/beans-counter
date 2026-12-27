@@ -1,3 +1,4 @@
+import { reconcile, type Entry } from "../../../planning/reconciliation";
 import { nextOccurrence } from "../../../planning/recurrence";
 import { displayAmount } from "../../../format";
 import { directions, isChoice, suggestedFrequency } from "../../../planning/schedule";
@@ -17,8 +18,8 @@ export function isUpcoming(bill: Bill, today: string) {
 }
 
 // Only the conveyor projects recurring dates. Keep the editable workbook anchor intact.
-export function entriesFor(bills: Bill[], view: View, today: string) {
-  return bills.map(bill => {
+export function entriesFor(bills: Bill[], view: View, today: string, posted: Entry[] = []) {
+  const candidates = bills.map(bill => {
     if (view !== "belt" || !bill.nextDate || bill.nextDate >= today) return bill;
     return { ...bill, nextDate: nextOccurrence(bill.nextDate, bill.frequency, today) };
   }).filter(bill => {
@@ -27,6 +28,17 @@ export function entriesFor(bills: Bill[], view: View, today: string) {
       return bill.included && bill.direction === "Money out" && frequency !== "" && frequency !== "Once";
     }
     return isUpcoming(bill, today) && (view === "belt" || bill.direction === "Money out");
+  });
+  const plans = view === "belt" ? candidates.flatMap(bill =>
+    bill.cashAccount === "Checking" && bill.nextDate && bill.amount ?
+      [{ bill, day: bill.nextDate, name: bill.name, amount: bill.direction === "Money in" ? bill.amount : -bill.amount }] : []) : [];
+  const { replaced } = reconcile(plans, posted);
+  const settled = new Set(Array.from(replaced.keys(), plan => plan.bill));
+  return candidates.flatMap(bill => {
+    if (!settled.has(bill) || !bill.nextDate) return [bill];
+    const after = new Date(Date.parse(bill.nextDate) + dayMs).toISOString().slice(0, 10);
+    const nextDate = nextOccurrence(bills.find(row => row.key === bill.key)?.nextDate ?? bill.nextDate, bill.frequency, after);
+    return nextDate ? [{ ...bill, nextDate }] : [];
   }).sort((a, b) => {
     if (a.nextDate === b.nextDate) return a.key - b.key;
     if (!a.nextDate) return 1;

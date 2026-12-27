@@ -1,3 +1,4 @@
+import { planBalance } from "./balance";
 import "server-only";
 import { planMemo } from "../transactions/memos";
 import { planVenmo } from "../review/venmo-write";
@@ -438,6 +439,10 @@ async function changeMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab
 }
 
 async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: WorkbookEdit, now: string): Promise<Mutation> {
+  if (edit.type === "checking.reconcile") {
+    const sheet = tab(tabs, "Checking Cash Flow");
+    return planBalance(sheet.sheetId, await readGridRows(access, "'Checking Cash Flow'!A3:E4"), edit.payload);
+  }
   if (edit.type === "venmo.resolve") return planVenmo(access, tabs, edit.payload, tab(tabs, "Venmo Activity").sheetId, categoryRanges(tabs));
   const { requestId } = edit;
   if (edit.type === "transaction.memo.set") {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { sector, spendingSlices } from "@/lib/reports/donut";
 import styles from "./donut.module.css";
@@ -8,6 +9,8 @@ import { assignBreakdownColors } from "@/lib/reports/breakdown-colors";
 
 type SpendingBreakdownProps = {
   id: string;
+  filter: "card" | "category";
+  month: string;
   title: string;
   description: string;
   emptyMessage: string;
@@ -17,7 +20,16 @@ type SpendingBreakdownProps = {
 
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
 
-export function SpendingBreakdown({ id, title, description, emptyMessage, items, totalMinor }: SpendingBreakdownProps) {
+export function SpendingBreakdown({ filter, month, id, title, description, emptyMessage, items, totalMinor }: SpendingBreakdownProps) {
+  const router = useRouter();
+  function drill(labels: string[]) {
+    const params = new URLSearchParams(window.location.search);
+    params.set("month", month);
+    params.delete(filter);
+    if (filter === "category") params.delete("child");
+    for (const label of labels) params.append(filter, label);
+    router.push("/?" + params.toString() + "#contributions-heading");
+  }
   const rows = spendingSlices(items, totalMinor);
   const colors = assignBreakdownColors(rows.map(row => row.key));
   const [hover, setHover] = useState<string>();
@@ -44,7 +56,8 @@ export function SpendingBreakdown({ id, title, description, emptyMessage, items,
                 if (!row.share) return null;
                 const color = colors.get(row.key);
                 return <g key={row.key} data-muted={!!active && active !== row}
-                  fill={color} stroke={color} {...interaction(row.key)}>
+                  fill={color} stroke={color} {...interaction(row.key)}
+                  onClick={() => drill(row.children.length ? row.children.map(child => child.label) : [row.label])}>
                   {row.share === 1 ? <circle cx="100" cy="100" r="81" strokeWidth="27" fill="none" />
                     : <path {...sector(row.start, row.share)} strokeLinejoin="round" />}
                 </g>;
@@ -71,6 +84,8 @@ export function SpendingBreakdown({ id, title, description, emptyMessage, items,
                     {row.share !== null && <small>{percent.format(row.share)}</small>}
                   </span>
                 </button>
+                {expanded && <button className="report-panel__link" type="button"
+                  onClick={() => drill(grouped ? row.children.map(child => child.label) : [row.label])}>View transactions</button>}
                 {grouped && expanded && <ul className={styles.children}>
                   {row.children.map(child => <li key={child.key}><span>{child.label}</span>
                     <span>{displayAmount(child.amountMinor)} · {percent.format(child.amountMinor / totalMinor)}</span>

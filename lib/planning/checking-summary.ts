@@ -20,12 +20,12 @@ export function isIncome(name: string) {
       !/\b(transfer|venmo|refund|reimbursement)\b/i.test(name);
 }
 
-export function checkingSummary(events: readonly { name: string; amount: number }[], spending?: number) {
+export function checkingSummary(events: readonly { name: string; amount: number; income?: boolean }[], spending?: number) {
   const totals = { card: 0, direct: 0, venmo: 0, savings: 0, other: 0 };
   let income = 0;
-  for (const { name, amount } of events) {
+  for (const { name, amount, income: confirmed } of events) {
     if (amount < 0) totals[withdrawalKind(name)] -= amount;
-    else if (isIncome(name)) income += amount;
+    else if (confirmed || isIncome(name)) income += amount;
   }
   return {
     breakdown: (Object.keys(groups) as (keyof typeof groups)[]).map(key => ({ label: groups[key], value: totals[key] })),

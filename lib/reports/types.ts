@@ -38,6 +38,7 @@ export type MonthlyReport = ReportPeriod &
   (
     | {
         status: "ready" | "empty";
+        previousSpending?: number;
         asOfDate: string | null;
         grossCardChargesMinor: number;
         netBudgetSpendingMinor: number;

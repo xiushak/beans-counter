@@ -48,3 +48,10 @@ test("conveyor advances recurring deposits and skips expired one-offs without ch
   assert.deepEqual(entriesFor(bills, "belt", "2026-12-26").map(row => row.nextDate), ["2027-01-08"]);
   assert.equal(pay.nextDate, "2026-12-25");
 });
+
+test("conveyor skips settled checking plans and preserves original month end", () => {
+  const rent = bill(10, { name: "Rent", nextDate: "2026-01-31" });
+  const paid = [{ day: "2026-02-27", name: "Rent", amount: -2500 }];
+  assert.equal(entriesFor([rent], "belt", "2026-02-28", paid)[0].nextDate, "2026-03-31");
+  assert.equal(entriesFor([{ ...rent, frequency: "Once", nextDate: "2026-02-28" }], "belt", "2026-02-28", paid).length, 0);
+});
