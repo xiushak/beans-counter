@@ -1,3 +1,4 @@
+import { isIncome } from "../planning/checking-summary";
 import { categoryMatcher, categoryName } from "./category-filters";
 import { displayCard } from "../format";
 import { isSheetErrorText } from "../sheets/cells";
@@ -145,7 +146,7 @@ export function summarizeContributions(
   };
 }
 
-export function runningTotals(rows: ReportContribution[], month: string) {
+export function runningTotals(rows: Pick<ReportContribution, "date" | "amountMinor">[], month: string) {
   const [year, number] = month.split("-").map(Number);
   const days = new Date(Date.UTC(year, number, 0)).getUTCDate();
   const totals = Array<number>(days + 1).fill(0);
@@ -297,4 +298,15 @@ export async function loadMonthlyReport(month?: string, accessToken?: string): P
   }
 
   return unavailable;
+}
+
+export function runningSavings(rows: Pick<ReportContribution, "date" | "amountMinor">[], month: string,
+  posted: readonly { day: string; name: string; amount: number }[], today: string) {
+  const income = posted.filter(event => event.amount > 0 && isIncome(event.name) && event.day.startsWith(month + "-"));
+  if (!income.length) return [];
+  const totals = runningTotals([
+    ...rows.map(row => ({ date: row.date, amountMinor: -row.amountMinor })),
+    ...income.map(event => ({ date: event.day, amountMinor: event.amount })),
+  ], month);
+  return today.startsWith(month + "-") ? totals.slice(0, Number(today.slice(-2)) + 1) : totals;
 }

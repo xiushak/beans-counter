@@ -1,3 +1,4 @@
+import { displayAmount } from "@/lib/format";
 import { chartToday } from "@/lib/charts/ranges";
 import { categoryGroups } from "@/lib/reports/category-filters";
 import { CheckingAccount, MonthlySummary } from "./cash-flow-panel";
@@ -8,7 +9,7 @@ import Form from "next/form";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
 import { activityGap } from "@/lib/reports/coverage";
 import Link from "next/link";
-import { categoryTotals, netCardTotals, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
+import { categoryTotals, netCardTotals, reportCard, runningSavings, summarizeContributions } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "@/lib/delights/beansprout-portrait";
 import tail from "@/lib/delights/tail.module.css";
@@ -90,26 +91,22 @@ function ReportFilters({ month, availableMonths, cards, categories, childKeys, r
   );
 }
 
-function MetricCard({ month, rows, title, explanation }: {
-  month: string;
-  rows: ReportContribution[];
-  title: string;
-  explanation: string;
-}) {
-  const totals = runningTotals(rows, month);
+function SpendingInsights({ month, rows, flow }: { month: string; rows: ReportContribution[]; flow: CashFlow | null }) {
+  const totals = runningSavings(rows, month, flow?.actual.events ?? [], chartToday());
   return (
     <article className={`metric-card metric-card--emphasis ${tail.flick}`}>
       <SurprisePaw />
-      <h2>{title}</h2>
-      {rows.length > 0 && (
+      <h2>Spending Insights</h2>
+      {totals.length ? <>
+        <p className="metric-card__amount">{displayAmount(totals.at(-1)!)}</p>
         <figure className="mb-3">
-          <BalanceLine totals={totals} label={`${title} running total by day`} />
+          <BalanceLine totals={totals} label="Running income minus net spending by day" />
           <figcaption className="flex justify-between text-xs">
-            <span>Day 1</span><span>Running total</span><span>Day {totals.length - 1}</span>
+            <span>Start · $0</span><span>Running savings</span><span>Day {totals.length - 1}</span>
           </figcaption>
         </figure>
-      )}
-      <p className="metric-card__description">{explanation}</p>
+        <p className="metric-card__description">Paychecks and other income raise the line. Net spending lowers it.</p>
+      </> : <p>Waiting for recorded income to chart savings.</p>}
     </article>
   );
 }
@@ -159,7 +156,10 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
           </div>
           <ReportFilters month={report.month} availableMonths={report.availableMonths} cards={cards} categories={categories} childKeys={childKeys} rows={rows} />
         </div>
-        <MonthlySummary flow={cashFlow} filtered={hasFilters} spending={report.status === "ready" ? report.netBudgetSpendingMinor : undefined} />
+        <div className={report.status === "ready" ? "grid gap-[1.1rem] md:grid-cols-2 mt-4" : "mt-4"}>
+          <MonthlySummary flow={cashFlow} filtered={hasFilters} spending={report.status === "ready" ? report.netBudgetSpendingMinor : undefined} />
+          {report.status === "ready" && <SpendingInsights month={report.month} rows={report.contributions.net} flow={cashFlow} />}
+        </div>
         {report.status === "unavailable" ? (
           <section className="report-panel report-notice" aria-labelledby="unavailable-heading">
             <h2 id="unavailable-heading">Report unavailable</h2>
@@ -176,12 +176,6 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
               <p className="panel-empty">No transactions match these filters. <BeansproutLine scene="noMatches" /></p>
             )}
             {gap > 0 && <p className="panel-empty"><strong>Possible partial data.</strong> {gap} consecutive days have no spending records before filters. Check card statements for missing purchases.</p>}
-            <MetricCard
-              month={report.month}
-              rows={report.contributions.net}
-              title="Spending Insights"
-              explanation="Cumulative net spending after confirmed refunds, including eligible Venmo payments."
-            />
           </>
         )}
         {report.status === "ready" && (
@@ -202,7 +196,12 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
               items={netCardTotals(report.contributions.net)}
               totalMinor={report.netBudgetSpendingMinor}
             />
-            <section className="report-panel dashboard__transactions" aria-labelledby="contributions-heading">
+          </div>
+        )}
+        <div className={report.status === "ready" ? "grid gap-[1.1rem] md:grid-cols-2 mt-4 items-start" : "mt-4"}>
+          <CheckingAccount flow={cashFlow} />
+          {report.status === "ready" && (
+            <section className="report-panel dashboard__transactions min-w-0" aria-labelledby="contributions-heading">
               <BreakdownHeading month={report.month} />
               <ContributionList
                 title="Net budget spending"
@@ -212,9 +211,8 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
                 net
               />
             </section>
-          </div>
-        )}
-        <CheckingAccount flow={cashFlow} />
+          )}
+        </div>
       </main>
     </>
   );

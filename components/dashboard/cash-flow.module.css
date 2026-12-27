@@ -1,5 +1,5 @@
 .panel {
-  margin-top: 1.1rem;
+  min-width: 0;
   font-size: .88rem;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
@@ -18,7 +18,7 @@
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .85rem;
   padding: 1rem;
   border-radius: .75rem;
