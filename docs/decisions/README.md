@@ -6,6 +6,8 @@ Use the next unused four-digit number and a descriptive filename. Coordinate num
 
 - [0001 — Workbook ownership and independent writers](0001-workbook-ownership.md)
 
+- [0002 — Monthly performance and rolling checking forecasts](0002-overview-periods.md)
+
 ## Template
 
 - Date, status and owner

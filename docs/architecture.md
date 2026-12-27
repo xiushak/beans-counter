@@ -49,9 +49,19 @@ flowchart TD
   P --> R
   P --> L["App Transactions"]
   N --> L
-  C --> F["Current month cash flow"]
+  C --> A["Selected month posted activity"]
+  C --> B1["Postings after the closing date"]
+  B2["Recorded close B4 and E4"] --> B1
+  B1 --> F["Rolling 30-day checking forecast"]
   D["Included Checking plans"] --> F
+  G --> K["Possible card reserves"]
+  K --> F
+  R --> S1["Unfiltered Monthly Summary"]
+  A --> I["Recognized income"]
+  I --> S1
 ```
+
+The workbook calculates 60 days starting after E4. The app independently projects today through day 29 in Pacific time, checking daily workbook totals where they overlap. Only the owner’s explicit reconciliation writes the close. Neither the calculated balance nor a projected payment creates a transaction. See the [decision record](decisions/0002-overview-periods.md).
 
 The imported checking ledger stays separate from the monthly card tabs. The app joins eligible withdrawals at read time. A posted rent payment therefore appears in Transactions and app net spending even when it has no row in All Transactions. Card payoffs and account transfers affect checking only.
 

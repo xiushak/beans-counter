@@ -43,3 +43,21 @@ Check formula versions and IDs before comparing a test copy with production. For
 | Memo fallback on a verified checking event | Save literal text, search for it, reject a stale revision and confirm the original H:L row is unchanged |
 | Venmo Spending with a newly created child category | The parent and child persist in G:H only after Save decision |
 | Weekly $10 plan with one next date in the selected window | Clothesline shows $10, garden shows $520 per year and conveyor includes that payment once |
+
+## Overview regression checks
+
+Use synthetic data or an isolated workbook. Exercise Default and Watercolor at narrow and desktop widths.
+
+| Case | Expected result |
+| --- | --- |
+| $1,000 opening, $20 posted rent, $900 rent due | $80 projected low. The smaller debit does not retire the bill |
+| December 30 early payroll against January 1 and January 15 | One December posting, January 1 retired and January 15 still visible |
+| Old pending alert or conflicting identity | Review warning. Stale pending does not consume scheduled pay. Conflicting evidence suppresses the calculated balance |
+| Filter one donut slice, then change month | Transaction details narrow, summary remains unfiltered and historical months omit projections |
+| Negative subtotal or two shares under 3% | Negative subtotal keeps a list. Small shares expand under Other |
+| Stale prior snapshot, formula target or future closing date | Save fails. Verify no B4, E4 or audit mutation |
+| Valid close of zero | Date and amount save together. Earlier postings do not roll forward twice |
+| $300 projected low and $400 buffer | When coverage permits, $0 safe to spend and a $100 shortfall |
+| Recent card payment followed by a charge | Estimate only if attributable. An existing scheduled payment prevents a second reserve |
+
+Check the [worked example](decisions/0002-overview-periods.md). Test bank matching on the conveyor independently from the repeating 30-day projection.

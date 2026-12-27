@@ -22,6 +22,8 @@ Use the private Budgeting Drive index **00 Start here and reusable prompts** whe
 
 ## Feature map
 
+For Overview changes, read [the period and balance decision](docs/decisions/0002-overview-periods.md) and [regression cases](docs/testing.md#overview-regression-checks). Preserve the distinction between posted cash, net spending and projected movements.
+
 | Feature | UI entry points | Data and behavior |
 | --- | --- | --- |
 | Monthly dashboard | `app/page.tsx`, `components/dashboard/dashboard.tsx`, `components/filter-choices.tsx`, `components/dashboard/spending-breakdown.tsx`, `components/dashboard/contribution-list.tsx` | `lib/reports/owner-report.ts`, `lib/reports/monthly.ts`, `lib/reports/date-filters.ts` |
