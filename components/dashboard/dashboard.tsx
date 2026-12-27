@@ -1,6 +1,6 @@
 import { chartToday } from "@/lib/charts/ranges";
 import { categoryGroups } from "@/lib/reports/category-filters";
-import { CashFlowPanel } from "./cash-flow-panel";
+import { CheckingAccount, MonthlySummary } from "./cash-flow-panel";
 import type { CashFlow } from "@/lib/planning/cash-flow";
 import { BalanceLine } from "./balance-line";
 import type { ReactNode } from "react";
@@ -8,7 +8,6 @@ import Form from "next/form";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
 import { activityGap } from "@/lib/reports/coverage";
 import Link from "next/link";
-import { displayAmount } from "@/lib/format";
 import { categoryTotals, netCardTotals, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { BeansproutPortrait } from "@/lib/delights/beansprout-portrait";
@@ -91,11 +90,10 @@ function ReportFilters({ month, availableMonths, cards, categories, childKeys, r
   );
 }
 
-function MetricCard({ month, rows, title, amountMinor, explanation }: {
+function MetricCard({ month, rows, title, explanation }: {
   month: string;
   rows: ReportContribution[];
   title: string;
-  amountMinor: number;
   explanation: string;
 }) {
   const totals = runningTotals(rows, month);
@@ -103,7 +101,6 @@ function MetricCard({ month, rows, title, amountMinor, explanation }: {
     <article className={`metric-card metric-card--emphasis ${tail.flick}`}>
       <SurprisePaw />
       <h2>{title}</h2>
-      <p className="metric-card__amount">{displayAmount(amountMinor)}</p>
       {rows.length > 0 && (
         <figure className="mb-3">
           <BalanceLine totals={totals} label={`${title} running total by day`} />
@@ -148,7 +145,7 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
           <div className="overview-hero">
             <div className="overview-hero__copy">
               <ReportMonth month={report.month} label={formatMonth(report.month)} />
-              <h1>Spending overview</h1>
+              <h1>Monthly overview</h1>
               {(report.source === "fixture" || (report.status !== "unavailable" && report.asOfDate)) && (
                 <p className="dashboard__period">
                   {report.status !== "unavailable" && report.asOfDate && (
@@ -162,6 +159,7 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
           </div>
           <ReportFilters month={report.month} availableMonths={report.availableMonths} cards={cards} categories={categories} childKeys={childKeys} rows={rows} />
         </div>
+        <MonthlySummary flow={cashFlow} filtered={hasFilters} spending={report.status === "ready" ? report.netBudgetSpendingMinor : undefined} />
         {report.status === "unavailable" ? (
           <section className="report-panel report-notice" aria-labelledby="unavailable-heading">
             <h2 id="unavailable-heading">Report unavailable</h2>
@@ -181,13 +179,11 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
             <MetricCard
               month={report.month}
               rows={report.contributions.net}
-              title="Net budget spending"
-              amountMinor={report.netBudgetSpendingMinor}
-              explanation="Budget spending after confirmed refunds, including eligible Venmo payments."
+              title="Spending Insights"
+              explanation="Cumulative net spending after confirmed refunds, including eligible Venmo payments."
             />
           </>
         )}
-        <CashFlowPanel flow={cashFlow} filtered={hasFilters} spending={report.status === "ready" ? report.netBudgetSpendingMinor : undefined} />
         {report.status === "ready" && (
           <div className="dashboard__details">
             <SpendingBreakdown
@@ -218,6 +214,7 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
             </section>
           </div>
         )}
+        <CheckingAccount flow={cashFlow} />
       </main>
     </>
   );

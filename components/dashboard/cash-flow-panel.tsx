@@ -35,29 +35,33 @@ function Actual({ flow, breakdown }: { flow: CashFlow; breakdown: ReturnType<typ
   return <>
     {gap > 0 && <p className={styles.notice}><strong>Possible partial data.</strong> {gap} consecutive days have no posted checking activity. Compare with your bank statement.</p>}
     {events.length > 0 && <p>Posted deposits {amount(incoming)} · Withdrawals {amount(outgoing)} · Balance change {amount(incoming - outgoing)}</p>}
-    {events.length > 0 && <div className={styles.breakdown}>
-      <h3>Checking withdrawals</h3>
+    {events.length > 0 && <details className={styles.breakdown}>
+      <summary>Withdrawal breakdown · {amount(outgoing)}</summary>
       <dl>
         {breakdown.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{amount(value)}</dd></div>)}
         <div><dt>Total withdrawals</dt><dd>{amount(outgoing)}</dd></div>
       </dl>
       <p className={styles.foot}>Card purchases count toward spending when you buy. Card payments count here when they leave checking.</p>
-    </div>}
+    </details>}
     {review && <p className={styles.notice}>Some checking entries need review. Totals may be incomplete.</p>}
-    {events.length ? <Activity events={events} title="Posted activity" /> : <p>No posted checking entries this month.</p>}
+    {events.length ? <details><summary>Posted activity ({events.length})</summary><Activity events={events} title="Transactions" /></details> : <p>No posted checking entries this month.</p>}
   </>;
 }
 
 function Forecast({ flow }: { flow: ForecastData }) {
-  const { opening, asOf, series, events, low, beforePay, payday, incoming, outgoing } = flow;
+  const { opening, asOf, series, events, low, beforePay, payday } = flow;
   const blocked = flow.needsReview || flow.mismatch;
+  const upcoming = events.filter(event => event.status !== "Posted" && event.day >= flow.today);
+  const bills = upcoming.filter(event => event.amount < 0);
+  const due = bills.reduce((total, event) => total - event.amount, 0);
+  const paycheck = upcoming.find(event => event.day === payday && event.amount > 0 && /\b(paycheck|salary|payroll|payday)\b/i.test(event.name));
   const balances = opening !== null && series.length ? [opening, ...series.map(p => p.balance)] : [];
   return (
     <>
       <dl className={styles.stats}>
-        <div><dt>Starting balance</dt><dd>{amount(opening)}</dd><small>{asOf ? `As of ${displayDay(asOf)}` : "Date missing"}</small></div>
-        <div><dt>Estimated deposits</dt><dd>{amount(blocked ? null : incoming)}</dd><small>{incoming ? "Month estimate" : "None recorded"}</small></div>
-        <div><dt>Estimated withdrawals</dt><dd>{amount(blocked ? null : outgoing)}</dd><small>{outgoing ? "Month estimate" : "None recorded"}</small></div>
+        <div><dt>Recorded balance</dt><dd>{amount(opening)}</dd><small>{asOf ? `As of ${displayDay(asOf)}` : "Date missing"}</small></div>
+        <div><dt>Upcoming bills</dt><dd>{amount(blocked ? null : due)}</dd><small>All planned withdrawals</small></div>
+        <div><dt>Next paycheck</dt><dd>{amount(blocked ? null : paycheck?.amount)}</dd><small>{payday ? day(payday) : "None scheduled"}</small></div>
         <div><dt>Low through month-end</dt><dd>{amount(low?.balance)}</dd><small>{low ? day(low.day) : "Unavailable"}</small></div>
       </dl>
       {!flow.reliable && <p className={styles.notice}>Enter a verified balance in Checking Cash Flow B4 and today’s or yesterday’s date in E4 to project balances.</p>}
@@ -76,46 +80,47 @@ function Forecast({ flow }: { flow: ForecastData }) {
             <div><span>{day(flow.today)}</span><span>Ends at {amount(balances.at(-1))}</span><span>{day(flow.end)}</span></div>
           </figure>
         )}
-        <Activity events={events} title="Month estimate" />
+        <Activity events={upcoming} title="Upcoming activity" />
       </div>
-      <p className={styles.foot}>The estimate combines posted activity with pending entries and remaining Checking plans. The chart starts today. Alerts may miss deposits and withdrawals. Venmo counts only after a bank credit.</p>
+      <p className={styles.foot}>Estimates run through month-end. Missing alerts can change the projection.</p>
     </>
   );
 }
 
-export function CashFlowPanel({ flow, spending, filtered }: { flow: CashFlow | null; spending?: number; filtered: boolean }) {
-  const { income, surplus, breakdown } = checkingSummary(flow?.actual.events ?? [], spending);
+export function MonthlySummary({ flow, spending, filtered }: { flow: CashFlow | null; spending?: number; filtered: boolean }) {
+  const { income, surplus } = checkingSummary(flow?.actual.events ?? [], spending);
   return <>
     <section className={`report-panel ${styles.panel}`} aria-labelledby="monthly-flow">
       <div className="report-panel__heading">
-        <h2 id="monthly-flow">Monthly Cash Flow</h2>
+        <h2 id="monthly-flow">Monthly Summary</h2>
         {flow && <span>{day(flow.monthStart)} – {displayDay(flow.through)}</span>}
       </div>
-      <dl className={`${styles.stats} ${styles.monthly}`}>
-        <div><dt>Money in</dt><dd>{amount(income)}</dd><small>Recognized income</small></div>
-        <div><dt>Money out</dt><dd>{amount(spending)}</dd><small>Net budget spending</small></div>
-        <div><dt>Net cash flow</dt><dd>{amount(surplus)}</dd><small>Income minus spending</small></div>
+      <dl className={styles.stats}>
+        <div><dt>Income</dt><dd>{amount(income)}</dd><small>Posted income</small></div>
+        <div><dt>Spending</dt><dd>{amount(spending)}</dd><small>After adjustments</small></div>
+        <div><dt>Savings</dt><dd>{amount(surplus)}</dd><small>Income minus spending</small></div>
+        <div><dt>Savings rate</dt><dd>{income && surplus !== null ? (100 * surplus / income).toFixed(1) + "%" : "—"}</dd><small>Share of income</small></div>
       </dl>
-      <p className={styles.foot}>Income uses posted paychecks, bonuses and other labeled income. Card payments and transfers stay out of spending. A dash means data is missing.</p>
-      {filtered && <p className={styles.notice}>Filters apply to spending only. Net cash flow compares all income with filtered spending.</p>}
+      {income === null && <p className={styles.notice}>No recognized income recorded. Savings are unavailable.</p>}
+      {filtered && <p className={styles.notice}>Filters apply to spending only. Savings compare all income with filtered spending.</p>}
     </section>
+  </>;
+}
+
+export function CheckingAccount({ flow }: { flow: CashFlow | null }) {
+  const { breakdown } = checkingSummary(flow?.actual.events ?? []);
+  return <>
     <section className={`report-panel ${styles.panel}`} aria-labelledby="cash-flow">
       <div className="report-panel__heading">
-        <h2 id="cash-flow">{flow?.forecast ? "Checking Balance & Forecast" : "Checking Activity"}</h2>
+        <h2 id="cash-flow">Checking Account</h2>
         <div className={styles.period}>
           <span>Wells Fargo checking</span>
           {flow && <span>{day(flow.monthStart)} – {displayDay(flow.through)}</span>}
         </div>
       </div>
       {flow ? <>
+        {flow.forecast && <Forecast flow={flow.forecast} />}
         <Actual flow={flow} breakdown={breakdown} />
-        {flow.forecast && <>
-          <div className="report-panel__heading">
-            <h2>Month-end estimate</h2>
-            <span>{day(flow.monthStart)} – {day(flow.forecast.end)}</span>
-          </div>
-          <Forecast flow={flow.forecast} />
-        </>}
       </> : <p className="panel-empty">Cash flow unavailable. Check access to Checking Cash Flow and Bills &amp; Subscriptions.</p>}
     </section>
   </>;

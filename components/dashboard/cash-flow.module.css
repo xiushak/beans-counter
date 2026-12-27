@@ -79,8 +79,11 @@
 .breakdown dl > div:last-child { border-top: 1px solid var(--muted); }
 .breakdown dl > div:last-child dt { color: inherit; }
 
-.stats.monthly { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 560px) {
-  .stats.monthly { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .monthly > div:last-child { grid-column: 1 / -1; }
+.panel summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding-block: .85rem;
+  color: var(--accent);
 }
+.panel summary:hover { color: var(--accent-hover); }
+.panel details { margin-top: .5rem; border-top: 1px solid var(--muted); }
