@@ -7,7 +7,7 @@ const date = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York",
 });
 
-export async function SyncHealth({ queue }: { queue: ReviewQueue }) {
+async function loadOwnerHealth() {
   const source = await getOwnerWorkbookSource();
   if (source.kind === "signed-out") return null;
   const now = Date.now();
@@ -21,7 +21,13 @@ export async function SyncHealth({ queue }: { queue: ReviewQueue }) {
     [healthHeader, [now, now, now, "complete", "complete", true]],
     [["Status", "Started UTC", "Updated UTC"], ["COMPLETE", "", new Date(now).toISOString()]],
   ] : await Promise.all([read("'Import Health'!A1:F2"), read("'Sync History'!E1:G1001")]);
-  const { attempt, success, coverage, warnings } = syncHealth(rows, history, now);
+  return { fixture, ...syncHealth(rows, history, now) };
+}
+
+export async function SyncHealth({ queue }: { queue: ReviewQueue }) {
+  const health = await loadOwnerHealth();
+  if (!health) return null;
+  const { attempt, success, coverage, warnings, fixture } = health;
   const cards = queue.status === "ready" && (fixture || queue.decisionHistory === "available")
     ? queue.items.filter(item => !item.recordedDecision).length : undefined;
   const venmo = fixture ? 0 : queue.venmo?.items.length;
