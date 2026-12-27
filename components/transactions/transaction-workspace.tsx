@@ -1,5 +1,6 @@
 "use client";
 
+import { SplitForm } from "./split-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
@@ -105,6 +106,9 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
           </>}
         </section>
       )}
+      {!deletion?.deleted && editableCategory && (editableCategory.split ?
+        <SplitForm editor={editableCategory.split} amount={transaction.amountMinor} options={editableCategory.options} onSaved={refresh} onReload={reload} />
+        : <p className={styles.muted}>Split table unavailable. Check Transaction Review and Budget Data.</p>)}
       {reimbursement && (editableReimbursement || reimbursement.issue || reimbursement.source !== "none") && (
         <section className={styles.panel} aria-label="Reimbursement">
           <h2>Reimbursement</h2>

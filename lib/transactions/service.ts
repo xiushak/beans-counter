@@ -1,5 +1,6 @@
 import "server-only";
 
+import { splitRange, splitSnapshot } from "./splits";
 import { CASH_RANGES } from "../planning/cash-flow";
 import { memoIndex, readMemos } from "./memos";
 import { checkingDebits } from "./checking";
@@ -224,6 +225,13 @@ export async function getTransactionForOwner(key: string): Promise<
     const saved = source.kind === "sheets" && knownTabs && memoId
       ? (await readMemos({ id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken }, knownTabs)).entries.get(memoId)
       : undefined;
+    const split = readyWrite && verifiedId && !deleted && categoryEditor?.kind === "ready"
+      ? await readSheetValues(readyWrite.access, [splitRange, "'Budget Data'!S6"], "FORMULA")
+        .then(([rows, report]) => splitSnapshot(selected, rows, report[0]?.[0])).catch(() => undefined)
+      : undefined;
+    if (split && categoryEditor?.kind === "ready") {
+      categoryEditor.split = { id: split.id, revision: split.revision, parts: split.parts };
+    }
     const memo = saved?.memo ?? selected.memo;
     const editor = !saved && directEditor ? directEditor : canEdit && memoId ? {
       memoKey: selected.summary.key, sheet: "Transaction Memos", recordId: memoId, identity: saved?.revision ?? "",
