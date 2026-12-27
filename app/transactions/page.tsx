@@ -74,6 +74,7 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
       <main className={styles.page}>
         <header className={styles.detailHeading}>
           <h1>{deleted ? "Deleted transactions" : "Transactions"}</h1>
+          {!deleted && <Link className={styles.textLink} href="/transactions/statement" prefetch={false}>Compare statement</Link>}
           {(result.kind === "unavailable" || (result.kind === "list" && result.list.source === "sheets")) && (
             <Link className={styles.textLink} href={otherView} prefetch={false}>
               {deleted ? "Active transactions" : "Deleted transactions"}
