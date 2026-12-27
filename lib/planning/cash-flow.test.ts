@@ -135,3 +135,18 @@ test("December shows January payday without crediting either unposted deposit", 
   assert.equal(matched.unmatchedIncome.length, 0);
   assert.equal(matched.incoming, 89000);
 });
+
+test("rolls a recorded closing balance across months and starts projections at the calculated balance", () => {
+  const pay = [d - 5, "Payroll", 800, "Posted", "Confirmation abc123 | bank"];
+  const result = forecast([[d, "Rent", -300, "Posted"], [d - 10, "Old", 90, "Posted"],
+    pay, pay, [d, "Bonus", 25, "Planned", "Available pending | bank"],
+    [d + 1, "Power", -50, "Planned"]], [], [], 0, d - 10);
+  assert.equal(result.calculated, 50000);
+  assert.deepEqual(result.ledger.map(row => row.balance), [80000, 50000]);
+  assert.equal(result.actual.incoming, 0);
+  assert.equal(result.series[0].balance, 52500);
+  assert.equal(result.series[1].balance, 47500);
+  assert.equal(forecast([pay], [], [], 0, d).calculated, 0);
+  assert.equal(forecast([pay], [], [], "", d).calculated, null);
+  assert.equal(forecast([pay], [], [], 100, d + 1).calculated, null);
+});

@@ -107,7 +107,10 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
   const days = Array.from({ length: gap(nextMonth, today) }, (_, i) => shiftDay(today, i));
   const forecast = new Map(dataRows(sheet.slice(3), FORECAST_HEADERS)
     .filter(row => row[0]).map(row => [date(row[0]), row]));
-  const { entries, review } = readActivity(activity, today, shiftDay(monthStart, -3), shiftDay(nextMonth, -1));
+  const reliable = opening !== null && asOf !== null && asOf <= today;
+  const windowStart = shiftDay(monthStart, -3);
+  const from = reliable && asOf < windowStart ? asOf : windowStart;
+  const { entries, review } = readActivity(activity, today, from, shiftDay(nextMonth, -1));
   const plans = entries.filter(row => row.status === "Estimated");
   const laterIncome: Movement[] = [];
   const pastIncome: Movement[] = [];
@@ -151,18 +154,27 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
     replaced.add(candidates[0]);
   }
 
-  const reliable = opening !== null && asOf !== null && [0, 1].includes(gap(today, asOf));
+  // B4 is the closing balance on E4. Apply subsequent postings once, even
+  // across month boundaries. Keep pending movements outside the ledger.
+  let calculated = reliable ? opening : null;
+  const ledger = actuals.filter(row => reliable && row.status === "Posted" && row.day > asOf)
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map(row => {
+      calculated = (calculated ?? 0) + row.amount;
+      if (!Number.isSafeInteger(calculated)) throw Error("Invalid checking balance");
+      return { ...publicMovement(row), balance: calculated };
+    });
   const points: Point[] = [];
   const events: Movement[] = [];
-  let balance = opening ?? 0;
+  let balance = calculated ?? 0;
   let mismatch = false;
   for (const day of days) {
     const planned = plans.filter(row => row.day === day);
     const pending = entries.filter(row => row.day === day && row.status === "Available pending");
     const base = [...planned, ...pending];
-    const posted = actuals.filter(row => row.day === day && (!reliable || !asOf || day > asOf));
+    const pendingToday = actuals.filter(row => row.status === "Available pending" && row.day === day && (!reliable || day > asOf));
     const remaining = planned.filter(row => !replaced.has(row));
-    events.push(...posted.map(publicMovement), ...remaining);
+    events.push(...pendingToday.map(publicMovement), ...remaining);
 
     // The sheet starts the day AFTER E4. Its daily totals include all Planned rows
     // but no Posted rows. Replace only the reconciled portions of those totals.
@@ -175,7 +187,7 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
       else change = incoming - outgoing - [...pending, ...planned.filter(p => replaced.has(p))]
         .reduce((total, p) => total + p.amount, 0);
     }
-    balance += change + sum(posted, 1) - sum(posted, -1);
+    balance += change + sum(pendingToday, 1) - sum(pendingToday, -1);
     if (!Number.isSafeInteger(balance)) throw Error("Invalid projected balance");
     if (reliable) points.push({ day, balance });
   }
@@ -189,12 +201,12 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
     .sort((a, b) => a.day.localeCompare(b.day));
   const paycheck = events.find(row => row.status === "Estimated" && payroll(row)) ?? nextIncome.find(payroll);
   const payday = paycheck?.day;
-  const series = needsReview || mismatch || !events.length ? [] : points;
+  const series = needsReview || mismatch || (!events.length && !ledger.length) ? [] : points;
   const minimum = (rows: Point[]) => rows.reduce<Point | null>((low, p) => !low || p.balance < low.balance ? p : low, null);
-  const start = { day: today, balance: opening ?? 0 };
+  const start = { day: today, balance: calculated ?? 0 };
   const lows = series.length ? [start, ...series] : [];
   return {
-    monthStart, actual, today, end: days.at(-1)!, opening, asOf, reliable, needsReview, mismatch, series, events: monthly, payday, paycheck, nextIncome, unmatchedIncome,
+    monthStart, actual, today, end: days.at(-1)!, opening, asOf, calculated, ledger, reliable, needsReview, mismatch, series, events: monthly, payday, paycheck, nextIncome, unmatchedIncome,
     low: minimum(lows), beforePay: payday && payday < nextMonth ? minimum(lows.filter(p => p === start || p.day < payday)) : null,
     incoming: sum(monthly, 1), outgoing: sum(monthly, -1),
   };

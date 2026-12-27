@@ -49,22 +49,45 @@ function Actual({ flow, breakdown }: { flow: CashFlow; breakdown: ReturnType<typ
 }
 
 function Forecast({ flow }: { flow: ForecastData }) {
-  const { opening, asOf, series, events, low, beforePay, payday } = flow;
+  const { opening, asOf, calculated, ledger, series, events, low, beforePay, payday } = flow;
   const blocked = flow.needsReview || flow.mismatch;
   const upcoming = events.filter(event => event.status !== "Posted" && event.day >= flow.today);
   const bills = upcoming.filter(event => event.amount < 0);
   const due = bills.reduce((total, event) => total - event.amount, 0);
   const { paycheck, nextIncome, unmatchedIncome } = flow;
-  const balances = opening !== null && series.length ? [opening, ...series.map(p => p.balance)] : [];
+  const balances = calculated !== null && series.length ? [calculated, ...series.map(p => p.balance)] : [];
   return (
     <>
-      <dl className={styles.stats}>
-        <div><dt>Recorded balance</dt><dd>{amount(opening)}</dd><small>{asOf ? `As of ${displayDay(asOf)}` : "Date missing"}</small></div>
+      <div className={styles.stats}>
+        <details className={styles.balance}>
+          <summary>
+            <span>Calculated balance</span>
+            <strong>{amount(calculated)}</strong>
+            <small>View calculation ({ledger.length})</small>
+            <span className={styles.tooltip}>Recorded {amount(opening)} {asOf && <>on {displayDay(asOf)}</>}</span>
+          </summary>
+          <p>Recorded balance {amount(opening)} {asOf && <>on {displayDay(asOf)}</>}</p>
+          {calculated !== null && <>
+            <p className={styles.foot}>Includes posted transactions after that date through {displayDay(flow.today)}. Missing alerts can affect the estimate.</p>
+            {ledger.length ? <div className={styles.ledger} tabIndex={0}>
+              <table>
+                <caption>Checking balance calculation</caption>
+                <thead><tr><th>Transaction</th><th>Change</th><th>Balance</th></tr></thead>
+                <tbody>{ledger.map((row, index) => <tr key={index}>
+                  <td>{row.name}<small>{displayDay(row.day)}</small></td>
+                  <td>{row.amount > 0 && "+"}{amount(row.amount)}</td><td>{amount(row.balance)}</td>
+                </tr>)}</tbody>
+              </table>
+            </div> : <p>No later posted transactions.</p>}
+          </>}
+        </details>
+        <dl className={styles.remaining}>
         <div><dt>Upcoming bills</dt><dd>{amount(blocked ? null : due)}</dd><small>All planned withdrawals</small></div>
         <div><dt>Next paycheck</dt><dd>{amount(paycheck?.amount)}</dd><small>{payday ? displayDay(payday) : "None scheduled"}</small></div>
         <div><dt>Low through month-end</dt><dd>{amount(low?.balance)}</dd><small>{low ? day(low.day) : "Unavailable"}</small></div>
-      </dl>
-      {!flow.reliable && <p className={styles.notice}>Enter a verified balance in Checking Cash Flow B4 and today’s or yesterday’s date in E4 to project balances.</p>}
+        </dl>
+      </div>
+      {!flow.reliable && <p className={styles.notice}>Enter a verified balance in Checking Cash Flow B4 and its closing date in E4 to project balances.</p>}
       {blocked && <p className={styles.notice}>Check {flow.mismatch ? "the workbook forecast against its schedule" : "ambiguous or incomplete checking activity"} before using these projections.</p>}
       {!events.length && !blocked && <p className={styles.notice}>No checking activity recorded this month. Card schedules do not change checking until a payment is recorded.</p>}
       {!payday && <p className={styles.notice}>No upcoming paycheck scheduled. Add a Checking “Money in” entry named Paycheck in <Link href="/subscriptions">Subscriptions</Link>.</p>}

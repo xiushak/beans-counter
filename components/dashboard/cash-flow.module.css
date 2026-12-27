@@ -87,3 +87,30 @@
 }
 .panel summary:hover { color: var(--accent-hover); }
 .panel details { margin-top: .5rem; border-top: 1px solid var(--muted); }
+
+.remaining { display: contents; }
+.panel .balance { margin: 0; border: 0; min-width: 0; }
+.balance[open] { grid-column: 1 / -1; }
+.panel .balance summary { padding: 0; position: relative; }
+.balance summary strong { display: block; font-size: clamp(1.15rem, 2vw, 1.6rem); }
+.balance summary small { text-decoration: underline; }
+.balance .tooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: max-content;
+  max-width: min(16rem, 70vw);
+  padding: .6rem;
+  background: var(--charcoal);
+  color: white;
+  border-radius: .5rem;
+  display: none;
+  z-index: 2;
+}
+.balance:not([open]) summary:is(:hover,:focus-visible) .tooltip { display: block; }
+.balance p { margin-top: .65rem; }
+.ledger { max-height: 18rem; overflow: auto; }
+.ledger table { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.ledger :is(td,th) { padding: .45rem .2rem; border-bottom: 1px solid var(--border); }
+.ledger :is(td,th):first-child { text-align: left; }
+.ledger caption { text-align: left; margin-top: 1rem; font-weight: bold; }
