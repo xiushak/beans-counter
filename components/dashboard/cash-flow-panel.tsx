@@ -54,20 +54,21 @@ function Forecast({ flow }: { flow: ForecastData }) {
   const upcoming = events.filter(event => event.status !== "Posted" && event.day >= flow.today);
   const bills = upcoming.filter(event => event.amount < 0);
   const due = bills.reduce((total, event) => total - event.amount, 0);
-  const paycheck = upcoming.find(event => event.day === payday && event.amount > 0 && /\b(paycheck|salary|payroll|payday)\b/i.test(event.name));
+  const { paycheck, nextIncome, unmatchedIncome } = flow;
   const balances = opening !== null && series.length ? [opening, ...series.map(p => p.balance)] : [];
   return (
     <>
       <dl className={styles.stats}>
         <div><dt>Recorded balance</dt><dd>{amount(opening)}</dd><small>{asOf ? `As of ${displayDay(asOf)}` : "Date missing"}</small></div>
         <div><dt>Upcoming bills</dt><dd>{amount(blocked ? null : due)}</dd><small>All planned withdrawals</small></div>
-        <div><dt>Next paycheck</dt><dd>{amount(blocked ? null : paycheck?.amount)}</dd><small>{payday ? day(payday) : "None scheduled"}</small></div>
+        <div><dt>Next paycheck</dt><dd>{amount(paycheck?.amount)}</dd><small>{payday ? displayDay(payday) : "None scheduled"}</small></div>
         <div><dt>Low through month-end</dt><dd>{amount(low?.balance)}</dd><small>{low ? day(low.day) : "Unavailable"}</small></div>
       </dl>
       {!flow.reliable && <p className={styles.notice}>Enter a verified balance in Checking Cash Flow B4 and today’s or yesterday’s date in E4 to project balances.</p>}
       {blocked && <p className={styles.notice}>Check {flow.mismatch ? "the workbook forecast against its schedule" : "ambiguous or incomplete checking activity"} before using these projections.</p>}
       {!events.length && !blocked && <p className={styles.notice}>No checking activity recorded this month. Card schedules do not change checking until a payment is recorded.</p>}
-      {!payday && <p className={styles.notice}>No paycheck scheduled in this window. Add a Checking “Money in” entry named Paycheck in <Link href="/subscriptions">Subscriptions</Link>.</p>}
+      {!payday && <p className={styles.notice}>No upcoming paycheck scheduled. Add a Checking “Money in” entry named Paycheck in <Link href="/subscriptions">Subscriptions</Link>.</p>}
+      {unmatchedIncome.length > 0 && <p className={styles.notice}>No matching deposit found for {unmatchedIncome.map(row => `${row.name} (${day(row.day)})`).join(", ")}. These estimates are excluded from income.</p>}
       <div className={styles.body}>
         {!!balances.length && (
           <figure className={styles.chart}>
@@ -82,6 +83,7 @@ function Forecast({ flow }: { flow: ForecastData }) {
         )}
         <Activity events={upcoming} title="Upcoming activity" />
       </div>
+      <Activity events={nextIncome} title="Next scheduled deposits after month-end" />
       <p className={styles.foot}>Estimates run through month-end. Missing alerts can change the projection.</p>
     </>
   );

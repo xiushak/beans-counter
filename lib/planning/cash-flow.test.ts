@@ -117,3 +117,21 @@ test("past months show only posted checking activity through month-end", () => {
   assert.equal(flow.actual.outgoing, 11000);
   assert.equal(historicalCashFlow(rows, "2026-12", today).actual.events.length, 0);
 });
+
+test("December shows January payday without crediting either unposted deposit", () => {
+  const serial = Date.parse("2026-12-25") / 86400000 + 25569;
+  const run = (rows: unknown[][]) => buildCashFlow([
+    [["Opening balance", "", "", "Balance as of"], ["", 500, "", "", serial], [], FORECAST_HEADERS],
+    [ACTIVITY_HEADERS, ...rows],
+    [SCHEDULE_HEADERS, ["Paycheck Deposit", "Money in", 900, "Every 2 weeks", serial, "Checking", "", true]],
+  ], "2026-12-26");
+  const result = run([]);
+  assert.equal(result.payday, "2027-01-08");
+  assert.equal(result.paycheck?.amount, 90000);
+  assert.equal(result.beforePay, null);
+  assert.equal(result.incoming, 0);
+  assert.equal(result.unmatchedIncome.length, 1);
+  const matched = run([[serial - 1, "Payroll", 890, "Posted"]]);
+  assert.equal(matched.unmatchedIncome.length, 0);
+  assert.equal(matched.incoming, 89000);
+});

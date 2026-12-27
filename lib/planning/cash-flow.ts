@@ -1,4 +1,4 @@
-import { dateFromIso } from "../charts/series";
+import { nextOccurrence } from "./recurrence";
 import { dataRows, date, money, readSchedule, text } from "./data";
 import { directions, frequencies, isChoice } from "./schedule";
 
@@ -21,21 +21,6 @@ export function shiftDay(day: string, offset: number) {
 
 function gap(a: string, b: string) {
   return (Date.parse(a) - Date.parse(b)) / DAY;
-}
-
-// Match the workbook's MAP cadence, including month-end clamping without drift.
-function dueOn(day: string, start: string, frequency: string) {
-  if (day < start) return false;
-  if (frequency === "Once") return day === start;
-  if (frequency === "Weekly" || frequency === "Every 2 weeks") {
-    return gap(day, start) % (frequency === "Weekly" ? 7 : 14) === 0;
-  }
-  const due = dateFromIso(start);
-  const current = dateFromIso(day);
-  const months = 12 * (current.getUTCFullYear() - due.getUTCFullYear()) + current.getUTCMonth() - due.getUTCMonth();
-  const end = new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth() + 1, 0));
-  const period = frequency === "Monthly" ? 1 : frequency === "Quarterly" ? 3 : 12;
-  return months % period === 0 && current.getUTCDate() === Math.min(due.getUTCDate(), end.getUTCDate());
 }
 
 function payroll(row: Movement) {
@@ -124,6 +109,8 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
     .filter(row => row[0]).map(row => [date(row[0]), row]));
   const { entries, review } = readActivity(activity, today, shiftDay(monthStart, -3), shiftDay(nextMonth, -1));
   const plans = entries.filter(row => row.status === "Estimated");
+  const laterIncome: Movement[] = [];
+  const pastIncome: Movement[] = [];
   let needsReview = review;
   for (const bill of readSchedule(schedule)) {
     if (!bill.included || bill.cashAccount !== "Checking") continue;
@@ -132,10 +119,17 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
       needsReview = true;
       continue;
     }
-    for (const day of days) {
-      if (dueOn(day, bill.nextDate, bill.frequency)) {
-        plans.push({ day, name: bill.name, amount: bill.direction === "Money in" ? bill.amount : -bill.amount, status: "Estimated" });
+    const incoming = bill.direction === "Money in";
+    let day = nextOccurrence(bill.nextDate, bill.frequency, incoming ? monthStart : today);
+    while (day) {
+      const event: Movement = { day, name: bill.name, amount: incoming ? bill.amount : -bill.amount, status: "Estimated" };
+      if (day >= nextMonth) {
+        if (incoming) laterIncome.push(event);
+        break;
       }
+      if (day < today) pastIncome.push(event);
+      else plans.push(event);
+      day = nextOccurrence(bill.nextDate, bill.frequency, shiftDay(day, 1));
     }
   }
 
@@ -190,14 +184,18 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
   const pendingMonth = actuals.filter(row => row.status === "Available pending" && row.day >= monthStart);
   const monthly = [...recorded, ...pendingMonth.map(publicMovement), ...plans.filter(plan => !replaced.has(plan)).map(publicMovement)]
     .sort((a, b) => a.day.localeCompare(b.day));
-  const payday = events.find(row => row.status === "Estimated" && payroll(row))?.day;
+  const unmatchedIncome = pastIncome.filter(plan => !actuals.some(row => matches(plan, row)));
+  const nextIncome = laterIncome.filter(plan => !actuals.some(row => matches(plan, row)))
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const paycheck = events.find(row => row.status === "Estimated" && payroll(row)) ?? nextIncome.find(payroll);
+  const payday = paycheck?.day;
   const series = needsReview || mismatch || !events.length ? [] : points;
   const minimum = (rows: Point[]) => rows.reduce<Point | null>((low, p) => !low || p.balance < low.balance ? p : low, null);
   const start = { day: today, balance: opening ?? 0 };
   const lows = series.length ? [start, ...series] : [];
   return {
-    monthStart, actual, today, end: days.at(-1)!, opening, asOf, reliable, needsReview, mismatch, series, events: monthly, payday,
-    low: minimum(lows), beforePay: payday ? minimum(lows.filter(p => p === start || p.day < payday)) : null,
+    monthStart, actual, today, end: days.at(-1)!, opening, asOf, reliable, needsReview, mismatch, series, events: monthly, payday, paycheck, nextIncome, unmatchedIncome,
+    low: minimum(lows), beforePay: payday && payday < nextMonth ? minimum(lows.filter(p => p === start || p.day < payday)) : null,
     incoming: sum(monthly, 1), outgoing: sum(monthly, -1),
   };
 }

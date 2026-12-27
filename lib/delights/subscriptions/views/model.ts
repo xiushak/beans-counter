@@ -1,3 +1,4 @@
+import { nextOccurrence } from "../../../planning/recurrence";
 import { displayAmount } from "../../../format";
 import { directions, isChoice, suggestedFrequency } from "../../../planning/schedule";
 import type { SubscriptionData } from "../../../planning/subscriptions";
@@ -15,9 +16,12 @@ export function isUpcoming(bill: Bill, today: string) {
   return bill.included && isChoice(directions, bill.direction) && !!bill.nextDate && bill.nextDate >= today;
 }
 
-// The workbook gives a single next date. Do not project or roll it forward.
+// Only the conveyor projects recurring dates. Keep the editable workbook anchor intact.
 export function entriesFor(bills: Bill[], view: View, today: string) {
-  return bills.filter(bill => {
+  return bills.map(bill => {
+    if (view !== "belt" || !bill.nextDate || bill.nextDate >= today) return bill;
+    return { ...bill, nextDate: nextOccurrence(bill.nextDate, bill.frequency, today) };
+  }).filter(bill => {
     if (view === "garden") {
       const frequency = suggestedFrequency(bill.frequency);
       return bill.included && bill.direction === "Money out" && frequency !== "" && frequency !== "Once";

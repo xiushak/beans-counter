@@ -1,4 +1,5 @@
 import "server-only";
+import { samplePaycheck } from "./sample-paycheck";
 
 import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
@@ -21,7 +22,7 @@ export async function getSubscriptionsForOwner() {
   if (source.kind === "fixture") {
     const data: SubscriptionData = {
       ...readSubscriptions([
-        [SCHEDULE_HEADERS, ["Sample internet", "Money out", 40, "Monthly", 46374, "Card", "Sample card", true, "Upcoming", ""]],
+        [SCHEDULE_HEADERS, ["Sample internet", "Money out", 40, "Monthly", 46374, "Card", "Sample card", true, "Upcoming", ""], samplePaycheck],
         [RECURRING_HEADERS, ["Sample music", 3, 46347, 9.99, 46349, 9.99, "Monthly", 46377, 9.99, "Detected"]],
       ]),
       cards: ["Sample card"], dismissals: [], canDismiss: true, links: [], prepared: true, revision: "",

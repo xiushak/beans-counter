@@ -1,4 +1,5 @@
 import "server-only";
+import { samplePaycheck } from "./sample-paycheck";
 import { chartToday } from "../charts/ranges";
 import { readReportRanges } from "../sheets/client";
 import { ACTIVITY_HEADERS, buildCashFlow, historicalCashFlow, CASH_RANGES, FORECAST_HEADERS } from "./cash-flow";
@@ -22,7 +23,7 @@ function sample(today: string) {
       [day, "Venmo transfer", 85, "Posted"], [day + 2, "Card payment", -460, "Planned"]],
     [SCHEDULE_HEADERS,
       ["Rent", "Money out", 1550, "Monthly", day + 4, "Checking", "", true],
-      ["Paycheck", "Money in", 2100, "Every 2 weeks", day + 7, "Checking", "", true],
+      samplePaycheck,
       ["Electricity", "Money out", 92, "Monthly", day + 12, "Checking", "", true]],
   ];
 }
