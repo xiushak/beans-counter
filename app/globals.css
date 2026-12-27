@@ -676,61 +676,7 @@ body {
   color: var(--foreground);
 }
 
-.spending-breakdown__pie {
-  width: min(12rem, 70%);
-  aspect-ratio: 1;
-  margin: 1rem auto 1.4rem;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 9%);
-}
-
-.spending-breakdown__pie::after {
-  content: "";
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background-image: var(--swatch-wash);
-}
-
-.spending-breakdown {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem 1.5rem;
-}
-
-.spending-breakdown__item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.65rem;
-  min-width: 0;
-}
-
-.spending-breakdown__item dt,
-.spending-breakdown__item dd {
-  font-size: 0.875rem;
-  font-weight: 640;
-}
-
-.spending-breakdown__item dt {
-  overflow-wrap: anywhere;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.spending-breakdown__item dd,
-.contributions__total {
-  font-variant-numeric: tabular-nums;
-}
-
-.spending-breakdown__percentage {
-  margin-inline-start: 0.5rem;
-  color: var(--muted);
-  font-weight: 400;
-}
+.contributions__total { font-variant-numeric: tabular-nums; }
 
 .contributions + .contributions {
   margin-block-start: 0.65rem;
