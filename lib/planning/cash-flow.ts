@@ -96,6 +96,23 @@ function sum(rows: Movement[], sign: number) {
   return rows.reduce((n, row) => n + Math.max(0, sign * row.amount), 0);
 }
 
+function publicMovement({ day, name, amount, status }: Movement) {
+  return { day, name, amount, status };
+}
+
+function postedTotals(rows: Movement[], monthStart: string, review: boolean) {
+  const events = rows.filter(row => row.status === "Posted" && row.day >= monthStart)
+    .map(publicMovement).sort((a, b) => a.day.localeCompare(b.day));
+  return { events, incoming: sum(events, 1), outgoing: sum(events, -1), review };
+}
+
+export function historicalCashFlow(activity: Rows, month: string, today: string) {
+  const monthStart = month + "-01";
+  const end = shiftDay(shiftDay(monthStart, 31).slice(0, 8) + "01", -1);
+  const { entries, review } = readActivity(activity, today, monthStart, end);
+  return { monthStart, through: end, actual: postedTotals(entries, monthStart, review), forecast: null };
+}
+
 export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], today: string) {
   if (sheet[0]?.[0] !== "Opening balance" || sheet[0]?.[3] !== "Balance as of") throw Error("Unexpected balance headers");
   const opening = money(sheet[1]?.[1]);
@@ -124,10 +141,8 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
 
   // Reconcile first, even when the actual is already reflected in the opening balance.
   const actuals = entries.filter(row => row.status === "Posted");
-  const publicMovement = ({ day, name, amount, status }: Movement) => ({ day, name, amount, status });
-  const recorded = actuals.filter(row => row.day >= monthStart).map(publicMovement)
-    .sort((a, b) => a.day.localeCompare(b.day));
-  const actual = { events: recorded, incoming: sum(recorded, 1), outgoing: sum(recorded, -1), review };
+  const actual = postedTotals(actuals, monthStart, review);
+  const recorded = actual.events;
   for (const early of entries.filter(row => row.status === "Available pending")) {
     if (!actuals.some(row => row.status === "Posted" && row.amount === early.amount && matches(row, early))) actuals.push(early);
   }
@@ -187,4 +202,10 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
   };
 }
 
-export type CashFlow = ReturnType<typeof buildCashFlow>;
+export type ForecastData = ReturnType<typeof buildCashFlow>;
+export type CashFlow = {
+  monthStart: string;
+  through: string;
+  actual: ForecastData["actual"];
+  forecast: ForecastData | null;
+};
