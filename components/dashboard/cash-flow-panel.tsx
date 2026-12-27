@@ -29,25 +29,17 @@ function Activity({ events, title }: { events: ForecastData["events"]; title: st
   </>;
 }
 
-function Actual({ flow, spending }: { flow: CashFlow; spending?: number }) {
+function Actual({ flow, breakdown }: { flow: CashFlow; breakdown: ReturnType<typeof checkingSummary>["breakdown"] }) {
   const { incoming, outgoing, events, review } = flow.actual;
-  const { breakdown, income, surplus } = checkingSummary(events, spending);
   const gap = activityGap(flow.monthStart.slice(0, 7), events.map(event => event.day));
   return <>
     {gap > 0 && <p className={styles.notice}><strong>Possible partial data.</strong> {gap} consecutive days have no posted checking activity. Compare with your bank statement.</p>}
-    <dl className={styles.stats}>
-      <div><dt>Money in</dt><dd>{amount(events.length ? incoming : null)}</dd></div>
-      <div><dt>Money out</dt><dd>{amount(events.length ? outgoing : null)}</dd></div>
-      <div><dt>Net cash flow</dt><dd>{amount(events.length ? incoming - outgoing : null)}</dd></div>
-      <div><dt>Net budget surplus</dt><dd>{amount(surplus)}</dd></div>
-    </dl>
-    <p className={styles.foot}>Net cash flow counts all posted checking movements. Net budget surplus uses recognized income ({amount(income)}) minus unfiltered net budget spending ({amount(spending)}). Missing inputs show a dash.</p>
-    <p className={styles.foot}>Income includes labeled paychecks, salary, bonuses and income deposits. Transfers and reimbursements are excluded. Missing alerts can leave gaps.</p>
+    {events.length > 0 && <p>Posted deposits {amount(incoming)} · Withdrawals {amount(outgoing)} · Balance change {amount(incoming - outgoing)}</p>}
     {events.length > 0 && <div className={styles.breakdown}>
-      <h3>Money out breakdown</h3>
+      <h3>Checking withdrawals</h3>
       <dl>
         {breakdown.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{amount(value)}</dd></div>)}
-        <div><dt>Total money out</dt><dd>{amount(outgoing)}</dd></div>
+        <div><dt>Total withdrawals</dt><dd>{amount(outgoing)}</dd></div>
       </dl>
       <p className={styles.foot}>Card purchases count toward spending when you buy. Card payments count here when they leave checking.</p>
     </div>}
@@ -64,8 +56,8 @@ function Forecast({ flow }: { flow: ForecastData }) {
     <>
       <dl className={styles.stats}>
         <div><dt>Starting balance</dt><dd>{amount(opening)}</dd><small>{asOf ? `As of ${displayDay(asOf)}` : "Date missing"}</small></div>
-        <div><dt>Money in</dt><dd>{amount(blocked ? null : incoming)}</dd><small>{incoming ? "Month estimate" : "None recorded"}</small></div>
-        <div><dt>Money out</dt><dd>{amount(blocked ? null : outgoing)}</dd><small>{outgoing ? "Month estimate" : "None recorded"}</small></div>
+        <div><dt>Estimated deposits</dt><dd>{amount(blocked ? null : incoming)}</dd><small>{incoming ? "Month estimate" : "None recorded"}</small></div>
+        <div><dt>Estimated withdrawals</dt><dd>{amount(blocked ? null : outgoing)}</dd><small>{outgoing ? "Month estimate" : "None recorded"}</small></div>
         <div><dt>Low through month-end</dt><dd>{amount(low?.balance)}</dd><small>{low ? day(low.day) : "Unavailable"}</small></div>
       </dl>
       {!flow.reliable && <p className={styles.notice}>Enter a verified balance in Checking Cash Flow B4 and today’s or yesterday’s date in E4 to project balances.</p>}
@@ -91,26 +83,40 @@ function Forecast({ flow }: { flow: ForecastData }) {
   );
 }
 
-export function CashFlowPanel({ flow, spending }: { flow: CashFlow | null; spending?: number }) {
-  return (
+export function CashFlowPanel({ flow, spending, filtered }: { flow: CashFlow | null; spending?: number; filtered: boolean }) {
+  const { income, surplus, breakdown } = checkingSummary(flow?.actual.events ?? [], spending);
+  return <>
+    <section className={`report-panel ${styles.panel}`} aria-labelledby="monthly-flow">
+      <div className="report-panel__heading">
+        <h2 id="monthly-flow">Monthly Cash Flow</h2>
+        {flow && <span>{day(flow.monthStart)} – {displayDay(flow.through)}</span>}
+      </div>
+      <dl className={`${styles.stats} ${styles.monthly}`}>
+        <div><dt>Money in</dt><dd>{amount(income)}</dd><small>Recognized income</small></div>
+        <div><dt>Money out</dt><dd>{amount(spending)}</dd><small>Net budget spending</small></div>
+        <div><dt>Net cash flow</dt><dd>{amount(surplus)}</dd><small>Income minus spending</small></div>
+      </dl>
+      <p className={styles.foot}>Income uses posted paychecks, bonuses and other labeled income. Card payments and transfers stay out of spending. A dash means data is missing.</p>
+      {filtered && <p className={styles.notice}>Filters apply to spending only. Net cash flow compares all income with filtered spending.</p>}
+    </section>
     <section className={`report-panel ${styles.panel}`} aria-labelledby="cash-flow">
       <div className="report-panel__heading">
-        <h2 id="cash-flow">Cash Flow (Actual)</h2>
+        <h2 id="cash-flow">{flow?.forecast ? "Checking Balance & Forecast" : "Checking Activity"}</h2>
         <div className={styles.period}>
           <span>Wells Fargo checking</span>
           {flow && <span>{day(flow.monthStart)} – {displayDay(flow.through)}</span>}
         </div>
       </div>
       {flow ? <>
-        <Actual flow={flow} spending={spending} />
+        <Actual flow={flow} breakdown={breakdown} />
         {flow.forecast && <>
           <div className="report-panel__heading">
-            <h2>Cash Flow (Estimate)</h2>
+            <h2>Month-end estimate</h2>
             <span>{day(flow.monthStart)} – {day(flow.forecast.end)}</span>
           </div>
           <Forecast flow={flow.forecast} />
         </>}
       </> : <p className="panel-empty">Cash flow unavailable. Check access to Checking Cash Flow and Bills &amp; Subscriptions.</p>}
     </section>
-  );
+  </>;
 }

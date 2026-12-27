@@ -78,3 +78,9 @@
 .breakdown dd { flex-shrink: 0; }
 .breakdown dl > div:last-child { border-top: 1px solid var(--muted); }
 .breakdown dl > div:last-child dt { color: inherit; }
+
+.stats.monthly { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .stats.monthly { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monthly > div:last-child { grid-column: 1 / -1; }
+}
