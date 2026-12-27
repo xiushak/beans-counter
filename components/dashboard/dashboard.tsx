@@ -5,6 +5,7 @@ import { BalanceLine } from "./balance-line";
 import type { ReactNode } from "react";
 import Form from "next/form";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
+import { activityGap } from "@/lib/reports/coverage";
 import Link from "next/link";
 import { displayAmount } from "@/lib/format";
 import { categoryTotals, netCardTotals, reportCard, runningTotals, summarizeContributions } from "@/lib/reports/monthly";
@@ -129,6 +130,8 @@ function BreakdownHeading({ month }: { month: string }) {
 export function Dashboard({ report: original, cashFlow, cards, categories, childKeys, sessionControl }: Filters & {
   report: MonthlyReport; cashFlow: CashFlow | null; sessionControl?: ReactNode;
 }) {
+  const gap = original.status === "ready" ? activityGap(original.month,
+    [...original.contributions.gross, ...original.contributions.net].map(row => row.date)) : 0;
   const rows = original.status === "unavailable" ? [] : original.contributions.net;
   const hasFilters = cards.length + categories.length + childKeys.length > 0;
   const report = original.status === "unavailable" || !hasFilters
@@ -173,6 +176,7 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
             {!report.contributions.net.length && hasFilters && (
               <p className="panel-empty">No transactions match these filters. <BeansproutLine scene="noMatches" /></p>
             )}
+            {gap > 0 && <p className="panel-empty"><strong>Possible partial data.</strong> {gap} consecutive days have no spending records before filters. Check card statements for missing purchases.</p>}
             <MetricCard
               month={report.month}
               rows={report.contributions.net}

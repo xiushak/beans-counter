@@ -1,3 +1,4 @@
+import { activityGap } from "@/lib/reports/coverage";
 import Link from "next/link";
 import { displayAmount, displayDay } from "@/lib/format";
 import type { CashFlow, ForecastData } from "@/lib/planning/cash-flow";
@@ -29,11 +30,13 @@ function Activity({ events, title }: { events: ForecastData["events"]; title: st
 
 function Actual({ flow }: { flow: CashFlow }) {
   const { incoming, outgoing, events, review } = flow.actual;
+  const gap = activityGap(flow.monthStart.slice(0, 7), events.map(event => event.day));
   return <>
+    {gap > 0 && <p className={styles.notice}><strong>Possible partial data.</strong> {gap} consecutive days have no posted checking activity. Compare with your bank statement.</p>}
     <dl className={styles.stats}>
-      <div><dt>Money in</dt><dd>{amount(incoming)}</dd></div>
-      <div><dt>Money out</dt><dd>{amount(outgoing)}</dd></div>
-      <div><dt>Net change</dt><dd>{amount(incoming - outgoing)}</dd></div>
+      <div><dt>Money in</dt><dd>{amount(events.length ? incoming : null)}</dd></div>
+      <div><dt>Money out</dt><dd>{amount(events.length ? outgoing : null)}</dd></div>
+      <div><dt>Net change</dt><dd>{amount(events.length ? incoming - outgoing : null)}</dd></div>
       <div><dt>As of</dt><dd>{day(flow.through)}</dd></div>
     </dl>
     <p className={styles.foot}>Based on posted checking entries. Missing alerts can leave gaps.</p>

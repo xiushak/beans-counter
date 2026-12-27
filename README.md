@@ -100,3 +100,5 @@ The checking reader permits 50,000 activity rows. Sheets trims trailing blanks. 
 | Money conveyor | Select a payment to see the scheduled money in, money out and net change on that account through the selected date. |
 
 The clothesline and conveyor count each included plan’s next date once. The garden multiplies the renewal amount by 52, 26, 12, 4 or 1 according to frequency. Variable amounts appear separately. Use Overview for a checking projection with repeated occurrences.
+
+Overview flags possible partial data after 14 consecutive days without records in a closed month. Spending uses unfiltered contributions and checking uses posted activity. Quiet periods can be legitimate. Shorter gaps can still hide missing alerts. Empty checking totals display a dash.
