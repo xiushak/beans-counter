@@ -36,6 +36,7 @@ export type TransactionCategoryEditor =
   | { kind: "unidentified" | "unavailable" | "connect" };
 
 export type TransactionDetail = TransactionSummary & {
+  refundEditor?: import("./refund-edit").RefundEditor;
   refundLinks?: RefundLink[];
   categoryEditor?: TransactionCategoryEditor;
   reimbursementRelated?: TransactionSummary;

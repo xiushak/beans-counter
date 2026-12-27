@@ -51,3 +51,28 @@ test("optional, malformed, duplicated, stale or deleted evidence cannot create a
     assert.equal(indexRefundLinks([refundHeaders, match], new Map(index).set(id, null), deletions).size, 0);
   }
 });
+
+import { refundEditor, refundMutation } from "./refund-edit";
+import { pendingRefunds } from "../review/transactions";
+
+test("owner matches from either side use current evidence and cap cumulative credits", () => {
+  const rows = [[...refundHeaders, "Evidence / notes", "Refund source", "Purchase source"], match];
+  const other = "ab123456abcd";
+  const make = (value:number) => indexTransactionsById(parseTransactions([TRANSACTION_HEADER,
+    canonical(purchase,10),canonical(credit,-6),canonical(partial,value),canonical(other,15)]
+    .map((r,i)=>i?r.map((v,j)=>j===3?"1234":v):r)));
+  const ledger = make(-4);
+  const editor = refundEditor(purchase,rows,ledger,deletions)!;
+  const edit = { id:purchase, refund:partial, purchase, revision:editor.revision };
+  assert.equal(refundMutation(1,rows,ledger,deletions,edit).requests.length,3);
+  assert.throws(()=>refundMutation(1,rows,make(-4.01),deletions,edit),/changed/);
+  assert.throws(()=>refundMutation(1,rows,make(-4.01),deletions,
+    {...edit,revision:refundEditor(purchase,rows,make(-4.01),deletions)!.revision}),/remaining/);
+  for(const id of [credit,purchase]) for(const target of [purchase,other,""]) {
+    const plan=refundMutation(1,rows,ledger,deletions,{...edit,id,refund:credit,purchase:target});
+    assert.equal(JSON.parse(plan.audit[2])[1],target);
+    assert.equal(ledger.get(credit)?.summary.status,"Pending credit");
+  }
+  assert.equal(pendingRefunds([],ledger,indexRefundLinks(rows,ledger,deletions)).length,1);
+  assert.throws(()=>refundMutation(1,[...rows,match],ledger,deletions,edit),/changed/);
+});

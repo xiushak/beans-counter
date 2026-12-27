@@ -8,6 +8,7 @@ import type { TransactionDetail } from "@/lib/transactions/types";
 import styles from "@/app/transactions/transactions.module.css";
 import dialogStyles from "./transaction-dialog.module.css";
 import { TransactionCategoryForm } from "./transaction-category-form";
+import { RefundForm } from "./refund-form";
 import { RefundLinks } from "./refund-links";
 import { TransactionDeletion } from "./transaction-deletion";
 import { TransactionEditor } from "./transaction-editor";
@@ -79,6 +80,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
           </p>
         )}
         {!deletion?.deleted && <RefundLinks links={transaction.refundLinks} />}
+        {!deletion?.deleted && transaction.refundEditor && <RefundForm editor={transaction.refundEditor} onSaved={refresh} onReload={reload} />}
         {transaction.sources.length > 0 && <ul className={styles.sources} aria-label="Source evidence">
           {transaction.sources.map((source) => <li key={source.href}>
             <a className={styles.textLink} href={source.href} target="_blank" rel="noreferrer">{source.label}</a>

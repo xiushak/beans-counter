@@ -16,7 +16,7 @@ import { attachReviewDecisions, buildReviewQueue, reviewDecisionRange, reviewHea
 import { MERCHANT_RULES_RANGE, readMerchantRules } from "./merchant-rules";
 
 import { readCategoryOptions } from "./owner-categories";
-import { attachReviewTransactions } from "./transactions";
+import { attachReviewTransactions, pendingRefunds } from "./transactions";
 import { venmoCategories, venmoQueue, venmoRange } from "./venmo";
 
 const REVIEW_RANGES = ["'Transaction Review'!A6:H4500", "'Transaction Review'!AA7:AH4500"];
@@ -58,6 +58,7 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
         } : undefined;
         const links = indexRefundLinks(refundRows, transactions, deletions);
         const items = attachReviewTransactions(current.items, transactions, deletions, links);
+        items.push(...pendingRefunds(items, transactions, links));
         let venmo;
         if (receipts.ok) {
           try {

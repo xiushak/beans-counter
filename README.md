@@ -47,7 +47,7 @@ Run **Prepare edit tabs** in Settings after upgrading to create the Subscription
 
 Under **Detected recurring charges**, choose **Dismiss charge** and a reason. Both reasons hide suggestions for that service until you choose **Restore** under **Dismissed charges**. The app stores the service and reason in Subscription Dismissals A2:B5001. Restoring a service makes it eligible for suggestions again if it still appears in detection evidence and has no confirmed schedule entry. Dismissal leaves transactions, formulas and manual links intact.
 
-Settings checks subscription headers, dropdowns and cash flow references when workbook editing is connected. The optional Refund Links tab (A1:H1000) supplies read-only links in transaction details and review. Links require matching transaction IDs, dates and amounts. The app does not create refund matches or modify evidence.
+Settings checks subscription headers, dropdowns and cash flow references when workbook editing is connected. The optional Refund Links tab supplies bidirectional evidence in transaction details. A:H remains readable. The shared dialog can confirm, move and unlink full or partial credits with the verified A:K layout. See [refund evidence](docs/refunds.md).
 
 Chart layouts and review decisions save directly. In **Transaction review**, an exact merchant rule can set the category and optional subcategory for past and future matches. The workbook's existing rule table applies the rule.
 

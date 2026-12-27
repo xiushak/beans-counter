@@ -19,6 +19,7 @@ export const reviewDecisionRange = "'Review Decisions'!A1:G5002";
 export type DecisionKind = "approve" | "edit" | "dismiss" | "defer";
 export type RecordedDecision = { decision: DecisionKind; note: string; decidedAt: string };
 export type ReviewItem = ReviewSnapshot & {
+  refundReview?: boolean;
   refundLinks?: RefundLink[];
   recordedDecision?: RecordedDecision;
   latestDecisionOperationId?: string;

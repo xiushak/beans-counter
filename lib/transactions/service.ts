@@ -22,6 +22,7 @@ import { filterDeletedTransactions, hasDeletedTransactions, isTransactionDeleted
 import { getTransactionDeletion, readTransactionDeletions } from "./deletion-workbook";
 import { getTransactionReimbursement } from "./reimbursements";
 import { transactionFixture } from "./fixtures";
+import { refundEditor, refundRange } from "./refund-edit";
 import { indexRefundLinks } from "./refund-links";
 import type { TransactionCategoryEditor, TransactionDetail, TransactionList, TransactionSource } from "./types";
 
@@ -207,7 +208,7 @@ export async function getTransactionForOwner(key: string): Promise<
     const readyWrite = deletions && write?.kind === "ready" ? write : undefined;
     const deleted = Boolean(deletions && isTransactionDeleted(deletions, id));
     const canEdit = Boolean(readyWrite && !deleted);
-    const [directEditor, categoryEditor, reimbursement, deletion, refundLinks] = source.kind === "sheets" ? await Promise.all([
+    const [directEditor, categoryEditor, reimbursement, deletion, refundLinks, refundEdit] = source.kind === "sheets" ? await Promise.all([
       canEdit && locator ? readEditor(source, selected, locator, transactions) : undefined,
       deleted ? undefined : !verifiedId ? { kind: "unidentified" } as const : readyWrite
         ? readCategoryEditor(readyWrite.access, verifiedId, readyWrite.tabs)
@@ -219,6 +220,9 @@ export async function getTransactionForOwner(key: string): Promise<
       verifiedId && !deleted && deletions && knownTabs?.some(tab => tab.title === "Refund Links")
         ? readRefundRows(source.accessToken).then(rows => indexRefundLinks(rows, byId, deletions).get(verifiedId))
         : undefined,
+      readyWrite && verifiedId && !deleted && deletions && knownTabs?.some(t => t.title === "Refund Links")
+        ? readSheetValues(readyWrite.access, [refundRange], "FORMULA")
+          .then(([rows]) => refundEditor(verifiedId, rows, byId, deletions)).catch(() => undefined) : undefined,
     ]) : [];
     const memoId = typeof id === "string" && memoIndex(transactions).get(id) === selected ? id : undefined;
     const saved = source.kind === "sheets" && knownTabs && memoId
@@ -240,7 +244,7 @@ export async function getTransactionForOwner(key: string): Promise<
       kind: "detail",
       source: source.kind,
       transaction: { ...selected.summary, memo, memoUnavailable, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
-        reimbursementRelated: deleted ? undefined : reimbursement?.related, deletion, refundLinks },
+        reimbursementRelated: deleted ? undefined : reimbursement?.related, deletion, refundLinks, refundEditor: refundEdit },
     };
   } catch {
     return { kind: "unavailable" };
