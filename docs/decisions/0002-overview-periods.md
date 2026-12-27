@@ -15,12 +15,12 @@ Assume a $1,000 checking close before the month. The only subsequent events are 
 | Event | Recognized income | Net spending | Checking change |
 | --- | ---: | ---: | ---: |
 | Payroll | $3,200 | $0 | +$3,200 |
-| Card purchase | $500 | $500 | $0 |
-| Rent paid directly | $900 | $900 | −$900 |
+| Card purchase | $0 | $500 | $0 |
+| Rent paid directly | $0 | $900 | −$900 |
 | Payment against an earlier card statement | $0 | $0 | −$600 |
 | Savings transfer | $0 | $0 | −$125 |
 
-The owner saved $1,800, or 56.3% of recognized income. Checking rose by $1,575 to $2,575. Filtering to the $500 purchase leaves the summary unchanged. The filtered savings line ends at $2,700.
+Recognized income totals $3,200 and net spending totals $1,400. The owner saved $1,800, or 56.3% of recognized income. Checking rose by $1,575 to $2,575. Filtering to the $500 purchase leaves the summary unchanged. The filtered savings line ends at $2,700.
 
 ## Ownership and recovery
 
