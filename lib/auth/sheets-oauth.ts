@@ -9,6 +9,10 @@ export type GoogleAccess = { kind: "granted"; accessToken: string } | { kind: "d
 let cached: { key: string; accessToken: string; expiresAt: number } | undefined;
 let inFlight: { key: string; request: Promise<GoogleAccess> } | undefined;
 
+export function clearCachedGoogleAccessToken() {
+  cached = undefined;
+}
+
 export async function refreshGoogleAccessToken(clientId: string, clientSecret: string, refreshToken: string): Promise<GoogleAccess> {
   const key = createHash("sha256").update(clientId).update("\0").update(refreshToken).digest("hex");
   if (cached?.key === key && cached.expiresAt > Math.floor(Date.now() / 1000) + 30) {

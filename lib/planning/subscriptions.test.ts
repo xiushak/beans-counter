@@ -53,11 +53,13 @@ test("validates forecast fields, dates and transaction identities", () => {
     type: "subscription.change", payload });
   assert.ok(parse(add));
   for (const invalid of [{ amount: null }, { amount: 0 }, { direction: "Outflow" }, { frequency: "Monthly pattern" },
-    { account: "Credit card" }, { account: "Card" }, { card: "Sample card" }, { nextDate: "" }]) {
+    { account: "Credit card" }, { account: "Card" }, { card: "Sample card" }, { nextDate: "" }, { name: "=Music" }]) {
     assert.equal(parse({ ...add, ...invalid }), null);
   }
   const card = { ...add, account: "Card", card: "Sample card" } as const;
   assert.ok(parse(card));
+  assert.equal(parse({ ...card, card: "=Sample card" }), null);
+  assert.ok(parse({ action: "dismiss", reason: "No longer relevant", name: "=Music", expectedRevision: revision }));
   assert.match(JSON.stringify(planSubscription({ raw, data }, card, 10, 11).requests), /Sample card/);
   assert.throws(() => planSubscription({ raw, data }, { ...card, card: "Unknown" }, 10, 11));
   assert.equal(parse({ ...add, amount: -1 }), null);

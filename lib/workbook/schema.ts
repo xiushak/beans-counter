@@ -256,9 +256,9 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       if ((action === "link" || action === "unlink") && permittedKeys(payload, [...base, "transactionId"]) &&
           isCategoryTransactionId(transactionId)) return { requestId, type, payload: { ...common, action, transactionId } };
       if (action !== "add" || !permittedKeys(payload, [...base, "direction", "amount", "frequency", "nextDate", "account", "card"]) ||
-          !isChoice(directions, direction) || !isChoice(frequencies, frequency) || !isChoice(accounts, account) ||
+          common.name.startsWith("=") || !isChoice(directions, direction) || !isChoice(frequencies, frequency) || !isChoice(accounts, account) ||
           typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1e12 ||
-          !limitedText(card, 250) || isSheetErrorText(card.trim()) || (account === "Card" ? !card.trim() : card !== "") ||
+          !limitedText(card, 250) || card.trim().startsWith("=") || isSheetErrorText(card.trim()) || (account === "Card" ? !card.trim() : card !== "") ||
           typeof nextDate !== "string" || !isIsoDay(nextDate) || nextDate < "1900-01-01") return null;
       return { requestId, type, payload: { ...common, action, direction, amount, frequency, nextDate, account, card } };
     }

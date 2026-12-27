@@ -1,8 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { signIn } from "@/lib/auth/config";
+import { getOwnerAuthConfig, signIn } from "@/lib/auth/config";
 import { getOwnerSession } from "@/lib/auth/session";
 import { WORKBOOK_FILE_SCOPE, SHEETS_READ_SCOPE, usesLiveSheets } from "@/lib/auth/sheets-grant";
 import { checkWorkbookWriteAccess } from "@/lib/workbook/access";
@@ -10,6 +11,11 @@ import { WorkbookWriteError } from "@/lib/workbook/sheets";
 import { assignMissingRecordIds, prepareWorkbook } from "@/lib/workbook/write";
 
 const retryAccessMessage = "Google workbook access could not be verified. Try again shortly.";
+
+async function hasAuthorizedOrigin() {
+  const config = getOwnerAuthConfig();
+  return Boolean(config && (await headers()).get("origin") === config.origin);
+}
 
 export async function connectWorkbookEditing() {
   if (!(await getOwnerSession())) redirect("/sign-in");
@@ -25,6 +31,7 @@ export async function connectWorkbookEditing() {
 export async function prepareWorkbookForOwner(): Promise<{ message: string }> {
   const owner = await getOwnerSession();
   if (!owner) redirect("/sign-in");
+  if (!(await hasAuthorizedOrigin())) return { message: "This request origin is not authorized." };
 
   const result = await checkWorkbookWriteAccess(owner);
   if (result.kind === "unavailable") return { message: retryAccessMessage };
@@ -44,6 +51,7 @@ export async function prepareWorkbookForOwner(): Promise<{ message: string }> {
 export async function assignRecordIdsForOwner(): Promise<{ message: string }> {
   const owner = await getOwnerSession();
   if (!owner) redirect("/sign-in");
+  if (!(await hasAuthorizedOrigin())) return { message: "This request origin is not authorized." };
 
   const result = await checkWorkbookWriteAccess(owner);
   if (result.kind === "unavailable") return { message: retryAccessMessage };

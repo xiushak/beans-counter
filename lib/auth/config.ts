@@ -1,7 +1,8 @@
 import "server-only";
 import NextAuth, { AuthError } from "next-auth";
 import Google from "next-auth/providers/google";
-import { getGoogleSheetsGrant, SHEETS_READ_SCOPE, usesLiveSheets } from "./sheets-grant";
+import { getGoogleSheetsGrant, resolveAuthRedirect, SHEETS_READ_SCOPE, usesLiveSheets } from "./sheets-grant";
+import { clearCachedGoogleAccessToken } from "./sheets-oauth";
 
 export function getOwnerAuthConfig() {
   const subject = process.env.OWNER_GOOGLE_SUB?.trim();
@@ -58,7 +59,15 @@ export const { auth, handlers, signIn, signOut } = NextAuth(() => {
       },
     },
     pages: { signIn: "/sign-in", error: "/sign-in" },
+    events: {
+      signOut() {
+        clearCachedGoogleAccessToken();
+      },
+    },
     callbacks: {
+      redirect({ url, baseUrl }) {
+        return resolveAuthRedirect(url, baseUrl);
+      },
       signIn({ account, profile }) {
         return Boolean(config && account?.provider === "google" && profile?.sub === config.subject);
       },
