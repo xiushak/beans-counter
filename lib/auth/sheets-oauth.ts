@@ -7,10 +7,13 @@ export type GoogleAccess = { kind: "granted"; accessToken: string } | { kind: "d
 
 // The app has one owner. Keep at most one short-lived token per server instance.
 let cached: { key: string; accessToken: string; expiresAt: number } | undefined;
-let inFlight: { key: string; request: Promise<GoogleAccess> } | undefined;
+let inFlight: { id: symbol; key: string; request: Promise<GoogleAccess> } | undefined;
+let generation = 0;
 
 export function clearCachedGoogleAccessToken() {
+  generation++;
   cached = undefined;
+  inFlight = undefined;
 }
 
 export async function refreshGoogleAccessToken(clientId: string, clientSecret: string, refreshToken: string): Promise<GoogleAccess> {
@@ -20,6 +23,8 @@ export async function refreshGoogleAccessToken(clientId: string, clientSecret: s
   }
   if (inFlight?.key === key) return inFlight.request;
 
+  const id = Symbol();
+  const requestGeneration = generation;
   const request = (async (): Promise<GoogleAccess> => {
     try {
       const response = await fetch("https://oauth2.googleapis.com/token", {
@@ -34,16 +39,18 @@ export async function refreshGoogleAccessToken(clientId: string, clientSecret: s
       });
       const result = await readRefreshedGrant(response, Math.floor(Date.now() / 1000));
       if (result.kind !== "granted") return result;
-      cached = { key, ...result.grant };
+      if (generation === requestGeneration && inFlight?.id === id) {
+        cached = { key, ...result.grant };
+      }
       return { kind: "granted", accessToken: result.grant.accessToken };
     } catch {
       return { kind: "unavailable" };
     }
   })();
-  inFlight = { key, request };
+  inFlight = { id, key, request };
   try {
     return await request;
   } finally {
-    if (inFlight?.request === request) inFlight = undefined;
+    if (inFlight?.id === id) inFlight = undefined;
   }
 }
