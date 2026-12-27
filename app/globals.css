@@ -676,13 +676,20 @@ body {
   color: var(--foreground);
 }
 
-.spending-breakdown__bar {
-  display: flex;
-  height: var(--bar-height);
-  overflow: hidden;
-  margin-block-end: 0.85rem;
-  border-radius: 1rem;
-  background: var(--surface-hover);
+.spending-breakdown__pie {
+  width: min(12rem, 70%);
+  aspect-ratio: 1;
+  margin: 1rem auto 1.4rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 9%);
+}
+
+.spending-breakdown__pie::after {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background-image: var(--swatch-wash);
 }
 
 .spending-breakdown {

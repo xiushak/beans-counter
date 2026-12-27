@@ -15,6 +15,14 @@ const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFracti
 
 export function SpendingBreakdown({ id, title, description, emptyMessage, items, totalMinor }: SpendingBreakdownProps) {
   const colors = assignBreakdownColors(items.map((item) => item.key));
+  const hasCredits = items.some(item => item.amountMinor < 0);
+  const canChart = totalMinor > 0 && !hasCredits;
+  let cumulative = 0;
+  const slices = canChart ? items.map(item => {
+    const start = cumulative;
+    cumulative += item.amountMinor;
+    return `${colors.get(item.key)} ${start / totalMinor * 100}% ${cumulative / totalMinor * 100}%`;
+  }) : [];
   return (
     <section className="report-panel" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
@@ -23,19 +31,12 @@ export function SpendingBreakdown({ id, title, description, emptyMessage, items,
         <p className="panel-empty">{emptyMessage}</p>
       ) : (
         <div>
-          {totalMinor > 0 && items.every((item) => item.amountMinor >= 0) && (
-            <div className="spending-breakdown__bar" aria-hidden="true">
-              {items.map((item) => (
-                <span
-                  key={item.key}
-                  className={paint.segment}
-                  style={{ width: `${item.amountMinor / totalMinor * 100}%`, backgroundColor: colors.get(item.key) }}
-                />
-              ))}
-            </div>
+          {canChart && (
+            <div className="spending-breakdown__pie" aria-hidden="true"
+              style={{ backgroundImage: `conic-gradient(${slices.join(", ")})` }} />
           )}
-          {items.some((item) => item.amountMinor < 0) && (
-            <p className="report-panel__description">The percentage bar is unavailable when a subtotal is negative.</p>
+          {hasCredits && (
+            <p className="report-panel__description">A subtotal is negative, so the amounts are shown without a pie chart.</p>
           )}
           <dl className="spending-breakdown">
             {items.map((item) => (
@@ -47,7 +48,7 @@ export function SpendingBreakdown({ id, title, description, emptyMessage, items,
                 <dd>
                   {displayAmount(item.amountMinor)}
                   <span className="spending-breakdown__percentage">
-                    {totalMinor !== 0
+                    {canChart
                       ? percent.format(item.amountMinor / totalMinor)
                       : "—"}
                   </span>
