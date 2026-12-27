@@ -39,7 +39,7 @@ test("receipt search excludes cash-outs, paychecks, duplicate Venmo IDs and exis
   const receipt = [day, "Received", "Example", 12, "Cafe", "", "", "", "Review", "", "", "",
     "1234567890123456789", "https://mail.google.com/mail/u/0/#all/1234567890123456"];
   const bank = [...rows, [day, "Paycheck", 1000, "Posted"], [day, "Venmo transfer", 12, "Posted"],
-    [day, "Zelle from Example", 15, "Posted"], [day, "Deposit", 12, "Planned"]];
+    [day, "Zelle from Example", 15, "Posted", "Confirmation example | verified"], [day, "Deposit", 12, "Planned"]];
   const choices = (...items: unknown[][]) => receiptChoices(bank, [venmoHeaders, ...items], "2025-12-12");
   assert.deepEqual(choices(receipt).map(row => row.amountMinor), [-1500, -1200]);
   assert.equal(choices(receipt, receipt).length, 1);
@@ -65,4 +65,13 @@ test("card autopays and savings contributions stay out of spending", () => {
   const names = ["Chase Sapphire Autopay", "Chase Freedom Autopay", "Brokerage contribution", "Electric autopay"];
   const activity = names.map(name => [day, name, -10, "Posted"]);
   assert.deepEqual(checkingDebits([ACTIVITY_HEADERS, ...activity]).map(row => row.summary.merchant), ["Electric autopay"]);
+});
+
+test("Venmo cash-out and generic checking deposits cannot be claimed alongside the original receipt", () => {
+  const receipt = [day,"Received","Example",12,"Cafe","","","","Review","","","","1234567890123456789",
+    "https://mail.google.com/mail/u/0/#all/1234567890123456"];
+  const bank = [rows[0], ...["VENMO*CASHOUT","Deposit","Venmo reimbursement"].map((name,i) =>
+    [day,name,12,"Posted","Confirmation x"+i+" | bank"])];
+  const choices = receiptChoices(bank,[venmoHeaders,receipt],"2025-12-12");
+  assert.deepEqual(choices.map(row=>row.card),["Venmo"]);
 });

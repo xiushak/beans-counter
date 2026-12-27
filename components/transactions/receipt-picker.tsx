@@ -36,7 +36,8 @@ export function ReceiptPicker({ choices, value, onChange }: {
     <div className={styles.results} role="group" aria-label="Matching receipts">
       {matches.map(row => <button key={row.id} type="button" aria-pressed={value === row.id} onClick={() => onChange(row)}>
         <span>{row.merchant}<small>{row.card} · {displayDay(row.date)} · {row.id.slice(-5)}</small></span>
-        <strong>{displayAmount(-row.amountMinor)}</strong>
+        <strong>{displayAmount(-row.amountMinor)}
+          {row.availableMinor !== undefined && <small>{displayAmount(row.availableMinor)} available</small>}</strong>
       </button>)}
     </div>
   </div>;

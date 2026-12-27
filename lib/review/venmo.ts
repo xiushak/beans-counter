@@ -41,4 +41,7 @@ export function venmoQueue(rows: readonly (readonly unknown[])[], categories: re
   }).sort((a,b) => b.date.localeCompare(a.date));
   return { items, charges, categories: categories.flat().filter((v): v is string => typeof v === "string" && !!v.trim()) };
 }
-export type VenmoQueue = ReturnType<typeof venmoQueue>;
+type Queue = ReturnType<typeof venmoQueue>;
+export type VenmoQueue = Omit<Queue, "items"> & {
+  items: (Queue["items"][number] & { remaining?: number })[];
+};

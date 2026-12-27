@@ -3,7 +3,7 @@ import "server-only";
 import { chartToday } from "../charts/ranges";
 import { CASH_RANGES } from "../planning/cash-flow";
 import { venmoRange } from "../review/venmo";
-import { availableCredits, receiptChoices } from "./reimbursement-credits";
+import { availableCredits, receiptChoices, receiptMatches } from "./reimbursement-credits";
 
 import { readReimbursementCharges } from "@/lib/planning/data";
 import type { WorkbookWriteAccess } from "@/lib/workbook/access";
@@ -16,7 +16,7 @@ import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type Parse
 import { isTransactionDeleted, type TransactionDeletions } from "./deletion";
 import { readTransactionDeletions } from "./deletion-workbook";
 import {
-  creditHeader, isReimbursementAmount, planReimbursementChange, readReimbursementOverrides, reimbursementBalancesRange,
+  allocationHeader, creditHeader, isReimbursementAmount, planReimbursementChange, readReimbursementOverrides, reimbursementBalancesRange,
   reimbursementOverridesRange, reimbursementTabDefinition, transactionReimbursement,
   type ReimbursementEditPayload, type ReimbursementOverride, type TransactionReimbursement,
 } from "./reimbursement-data";
@@ -46,16 +46,18 @@ export async function readReimbursementTracker(access: WorkbookReadAccess, tabs:
       tab.gridProperties.columnCount < reimbursementTabDefinition.headers.length) {
     throw new WorkbookWriteError("The reimbursement tracking tab has unexpected dimensions.", 422);
   }
-  const wide = tab.gridProperties.columnCount >= 5;
-  const range = wide ? reimbursementOverridesRange.replace(":D", ":E") : reimbursementOverridesRange;
+  const width = tab.gridProperties.columnCount;
+  const range = reimbursementOverridesRange.replace(":D", width >= 6 ? ":F" : width >= 5 ? ":E" : ":D");
   const [rows] = await readSheetValues(access, [range], "FORMULA");
   const hasHeader = rows[0]?.[4] === creditHeader;
-  const occupied = !hasHeader && rows.some(row => row[4] != null && row[4] !== "");
-  const overrides = readReimbursementOverrides(occupied ? rows.map(row => row.slice(0, 4)) : rows);
+  const hasAllocation = rows[0]?.[5] === allocationHeader;
+  const occupied = (!hasHeader && rows.some(row => row[4] != null && row[4] !== "")) ||
+    (!hasAllocation && rows.some(row => row[5] != null && row[5] !== ""));
+  const overrides = readReimbursementOverrides(rows.map(row => row.slice(0, hasAllocation ? 6 : hasHeader ? 5 : 4)));
   for (const { revision } of overrides.values()) {
     if (!isUuid(revision)) throw new WorkbookWriteError("The reimbursement tracking tab has an invalid revision.", 422);
   }
-  return { tab, overrides, hasHeader, occupied, nextRow: rows.length + 1 };
+  return { tab, overrides, hasHeader, hasAllocation, occupied, nextRow: rows.length + 1 };
 }
 
 export async function getTransactionReimbursement(
@@ -76,7 +78,7 @@ export async function getTransactionReimbursement(
       for (const [original, entry] of overrides) {
         if (entry.creditId !== transactionId || isTransactionDeleted(deletions, original)) continue;
         const related = byId.get(original)?.summary;
-        if (related && isCharge(related) && entry.receivedMinor === -charge.amountMinor) return { related };
+        if (related && isCharge(related) && (entry.allocatedMinor ?? entry.receivedMinor) <= -charge.amountMinor) return { related };
       }
       return;
     }
@@ -90,7 +92,7 @@ export async function getTransactionReimbursement(
     const reimbursement = transactionReimbursement(transactionId, charge.amountMinor, workbook, override, writable);
     const credits = deletions ? availableCredits(byId, deletions, overrides, transactionId, charge.amountMinor,
       writable ? await readReceipts(access).catch(() => []) : []) : [];
-    const credit = credits.find(item => item.id === override?.creditId && -item.amountMinor === override.receivedMinor);
+    const credit = credits.find(item => item.id === override?.creditId && (override.allocatedMinor ?? override.receivedMinor) <= -item.amountMinor);
     if (writable) reimbursement.credits = credits;
     return { reimbursement, related: credit ? byId.get(credit.id)?.summary : undefined };
   } catch {
@@ -105,7 +107,7 @@ export async function planReimbursementEdit(
   { requestId, payload }: { requestId: string; payload: ReimbursementEditPayload },
 ) {
   const { transactionId, expectedMinor, receivedMinor } = payload;
-  const [{ tab, overrides, nextRow, hasHeader, occupied }, [transactionRows, balanceRows], deletions] = await Promise.all([
+  const [{ tab, overrides, nextRow, hasHeader, hasAllocation, occupied }, [transactionRows, balanceRows], deletions] = await Promise.all([
     readReimbursementTracker(access, tabs).catch((error: unknown) => {
       if (error instanceof WorkbookWriteError) throw error;
       throw new WorkbookWriteError("The reimbursement tracking tab has unexpected data.", 422);
@@ -134,24 +136,25 @@ export async function planReimbursementEdit(
   if (row > reimbursementTabDefinition.rowCount) throw new WorkbookWriteError("The reimbursement tracking tab is full.", 422);
 
   const { creditId } = payload;
-  if (creditId && !availableCredits(indexTransactionsById(transactions), deletions, overrides, transactionId, charge.amountMinor,
-    isCategoryTransactionId(creditId) ? [] : await readReceipts(access))
-    .some(credit => credit.id === creditId && -credit.amountMinor === receivedMinor)) {
-    throw new WorkbookWriteError("This credit changed or is already linked. Reload before saving.", 409);
+  if (creditId) {
+    const choices = availableCredits(indexTransactionsById(transactions), deletions, overrides, transactionId,
+      charge.amountMinor, isCategoryTransactionId(creditId) ? [] : await readReceipts(access));
+    if (!receiptMatches(choices, creditId, receivedMinor, payload.allocation))
+      throw new WorkbookWriteError("Receipt or available amount changed. Reload before saving.", 409);
   }
+  if (occupied && (creditId || existing?.creditId)) throw new WorkbookWriteError("Check reimbursement columns E and F.", 422);
   const requests = [];
-  if (creditId && occupied) throw new WorkbookWriteError("Column E is already in use on Transaction Reimbursements.", 422);
-  if (creditId && !hasHeader) {
-    if (tab.gridProperties.columnCount === 4) {
-      requests.push({ appendDimension: { sheetId: tab.sheetId, dimension: "COLUMNS", length: 1 } });
-    }
-    requests.push(updateRow(tab.sheetId, 1, 5, [creditHeader]));
+  if (creditId && tab.gridProperties.columnCount < 6) {
+    requests.push({ appendDimension: { sheetId: tab.sheetId, dimension: "COLUMNS", length: 6 - tab.gridProperties.columnCount } });
   }
+  if (creditId && !hasHeader) requests.push(updateRow(tab.sheetId, 1, 5, [creditHeader]));
+  if (creditId && !hasAllocation) requests.push(updateRow(tab.sheetId, 1, 6, [allocationHeader]));
+  const allocatedMinor = creditId ? payload.allocation?.cents ?? receivedMinor : "";
   requests.push(updateRow(tab.sheetId, row, 1, [transactionId, payload.deleted ? "Deleted" : expectedMinor ?? "", receivedMinor, requestId,
-    ...(hasHeader || creditId ? [creditId ?? ""] : [])]));
+    ...(hasHeader || creditId ? [creditId ?? ""] : []), ...(hasAllocation || creditId ? [allocatedMinor] : [])]));
   return {
     requests,
-    audit: [transactionId, JSON.stringify(existing?.creditId ? { ...change.before, creditId: existing.creditId } : change.before),
-      JSON.stringify(payload.deleted ? { deleted: true } : creditId ? { ...change.after, creditId } : change.after)] as [string, string, string],
+    audit: [transactionId, JSON.stringify(existing?.creditId ? { ...change.before, creditId: existing.creditId, allocatedMinor: existing.allocatedMinor } : change.before),
+      JSON.stringify(payload.deleted ? { deleted: true } : creditId ? { ...change.after, creditId, allocatedMinor } : change.after)] as [string, string, string],
   };
 }

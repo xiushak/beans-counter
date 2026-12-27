@@ -190,9 +190,15 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       return { requestId, type, payload: { transactionId, category, subcategory, expectedRevision } };
     }
     case "transaction.reimbursement.set": {
-      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision", "expectedBalance", "expectedLinkedBalance", "creditId", "deleted"])) return null;
+      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision", "expectedBalance", "expectedLinkedBalance", "creditId", "deleted", "allocation"])) return null;
       if (payload.deleted !== undefined && (payload.deleted !== true || payload.expectedMinor !== null)) return null;
-      const { creditId } = payload;
+      const { creditId, allocation } = payload;
+      if (allocation !== undefined && (!creditId || !isObject(allocation) ||
+          !permittedKeys(allocation, ["cents", "available", "total"]) ||
+          !isReimbursementAmount(allocation.cents) || !isReimbursementAmount(allocation.available) ||
+          !isReimbursementAmount(allocation.total) || !isReimbursementAmount(payload.receivedMinor) ||
+          allocation.cents < 1 || allocation.cents > payload.receivedMinor ||
+          allocation.cents > allocation.available || allocation.available > allocation.total)) return null;
       if (creditId !== undefined && creditId !== null &&
           (!isCreditId(creditId) || creditId === payload.transactionId ||
            payload.expectedMinor === null || !payload.receivedMinor)) return null;
@@ -203,6 +209,7 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
           (expectedLinkedBalance !== null && !isReimbursementBalanceSnapshot(expectedLinkedBalance))) return null;
       return { requestId, type, payload: {
         transactionId, expectedMinor, receivedMinor, expectedRevision, ...(payload.deleted ? { deleted: true } : {}), ...(creditId !== undefined ? { creditId } : {}),
+        ...(allocation ? { allocation: allocation as NonNullable<ReimbursementEditPayload["allocation"]> } : {}),
         expectedBalance: reimbursementSnapshot(expectedBalance, expectedBalance.originalMinor),
         expectedLinkedBalance: expectedLinkedBalance && reimbursementSnapshot(expectedLinkedBalance, expectedLinkedBalance.originalMinor),
       } };
