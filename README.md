@@ -76,13 +76,31 @@ The dashboard and `GET /api/v1/reports/monthly?month=YYYY-MM` share the same rep
 
 ## Overview cash flow
 
+See [monthly spending versus checking](docs/decisions/0002-overview-periods.md) for a worked example and [reconciliation troubleshooting](docs/maintenance.md#checking-balance-troubleshooting) for discrepancies.
+
 The owner-only Overview reads Checking Cash Flow A3:E66 and H6:L50006 plus Bills & Subscriptions A6:J200 separately from monthly spending. Actual follows the selected report month. Past months read only posted checking activity and hide estimates. The current Pacific month includes actuals through today. The rolling estimate covers today and 29 more days, including next month when applicable. The balance chart starts today. Use a verified closing balance in B4 and its date in E4. Older snapshots can be rolled forward, subject to alert coverage.
 
-Include a **Checking** schedule named Paycheck, Payroll, Salary or Payday for the pre-payday low. Use matching descriptions on plans and posted bills. The view uses daily workbook inflows and outflows where available, expands the same six frequencies for detail and uncovered dates, and matches a unique name and signed amount within three days. Payroll names and amounts may vary. Older pending receipts trigger review without canceling scheduled pay. Posted items already covered by B4 still retire estimates. An available but pending deposit uses Planned with the importer’s “Available pending |” note. Unresolved conflicts suppress balances. Lows compare the opening balance with daily closes, excluding payday itself for the pre-payday figure. They cannot predict intraday ordering.
+Include a **Checking** schedule named Paycheck, Payroll, Salary or Payday for the pre-payday low. Use matching descriptions on plans and posted bills. The view uses daily workbook inflows and outflows where available, expands the same six frequencies for detail and uncovered dates, and matches a unique name and signed amount within three days. Payroll names and amounts may vary. Older pending receipts trigger review without canceling scheduled pay. Posted items already covered by B4 still retire estimates. Supported Early Pay Day deposits post on availability. Older Planned rows with an “Available pending” prefix remain separate until reconciled. Conflicting transaction identities suppress calculated balances. Stale pending activity suppresses the projection but leaves the posted balance available. Lows compare the opening balance with daily closes, excluding payday itself for the pre-payday figure. They cannot predict intraday ordering.
 
 Venmo receipts and card purchases never feed the checking balance directly. Record a bank transfer or card payment in checking once. Linked Venmo reimbursements reduce Net paid in Reimbursements. The app adds posted checking expenses to net reporting and transaction search without modifying Budget Data or gross card charges. Transfers, Venmo funding, generic unclassified withdrawals and card payoffs stay out of net spending. This view cannot infer missed bank alerts or a recurring paycheck from an isolated deposit.
 
 The checking reader permits 50,000 activity rows. Sheets trims trailing blanks. The importer grows the forecast range in blocks within this limit. Deploy this reader before enabling the expanded importer. Rolling back the reader hides later rows but does not delete data.
+
+Overview flags possible partial data after 14 consecutive days without records in a closed month. Spending uses unfiltered contributions and checking uses posted activity. Quiet periods can be legitimate. Shorter gaps can still hide missing alerts. Empty checking totals display a dash.
+
+Overview groups posted checking debits by description. Card payments, Venmo, transfers and generic withdrawals stay outside direct spending. Checking balance changes include all posted movements. Monthly Summary shows posted income, net spending, savings (income less all net spending for the month), and savings rate (savings divided by income). Monthly Summary is unfiltered. Filters narrow spending in Spending Insights and the breakdowns. The trend still includes all recognized income. The comparison uses the prior full calendar month, even when this month is incomplete. Spending Insights shows trends and breakdowns. Checking Account separates upcoming withdrawals and projected balances from collapsed posted activity and withdrawal details. Historical months omit projections.
+
+Overview and the Money conveyor share recurrence rules. Overview shows the next scheduled deposits beyond the 30-day horizon separately. They do not affect the forecast. Past scheduled deposits without a matching checking entry are flagged for review.
+
+Calculated checking balance treats B4 as the closing balance on E4 and adds deduplicated posted checking movements strictly after E4 through today. The forecast starts at that calculated amount. Expand the balance to audit each step. Missing alerts can cause drift. Reconcile by entering a new closing balance and date together.
+
+### Checking estimates and controls
+
+- Reconcile using a verified closing amount and date. The app compares your input with the running ledger, checks the prior snapshot and writes only B4 and E4 plus the usual audit row. The current balance must include the entire closing day. Fixture mode previews the difference without writing. Concurrent edits made directly in Sheets are outside the app lock.
+- To recognize an external receipt with an unfamiliar description, prefix its checking notes with `Income | ` while preserving the reference and URL. This does not override transfer, refund, Venmo or reimbursement descriptions. Review ambiguous deposits before marking them.
+- The minimum buffer is a browser preference in dollars, initially zero. Estimated safe spending is the lowest projected balance less that buffer, floored at zero. Unresolved activity, missing expected items or an anchor older than 30 days suppress this figure. Missed alerts and unrecorded obligations still matter.
+- A possible card payment is an estimate based on observed current-month gross charges after a recent payment, projected to the next monthly payment date. The app skips ambiguous issuer matches and known plans. This reserve affects the displayed forecast only. It cannot determine a statement balance, interest, payment terms, credits or earlier unobserved charges.
+- Select a donut slice to drill into transactions. Use the legend to inspect values or expand small shares. Hover over the trend or use arrow keys for daily details.
 
 ## Transaction editing and review
 
@@ -100,19 +118,3 @@ The checking reader permits 50,000 activity rows. Sheets trims trailing blanks. 
 | Money conveyor | Select a payment to see the scheduled money in, money out and net change on that account through the selected date. |
 
 The clothesline uses recorded expense dates. The conveyor advances recurring schedules, skips clearly posted checking occurrences and counts the next occurrence of each plan once. The garden multiplies the renewal amount by 52, 26, 12, 4 or 1 according to frequency. Variable amounts appear separately. Use Overview for a checking projection with repeated occurrences.
-
-Overview flags possible partial data after 14 consecutive days without records in a closed month. Spending uses unfiltered contributions and checking uses posted activity. Quiet periods can be legitimate. Shorter gaps can still hide missing alerts. Empty checking totals display a dash.
-
-Overview groups posted checking debits by description. Card payments, Venmo, transfers and generic withdrawals stay outside direct spending. Checking balance changes include all posted movements. Monthly Summary shows posted income, net spending, savings (income less displayed spending), and savings rate (savings divided by income). Monthly Summary is unfiltered. Filters apply to Spending Insights and breakdowns. The comparison uses the prior full calendar month, even when this month is incomplete. Spending Insights shows trends and breakdowns. Checking Account separates upcoming withdrawals and projected balances from collapsed posted activity and withdrawal details. Historical months omit projections.
-
-Overview and the Money conveyor share recurrence rules. Overview shows the next scheduled deposits beyond the 30-day horizon separately. They do not affect the forecast. Past scheduled deposits without a matching checking entry are flagged for review.
-
-Calculated checking balance treats B4 as the closing balance on E4 and adds deduplicated posted checking movements strictly after E4 through today. The forecast starts at that calculated amount. Expand the balance to audit each step. Missing alerts can cause drift. Reconcile by entering a new closing balance and date together.
-
-### Checking estimates and controls
-
-- Reconcile using a verified closing amount and date. The app compares your input with the running ledger, checks the prior snapshot and writes only B4 and E4 plus the usual audit row. The current balance must include the entire closing day. Fixture mode previews the difference without writing. Concurrent edits made directly in Sheets are outside the app lock.
-- To recognize an external receipt with an unfamiliar description, prefix its checking notes with `Income | ` while preserving the reference and URL. This does not override transfer, refund, Venmo or reimbursement descriptions. Review ambiguous deposits before marking them.
-- The minimum buffer is a browser preference in dollars, initially zero. Estimated safe spending is the lowest projected balance less that buffer, floored at zero. Unresolved activity, missing expected items or an anchor older than 30 days suppress this figure. Missed alerts and unrecorded obligations still matter.
-- A possible card payment is an estimate based on observed current-month gross charges after a recent payment, projected to the next monthly payment date. The app skips ambiguous issuer matches and known plans. This reserve affects the displayed forecast only. It cannot determine a statement balance, interest, payment terms, credits or earlier unobserved charges.
-- Select a donut slice to drill into transactions. Use the legend to inspect values or expand small shares. Hover over the trend or use arrow keys for daily details.
