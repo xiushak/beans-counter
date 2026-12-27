@@ -104,3 +104,15 @@ export async function readRefreshedGrant(response: Response, now: number) {
   const grant = result && parseRefreshedGrant(result, now);
   return grant ? { kind: "granted", grant } as const : { kind: "unavailable" } as const;
 }
+
+export function resolveAuthRedirect(url: string, baseUrl: string): string {
+  if (url.startsWith("/")) {
+    return url.startsWith("//") || url.startsWith("/\\") ? baseUrl : `${baseUrl}${url}`;
+  }
+  try {
+    const parsed = new URL(url);
+    return parsed.origin === baseUrl ? parsed.href : baseUrl;
+  } catch {
+    return baseUrl;
+  }
+}

@@ -91,3 +91,78 @@ test("a successful refresh must include a valid token and retain workbook scopes
   assert.deepEqual(await readRefreshedGrant(Response.json({ ...refreshed, scope: null }), now), { kind: "unavailable" });
   assert.deepEqual(await readRefreshedGrant(new Response("malformed JSON"), now), { kind: "unavailable" });
 });
+
+test("auth redirects allow only safe relative paths or the exact base origin", async () => {
+  const { resolveAuthRedirect } = await import("./sheets-grant");
+  const baseUrl = "https://beans.example";
+  assert.equal(resolveAuthRedirect("/settings", baseUrl), "https://beans.example/settings");
+  assert.equal(resolveAuthRedirect("https://beans.example/review", baseUrl), "https://beans.example/review");
+  for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example/review", "not a url"]) {
+    assert.equal(resolveAuthRedirect(bad, baseUrl), baseUrl);
+  }
+});
+
+test("clearCachedGoogleAccessToken forces a fresh token exchange after sign-out", async (t) => {
+  const { clearCachedGoogleAccessToken, refreshGoogleAccessToken } = await import("./sheets-oauth");
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return Response.json({ token_type: "Bearer", access_token: `token-${calls}`, expires_in: 3600 });
+  };
+  t.after(() => {
+    clearCachedGoogleAccessToken();
+    globalThis.fetch = originalFetch;
+  });
+
+  clearCachedGoogleAccessToken();
+  assert.deepEqual(await refreshGoogleAccessToken("client", "secret", "refresh"), { kind: "granted", accessToken: "token-1" });
+  assert.deepEqual(await refreshGoogleAccessToken("client", "secret", "refresh"), { kind: "granted", accessToken: "token-1" });
+  assert.equal(calls, 1);
+
+  clearCachedGoogleAccessToken();
+  assert.deepEqual(await refreshGoogleAccessToken("client", "secret", "refresh"), { kind: "granted", accessToken: "token-2" });
+  assert.equal(calls, 2);
+});
+
+test("clearing mid-refresh detaches in-flight requests and caches only the post-clear exchange", async (t) => {
+  const { clearCachedGoogleAccessToken, refreshGoogleAccessToken } = await import("./sheets-oauth");
+  const originalFetch = globalThis.fetch;
+  const pending: ((response: Response) => void)[] = [];
+  globalThis.fetch = () => new Promise<Response>((resolve) => {
+    pending.push(resolve);
+  });
+  t.after(() => {
+    clearCachedGoogleAccessToken();
+    globalThis.fetch = originalFetch;
+  });
+
+  clearCachedGoogleAccessToken();
+  const first = refreshGoogleAccessToken("client", "secret", "refresh");
+  assert.equal(pending.length, 1);
+
+  clearCachedGoogleAccessToken();
+  const second = refreshGoogleAccessToken("client", "secret", "refresh");
+  assert.equal(pending.length, 2);
+
+  pending[1](Response.json({ token_type: "Bearer", access_token: "token-2", expires_in: 3600 }));
+  assert.deepEqual(await second, { kind: "granted", accessToken: "token-2" });
+
+  pending[0](Response.json({ token_type: "Bearer", access_token: "token-1", expires_in: 3600 }));
+  assert.deepEqual(await first, { kind: "granted", accessToken: "token-1" });
+
+  assert.deepEqual(await refreshGoogleAccessToken("client", "secret", "refresh"), { kind: "granted", accessToken: "token-2" });
+  assert.equal(pending.length, 2);
+
+  clearCachedGoogleAccessToken();
+  const third = refreshGoogleAccessToken("client", "secret", "refresh");
+  assert.equal(pending.length, 3);
+  clearCachedGoogleAccessToken();
+  pending[2](Response.json({ token_type: "Bearer", access_token: "token-3", expires_in: 3600 }));
+  assert.deepEqual(await third, { kind: "granted", accessToken: "token-3" });
+
+  const fourth = refreshGoogleAccessToken("client", "secret", "refresh");
+  assert.equal(pending.length, 4);
+  pending[3](Response.json({ token_type: "Bearer", access_token: "token-4", expires_in: 3600 }));
+  assert.deepEqual(await fourth, { kind: "granted", accessToken: "token-4" });
+});

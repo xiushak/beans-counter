@@ -14,7 +14,7 @@ export async function readReportRanges(
   if (ranges.length === 0) return { ok: true, ranges: [] };
 
   const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
-  if (!spreadsheetId || !accessToken || process.env.VERCEL_ENV === "preview") {
+  if (!spreadsheetId || !/^[A-Za-z0-9_-]+$/.test(spreadsheetId) || !accessToken || process.env.VERCEL_ENV === "preview") {
     return { ok: false, reason: "configuration" };
   }
 
