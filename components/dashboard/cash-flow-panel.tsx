@@ -129,7 +129,8 @@ function Forecast({ flow, charges, sample }: { flow: ForecastData; charges: Repo
                 ? <>Low before {day(payday)} payday <strong>{amount(prePay.balance)} on {day(prePay.day)}</strong></>
                 : <>Estimated ending balance <strong>{amount(balances.at(-1))}</strong></>}
             </figcaption>
-            <Trend totals={balances} start={flow.today} events={upcoming} label="Projected checking balance by day" />
+            <Trend totals={balances} start={flow.today} events={upcoming}
+              baseline={Math.min(0, ...balances)} label="Projected checking balance by day" />
             <div><span>{day(flow.today)}</span><span>Ends at {amount(balances.at(-1))}</span><span>{day(flow.end)}</span></div>
           </figure>
         )}

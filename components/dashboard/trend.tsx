@@ -4,8 +4,8 @@ import { useState } from "react";
 import { displayAmount, displayDay } from "@/lib/format";
 import { BalanceLine } from "./balance-line";
 
-export function Trend({ totals, label, start, events }: {
-  totals: number[]; label: string; start: string;
+export function Trend({ totals, label, start, events, baseline }: {
+  totals: number[]; label: string; start: string; baseline?: number;
   events: { day: string; name: string; amount: number }[];
 }) {
   const [index, setIndex] = useState<number | null>(null);
@@ -13,7 +13,7 @@ export function Trend({ totals, label, start, events }: {
   const day = new Date(Date.parse(start) + (selected - 1) * 86400000).toISOString().slice(0, 10);
   const rows = events.filter(row => row.day === day);
   return <div className="relative" onPointerLeave={() => setIndex(null)}>
-    <BalanceLine totals={totals} label={label} baseline={Math.min(0, ...totals)} />
+    <BalanceLine totals={totals} label={label} baseline={baseline} />
     <input type="range" className="absolute inset-0 h-full w-full opacity-0 cursor-crosshair" min={1} max={totals.length - 1}
       aria-label={label + " · inspect day"} value={selected || 1}
       onChange={event => setIndex(Number(event.target.value))} onFocus={() => setIndex(1)} onBlur={() => setIndex(null)}
