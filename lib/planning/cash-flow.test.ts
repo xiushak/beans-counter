@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ACTIVITY_HEADERS, buildCashFlow, FORECAST_HEADERS, shiftDay } from "./cash-flow";
+import { ACTIVITY_HEADERS, buildCashFlow, historicalCashFlow, FORECAST_HEADERS, shiftDay } from "./cash-flow";
 import { readReimbursements, REIMBURSEMENT_HEADERS, SCHEDULE_HEADERS, SPLIT_HEADERS } from "./data";
 
 const today = "2027-01-02";
@@ -103,4 +103,17 @@ test("month end includes earlier postings once and excludes next month from esti
   assert.equal(flow.actual.outgoing, 2000);
   assert.equal(flow.outgoing, 3500);
   assert.deepEqual(flow.series, [{ day: last, balance: 48500 }]);
+});
+
+test("past months show only posted checking activity through month-end", () => {
+  const leap = Date.parse("2024-02-29") / 86_400_000 + 25_569;
+  const rows = [ACTIVITY_HEADERS, [leap - 29, "Prior", 33, "Posted"],
+    [leap - 28, "Payroll", 400, "Posted"], [leap, "Rent", -110, "Posted"],
+    [leap, "Planned", -55, "Planned"], [leap + 1, "Next", 80, "Posted"]];
+  const flow = historicalCashFlow(rows, "2024-02", today);
+  assert.equal(flow.through, "2024-02-29");
+  assert.equal(flow.forecast, null);
+  assert.equal(flow.actual.incoming, 40000);
+  assert.equal(flow.actual.outgoing, 11000);
+  assert.equal(historicalCashFlow(rows, "2026-12", today).actual.events.length, 0);
 });

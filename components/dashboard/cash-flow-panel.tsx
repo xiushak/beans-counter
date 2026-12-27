@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { displayAmount, displayDay } from "@/lib/format";
-import type { CashFlow } from "@/lib/planning/cash-flow";
+import type { CashFlow, ForecastData } from "@/lib/planning/cash-flow";
 import { BalanceLine } from "./balance-line";
 import styles from "./cash-flow.module.css";
 
@@ -8,7 +8,7 @@ const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeri
 const day = (iso: string) => shortDay.format(new Date(iso));
 const amount = (value?: number | null) => value == null ? "—" : displayAmount(value);
 
-function Activity({ events, title }: { events: CashFlow["events"]; title: string }) {
+function Activity({ events, title }: { events: ForecastData["events"]; title: string }) {
   return <>
         {!!events.length && (
           <div className={styles.activity}>
@@ -34,7 +34,7 @@ function Actual({ flow }: { flow: CashFlow }) {
       <div><dt>Money in</dt><dd>{amount(incoming)}</dd></div>
       <div><dt>Money out</dt><dd>{amount(outgoing)}</dd></div>
       <div><dt>Net change</dt><dd>{amount(incoming - outgoing)}</dd></div>
-      <div><dt>As of</dt><dd>{day(flow.today)}</dd></div>
+      <div><dt>As of</dt><dd>{day(flow.through)}</dd></div>
     </dl>
     <p className={styles.foot}>Based on posted checking entries. Missing alerts can leave gaps.</p>
     {review && <p className={styles.notice}>Some checking entries need review. Totals may be incomplete.</p>}
@@ -42,7 +42,7 @@ function Actual({ flow }: { flow: CashFlow }) {
   </>;
 }
 
-function Forecast({ flow }: { flow: CashFlow }) {
+function Forecast({ flow }: { flow: ForecastData }) {
   const { opening, asOf, series, events, low, beforePay, payday, incoming, outgoing } = flow;
   const blocked = flow.needsReview || flow.mismatch;
   const balances = opening !== null && series.length ? [opening, ...series.map(p => p.balance)] : [];
@@ -84,17 +84,19 @@ export function CashFlowPanel({ flow }: { flow: CashFlow | null }) {
         <h2 id="cash-flow">Cash Flow (Actual)</h2>
         <div className={styles.period}>
           <span>Wells Fargo checking</span>
-          {flow && <span>{day(flow.monthStart)} – {day(flow.today)}</span>}
+          {flow && <span>{day(flow.monthStart)} – {displayDay(flow.through)}</span>}
         </div>
       </div>
       {flow ? <>
         <Actual flow={flow} />
-        <div className="report-panel__heading">
-          <h2>Cash Flow (Estimate)</h2>
-          <span>{day(flow.monthStart)} – {day(flow.end)}</span>
-        </div>
-        <Forecast flow={flow} />
-      </> : <p className="panel-empty">Forecast unavailable. Check access to Checking Cash Flow and Bills &amp; Subscriptions.</p>}
+        {flow.forecast && <>
+          <div className="report-panel__heading">
+            <h2>Cash Flow (Estimate)</h2>
+            <span>{day(flow.monthStart)} – {day(flow.forecast.end)}</span>
+          </div>
+          <Forecast flow={flow.forecast} />
+        </>}
+      </> : <p className="panel-empty">Cash flow unavailable. Check access to Checking Cash Flow and Bills &amp; Subscriptions.</p>}
     </section>
   );
 }

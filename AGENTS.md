@@ -25,7 +25,7 @@ Use the private Budgeting Drive index **00 Start here and reusable prompts** whe
 | Feature | UI entry points | Data and behavior |
 | --- | --- | --- |
 | Monthly dashboard | `app/page.tsx`, `components/dashboard/dashboard.tsx`, `components/filter-choices.tsx`, `components/dashboard/spending-breakdown.tsx`, `components/dashboard/contribution-list.tsx` | `lib/reports/owner-report.ts`, `lib/reports/monthly.ts`, `lib/reports/date-filters.ts` |
-| Checking cash flow | `components/dashboard/cash-flow-panel.tsx`, shared `balance-line.tsx` | `lib/planning/owner-cash-flow.ts`, `lib/planning/cash-flow.ts` use the current Pacific month independently of report filters. Posted checking expenses in `lib/transactions/checking.ts` feed Transactions and net reports. |
+| Checking cash flow | `components/dashboard/cash-flow-panel.tsx`, shared `balance-line.tsx` | `lib/planning/owner-cash-flow.ts`, `lib/planning/cash-flow.ts` follow the selected month for actuals and show estimates only for the current Pacific month. Posted checking expenses in `lib/transactions/checking.ts` feed Transactions and net reports. |
 | Review queue | `app/review/page.tsx`, `app/review/review-panel.tsx` | `lib/review/owner-queue.ts`, `lib/review/queue.ts`, `lib/review/transactions.ts` |
 | Merchant rules | `app/review/merchant-rule-editor.tsx` | `lib/review/merchant-rules.ts` |
 | Transaction list and standalone detail | `components/filter-choices.tsx`, `app/transactions/page.tsx`, `app/transactions/[key]/page.tsx` | `lib/transactions/service.ts`, `lib/transactions/data.ts`, `lib/transactions/types.ts` |

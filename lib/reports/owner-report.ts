@@ -29,7 +29,7 @@ export async function getMonthlyReportForOwner(
 
   const [report, cashFlow] = await Promise.all([
     loadMonthlyReport(month, accessToken),
-    includeCashFlow ? loadCashFlow(accessToken) : null,
+    includeCashFlow ? loadCashFlow(month, accessToken) : null,
   ]);
   return { kind: "report", report, cashFlow, canReconnectSheets };
 }
