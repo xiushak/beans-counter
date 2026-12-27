@@ -66,3 +66,15 @@
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .body { gap: .2rem; }
 }
+
+.breakdown { margin-block: 1rem; }
+.breakdown h3, .breakdown dl > div:last-child { font-weight: 700; }
+.breakdown dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: .6rem;
+  padding-block: .35rem;
+}
+.breakdown dd { flex-shrink: 0; }
+.breakdown dl > div:last-child { border-top: 1px solid var(--muted); }
+.breakdown dl > div:last-child dt { color: inherit; }

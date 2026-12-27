@@ -1,3 +1,4 @@
+import { withdrawalKind } from "../planning/checking-summary";
 import { createHash } from "node:crypto";
 import { chartToday } from "../charts/ranges";
 import { readActivity } from "../planning/cash-flow";
@@ -19,8 +20,7 @@ export function checkingEvents(rows: Rows, today = chartToday()) {
 
 export function checkingDebits(rows: Rows, today = chartToday()) {
   const charges = checkingEvents(rows, today).flatMap(({ day, name, amount, id }) => {
-    if (amount >= 0 || /^withdrawal$/i.test(name) ||
-        /\b(?:venmo|transfer|card (?:payment|payoff)|credit crd|cc payment|payment to (?:chase|discover|citi))\b/i.test(name)) return [];
+    if (amount >= 0 || withdrawalKind(name) !== "direct") return [];
     const category = /\brent\b/i.test(name) ? "Housing" :
       /\b(?:utilities|electricity|water|gas|internet|utility|electric)\b/i.test(name) ? "Utilities" : "";
     return [[Date.parse(day) / 86400000 + 25569, "", checkingAccount, "", name, "Withdrawal",

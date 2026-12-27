@@ -186,7 +186,7 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
             />
           </>
         )}
-        <CashFlowPanel flow={cashFlow} />
+        <CashFlowPanel flow={cashFlow} spending={original.status === "ready" ? original.netBudgetSpendingMinor : undefined} />
         {report.status === "ready" && (
           <div className="dashboard__details">
             <SpendingBreakdown

@@ -102,3 +102,5 @@ The checking reader permits 50,000 activity rows. Sheets trims trailing blanks. 
 The clothesline and conveyor count each included plan’s next date once. The garden multiplies the renewal amount by 52, 26, 12, 4 or 1 according to frequency. Variable amounts appear separately. Use Overview for a checking projection with repeated occurrences.
 
 Overview flags possible partial data after 14 consecutive days without records in a closed month. Spending uses unfiltered contributions and checking uses posted activity. Quiet periods can be legitimate. Shorter gaps can still hide missing alerts. Empty checking totals display a dash.
+
+Overview groups posted checking debits by description. Card payments, Venmo, transfers and generic withdrawals stay outside direct spending. Net cash flow includes all posted movements. Net budget surplus subtracts unfiltered monthly net spending from labeled payroll, paycheck, payday, salary, bonus or income receipts. Missing income or spending history leaves the surplus unavailable. These classifications depend on alert descriptions.
