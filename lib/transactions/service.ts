@@ -1,3 +1,4 @@
+import {monthPlan} from "./month-settlement";
 import {paymentState} from "./coverage";
 import { paymentRead, paymentTab, paymentSnapshot } from "./payment";
 import "server-only";
@@ -99,23 +100,30 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
       }
     }
     const rows = snapshot.transactions.filter(({ cells }) => !isTransactionDeleted(deletions, cells[11]));
-    const page=filterTransactions(rows,filters);
+    let previous:TransactionList["previous"];
     let candidates:TransactionList["candidates"];
     if(known?.some(t=>t.title===paymentTab)){
       const write=await readEditingAccess(source,tabs).catch(()=>undefined);
       if(write?.kind==="ready"){
         const byId=indexTransactionsById(snapshot.transactions);
-        const visible=new Set(page.items.map(x=>x.key));
         candidates=await readSheetValues(write.access,["'Payment Adjustments'!A1:K5001","'Budget Data'!A6"],"FORMULA")
-          .then(([data,formula])=>rows.flatMap(tx=>{
+          .then(([data,formula])=>{
+            const plan=monthPlan(rows,data,formula[0]?.[0]);
+            previous=plan.preview;
+            for(const entry of plan.entries){
+              const tx=byId.get(entry.id);
+              if(tx && entry.batch)tx.summary.status="Assumed settled";
+            }
+            const visible=new Set(filterTransactions(rows,filters).items.map(x=>x.key));
+            return rows.flatMap(tx=>{
             const id=tx.cells[11], state=paymentState(tx.summary);
-            if(!visible.has(tx.summary.key)||!state||state==="settled"||typeof id!=="string"||byId.get(id)!==tx)return [];
+            if(!visible.has(tx.summary.key)||!state||state==="settled"||state==="assumed"||typeof id!=="string"||byId.get(id)!==tx)return [];
             const result=paymentSnapshot(tx,data,formula[0]?.[0]);
             return result?[{...tx.summary,id,revision:result.editor.revision}]:[];
-          })).catch(()=>undefined);
+          });}).catch(()=>undefined);
       }
     }
-    return {kind:"list",list:{source:source.kind,...page,candidates},filters};
+    return {kind:"list",list:{source:source.kind,...filterTransactions(rows,filters),candidates,previous},filters};
   } catch {
     return { kind: "unavailable" };
   }

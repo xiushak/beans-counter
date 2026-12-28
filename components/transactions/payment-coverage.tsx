@@ -1,4 +1,5 @@
 "use client";
+import { MonthSettlement } from "./month-settlement";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { displayAmount, displayDay, displayCard } from "@/lib/format";
@@ -7,24 +8,32 @@ import { useTransactionWrite } from "./use-transaction-write";
 import { TransactionSaveStatus } from "./save-status";
 import s from "./payments.module.css";
 
-const groups = ["estimated", "receipt", "settled"] as const;
+const groups = ["estimated", "receipt", "assumed", "settled"] as const;
 const labels = {
   estimated: "Estimated",
   receipt: "Receipt verified",
+  assumed: "Assumed settled",
   settled: "Settled",
 };
 export function PaymentCoverage({
+  previous,
   coverage,
   candidates = [],
-}: Pick<TransactionList, "coverage" | "candidates">) {
+}: Pick<TransactionList, "previous" | "coverage" | "candidates">) {
   const router = useRouter();
   const [picked, setPicked] = useState<string[]>([]);
   const [confirm, setConfirm] = useState(false);
   const { busy, write, feedback, setFeedback } = useTransactionWrite();
   if (!coverage) return null;
   const { totals, counts } = coverage;
-  const all = totals.estimated + totals.receipt + totals.settled;
-  if (!all) return null;
+  const all =
+    totals.estimated + totals.assumed + totals.receipt + totals.settled;
+  if (!all)
+    return previous ? (
+      <section className={s.card}>
+        <MonthSettlement key={previous.revision} preview={previous} />
+      </section>
+    ) : null;
   const selected = candidates.filter((c) => picked.includes(c.revision));
   const verified = candidates.filter((x) => x.status === "Receipt verified");
   function pick(rows: typeof candidates) {
@@ -56,25 +65,32 @@ export function PaymentCoverage({
         <span>{displayAmount(all)} in filtered card charges</span>
       </div>
       <div className={s.bar} aria-hidden>
-        {groups.map((g) => (
-          <i
-            key={g}
-            className={s[g]}
-            style={{ width: (totals[g] / all) * 100 + "%" }}
-          />
-        ))}
+        {groups
+          .filter((g) => g !== "assumed" || counts.assumed > 0)
+          .map((g) => (
+            <i
+              key={g}
+              className={s[g]}
+              style={{ width: (totals[g] / all) * 100 + "%" }}
+            />
+          ))}
       </div>
       <div className={s.stats}>
-        {groups.map((g) => (
-          <div key={g}>
-            <span>
-              <i className={s[g]} />
-              {labels[g]} · {counts[g]}
-            </span>
-            <strong>{displayAmount(totals[g])}</strong>
-          </div>
-        ))}
+        {groups
+          .filter((g) => g !== "assumed" || counts.assumed > 0)
+          .map((g) => (
+            <div key={g}>
+              <span>
+                <i className={s[g]} />
+                {labels[g]} · {counts[g]}
+              </span>
+              <strong>{displayAmount(totals[g])}</strong>
+            </div>
+          ))}
       </div>
+      {previous && (
+        <MonthSettlement key={previous.revision} preview={previous} />
+      )}
       {candidates.length > 0 && (
         <details className={s.batch}>
           <summary>Settle payments on this page</summary>

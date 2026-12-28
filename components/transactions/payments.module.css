@@ -273,3 +273,30 @@
     justify-content: space-between;
   }
 }
+.assumed {
+  background: color-mix(in srgb, var(--accent) 45%, var(--charcoal));
+}
+.tipFilter {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+.fields .tipFilter input,
+.fields .row input[type="checkbox"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+@container (min-width:33.01rem) {
+  .stats:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width:51rem) {
+  .stats:has(> :nth-child(4)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

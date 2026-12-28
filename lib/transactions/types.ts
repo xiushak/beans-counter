@@ -70,6 +70,7 @@ export type TransactionFilters = {
 };
 
 export type TransactionList = {
+  previous?: import("./month-settlement").MonthPreview;
   coverage?: ReturnType<typeof import("./coverage").coverageFor>;
   candidates?: (TransactionSummary & import("./payment").Settlement)[];
   source: TransactionSource;

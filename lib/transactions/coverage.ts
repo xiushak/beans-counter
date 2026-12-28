@@ -10,6 +10,7 @@ export function paymentState(tx: TransactionSummary) {
     )
   )
     return;
+  if (tx.status==="Assumed settled") return "assumed";
   if (/^(settled|posted|confirmed|posted charge)$/i.test(tx.status ?? ""))
     return "settled";
   if (tx.status === "Receipt verified") return "receipt";
@@ -17,8 +18,8 @@ export function paymentState(tx: TransactionSummary) {
 }
 
 export function coverageFor(items: TransactionSummary[]) {
-  const totals = { settled: 0, receipt: 0, estimated: 0 };
-  const counts = { settled: 0, receipt: 0, estimated: 0 };
+  const totals = { assumed: 0, settled: 0, receipt: 0, estimated: 0 };
+  const counts = { assumed: 0, settled: 0, receipt: 0, estimated: 0 };
   for (const tx of items) {
     const state = paymentState(tx);
     if (state) {
