@@ -32,7 +32,7 @@ export type TransactionEditFields = {
 };
 
 export type TransactionCategoryEditor =
-  | { kind: "ready"; transactionId: string; options: RuleCategory[]; override: CategoryOverride }
+  | { kind: "ready"; transactionId: string; options: RuleCategory[]; override: CategoryOverride; split?: import("./splits").SplitEdit }
   | { kind: "unidentified" | "unavailable" | "connect" };
 
 export type TransactionDetail = TransactionSummary & {

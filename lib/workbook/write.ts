@@ -16,6 +16,7 @@ import { isMonth } from "@/lib/reports/date-filters";
 import { isTransactionDeleted } from "@/lib/transactions/deletion";
 import { planTransactionDeletion, readTransactionDeletions, transactionDeletionTabDefinition } from "@/lib/transactions/deletion-workbook";
 import { reimbursementTabDefinition } from "@/lib/transactions/reimbursement-data";
+import { planSplit } from "../transactions/splits";
 import { planReimbursementEdit } from "@/lib/transactions/reimbursements";
 import {
   categoryFormulaRange, categoryIdentityRange, categoryOverrideHeaders, categoryOverrideRange, categoryOverrideTab,
@@ -468,6 +469,7 @@ async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: 
   if (edit.type === "merchant.rule.add" || edit.type === "merchant.rule.update" || edit.type === "merchant.rule.delete") {
     return changeMerchantRule(access, tabs, edit);
   }
+  if (edit.type === "transaction.split.set") return planSplit(access, tabs, edit.payload, categoryRanges(tabs));
   if (edit.type === "subscription.change") {
     const schedule = tab(tabs, "Bills & Subscriptions");
     const links = tab(tabs, linkTab.title);
