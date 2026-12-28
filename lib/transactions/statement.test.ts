@@ -35,3 +35,16 @@ test("ties require references and duplicate rows cannot consume the same entry",
   assert.deepEqual(compare(line + "\n" + line).ambiguous, [2, 3]);
   assert.deepEqual(compare(line + "wrong").ambiguous, [2]);
 });
+
+test("one entry with two alert references cannot match either competing statement row", () => {
+  for (const [a,b] of [["pending", "posted"], ["posted", "pending"]]) {
+    const result = compare(line + a + "\n" + line + b, [{ ...entry, refs: ["posted", "pending"] }]);
+    assert.equal(result.matched, 0);
+    assert.deepEqual(result.ambiguous, [2, 3]);
+    assert.equal(result.duplicates.length, 1);
+  }
+  const duplicateReference = compare(line + "a", [entry, { ...entry, cents: 2500 }]);
+  assert.deepEqual(duplicateReference.ambiguous, [2]);
+  const otherDay = compare(line + "a\n" + line + "b", [entry, { ...entry, refs: ["b"] }]);
+  assert.equal(otherDay.matched, 2);
+});
