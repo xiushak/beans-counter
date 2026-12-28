@@ -4,7 +4,7 @@ import { checkingAccount, checkingEvents, eventId } from "./checking";
 import { transactionIdFromEmail, isCategoryTransactionId } from "./category-overrides";
 import type { indexTransactionsById } from "./data";
 import { isTransactionDeleted, type TransactionDeletions } from "./deletion";
-import type { CreditChoice, ReimbursementOverride } from "./reimbursement-data";
+import { sharesFor, type CreditChoice, type ReimbursementOverride } from "./reimbursement-data";
 
 export function availableCredits(
   transactions: ReturnType<typeof indexTransactionsById>, deletions: TransactionDeletions,
@@ -30,9 +30,11 @@ export function availableCredits(
 export function receiptUsage(overrides: Map<string, ReimbursementOverride>, except?: string) {
   const used = new Map<string, number>();
   for (const [id, entry] of overrides) {
-    if (id === except || !entry.creditId) continue;
-    const key = entry.creditId;
-    used.set(key, (used.get(key) ?? 0) + (entry.allocatedMinor ?? Infinity));
+    if (id === except) continue;
+    for (const { creditId, cents } of sharesFor(entry)) {
+      const reserved = entry.creditId && entry.allocatedMinor === undefined ? Infinity : cents;
+      used.set(creditId, (used.get(creditId) ?? 0) + reserved);
+    }
   }
   return used;
 }

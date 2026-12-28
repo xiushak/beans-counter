@@ -16,7 +16,18 @@ export function isCreditId(value: unknown): value is string {
 export const allocationHeader = "Allocated (cents)";
 export const creditHeader = "Reimbursement Credit ID";
 
+export const allocationTab = {
+  title: "Reimbursement Allocations",
+  headers: ["Transaction ID", creditHeader, allocationHeader, "Revision"],
+  rowCount: 5001,
+};
+export const allocationMarker = "Reimbursement Allocations";
+export type ReceiptShare = { creditId: string; cents: number };
+export type ReceiptClaim = ReceiptShare & { available: number; total: number };
+
 export type ReimbursementEditPayload = {
+  allocations?: ReceiptClaim[];
+  previous?: ReceiptShare[];
   deleted?: boolean;
   creditId?: string | null;
   allocation?: { cents: number; available: number; total: number };
@@ -47,8 +58,7 @@ export type ReimbursementFigures = ReimbursementInputs & {
 export type CreditChoice = { availableMinor?: number; id: string; key: string; merchant: string; date: string; card: string; amountMinor: number };
 
 export type TransactionReimbursement = ReimbursementBalanceSnapshot & {
-  creditId?: string;
-  allocatedMinor?: number;
+  allocations: ReceiptShare[];
   credits?: CreditChoice[];
   transactionId: string;
   revision: string;
@@ -62,6 +72,7 @@ export type TransactionReimbursement = ReimbursementBalanceSnapshot & {
 };
 
 export type ReimbursementOverride = {
+  allocations?: ReceiptShare[];
   deleted?: boolean;
   creditId?: string;
   allocatedMinor?: number;
@@ -108,13 +119,46 @@ export function validReimbursementAmounts(expected: unknown, received: unknown):
     : isReimbursementAmount(expected) && expected > 0 && isReimbursementAmount(received);
 }
 
-export function readReimbursementOverrides(rows: readonly (readonly unknown[])[]) {
+export function sharesFor(entry?: ReimbursementOverride): ReceiptShare[] {
+  if (!entry) return [];
+  if (entry.allocations) return entry.allocations;
+  return entry.creditId ? [{ creditId: entry.creditId, cents: entry.allocatedMinor ?? entry.receivedMinor }] : [];
+}
+
+export function sameShares(a: ReceiptShare[], b: ReceiptShare[]) {
+  const amounts = new Map(a.map(s => [s.creditId, s.cents]));
+  return a.length === b.length && b.every(s => amounts.get(s.creditId) === s.cents);
+}
+
+type Rows = readonly (readonly unknown[])[];
+export function readReimbursementOverrides(rows: Rows, allocations?: Rows) {
   if (rows.length > reimbursementTabDefinition.rowCount ||
       !reimbursementTabDefinition.headers.every((header, index) => rows[0]?.[index] === header)) {
     throw new Error("Unexpected reimbursement override headers.");
   }
 
+  if (allocations && (allocations.length > allocationTab.rowCount ||
+      !allocationTab.headers.every((name, i) => allocations[0]?.[i] === name))) {
+    throw Error("Unexpected allocation table.");
+  }
+  const multi = new Map<string, { revision: string; amounts: Map<string, number> }>();
+  for (const row of allocations?.slice(1) ?? []) {
+    if (row.every(v => v === "" || v == null)) continue;
+    const [id, creditId, cents, revision] = row;
+    if (!isCategoryTransactionId(id) || !isCreditId(creditId) || id === creditId ||
+        !isReimbursementAmount(cents) || !cents || typeof revision !== "string" || !revision) {
+      throw Error("Invalid receipt allocation.");
+    }
+    const group = multi.get(id) ?? { revision, amounts: new Map<string, number>() };
+    if (group.revision !== revision || group.amounts.has(creditId)) throw Error("Conflicting receipt allocation.");
+    group.amounts.set(creditId, cents);
+    multi.set(id, group);
+  }
   const linked = new Map<string, boolean>();
+  function reserve(key: string, partial: boolean) {
+    if (linked.has(key) && (!partial || !linked.get(key))) throw Error("Duplicate whole receipt.");
+    linked.set(key, partial);
+  }
   const overrides = new Map<string, ReimbursementOverride>();
   for (const [index, row] of rows.slice(1).entries()) {
     if (row.every((value) => value == null || value === "")) continue;
@@ -131,13 +175,28 @@ export function readReimbursementOverrides(rows: readonly (readonly unknown[])[]
     const shared = allocation != null && allocation !== "";
     if (shared && (rows[0][5] !== allocationHeader || !creditId || !isReimbursementAmount(allocation) ||
         allocation < 1 || allocation > receivedMinor)) throw new Error("Invalid receipt allocation.");
+    const entry: ReimbursementOverride = { ...(deleted ? { deleted } : {}), row: index + 2, revision, expectedMinor, receivedMinor };
     if (creditId !== undefined) {
-      if (rows[0][4] !== creditHeader || !isCreditId(creditId) || creditId === id ||
-          (linked.has(creditId) && (!shared || !linked.get(creditId))) || expectedMinor === null || !receivedMinor) throw new Error("Invalid reimbursement credit.");
-      linked.set(creditId, shared);
+      if (rows[0][4] !== creditHeader || expectedMinor === null || !receivedMinor) throw Error("Invalid receipt link.");
+      if (creditId === allocationMarker) {
+        const group = multi.get(id);
+        if (!group || group.revision !== revision ||
+            [...group.amounts.values()].reduce((sum, n) => sum + n, 0) !== allocation) {
+          throw Error("Missing or stale receipt allocations.");
+        }
+        entry.allocations = Array.from(group.amounts, ([creditId, cents]) => ({ creditId, cents }));
+        for (const share of entry.allocations) reserve(share.creditId, true);
+        multi.delete(id);
+      } else {
+        if (!isCreditId(creditId) || creditId === id) throw Error("Invalid reimbursement credit.");
+        reserve(creditId, shared);
+        entry.creditId = creditId;
+        if (shared) entry.allocatedMinor = Number(allocation);
+      }
     }
-    overrides.set(id, { ...(deleted ? { deleted } : {}), ...(creditId ? { creditId, ...(shared ? { allocatedMinor: Number(allocation) } : {}) } : {}), row: index + 2, revision, expectedMinor, receivedMinor });
+    overrides.set(id, entry);
   }
+  if (multi.size) throw Error("Orphaned receipt allocations.");
   return overrides;
 }
 
@@ -205,8 +264,7 @@ export function transactionReimbursement(
   return {
     ...resolved,
     transactionId,
-    creditId: override?.creditId,
-    allocatedMinor: override?.creditId ? override.allocatedMinor ?? override.receivedMinor : undefined,
+    allocations: sharesFor(override),
     revision: override?.revision ?? "",
     ...reimbursementSnapshot(balance, originalMinor),
     owedMinor: balance?.owedMinor ?? null,
@@ -226,7 +284,10 @@ export function planReimbursementChange(
   }
   const before = reimbursementSnapshot(resolved.balance, originalMinor);
   const linked = resolved.linkedBalance ? reimbursementSnapshot(resolved.linkedBalance, originalMinor) : null;
-  if ((current?.creditId && payload.creditId === undefined) || (current?.revision ?? "") !== payload.expectedRevision ||
+  const staleLinks = payload.previous
+    ? !sameShares(sharesFor(current), payload.previous)
+    : !!current?.allocations || (!!current?.creditId && payload.creditId === undefined);
+  if (staleLinks || (current?.revision ?? "") !== payload.expectedRevision ||
       !sameReimbursementSnapshot(before, payload.expectedBalance) ||
       !sameReimbursementSnapshot(linked, payload.expectedLinkedBalance)) {
     return { error: "The reimbursement changed. Reload it before saving.", status: 409 } as const;

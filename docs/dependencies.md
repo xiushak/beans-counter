@@ -11,7 +11,7 @@ Use [maintenance](maintenance.md) for file paths. Check both [the web app](https
 | Venmo treatment | Provider ID, I treatment, J link and K suggestion | Spending inclusion, manual receipts, tracker overrides, review |
 | Checking withdrawal | Bank confirmation or summary item, signed amount in J and status in K | Posted ledger, monthly spending eligibility, checking trend and 30-day projection |
 | App memo | Transaction Memos A:C or the verified monthly Memo field | Unique source, revision, literal text, search and detail |
-| Repayment | Reimbursements, Venmo Activity J, Transaction Reimbursements B:E | Web review, receipt eligibility, deletion and restore |
+| Repayment | Reimbursements, Venmo Activity J, Transaction Reimbursements B:F, Reimbursement Allocations A:D | Web review, receipt eligibility, deletion and restore |
 | Recorded close | Owner edit `checking.reconcile` updates B4 and E4 with Change History | Ledger starts strictly after E4. Check stale values, formulas, date boundaries and missing evidence |
 | Income | Verified posting, signed amount and description or explicit Income field in L | Monthly Summary, daily savings, review status, pending replacement and conveyor |
 | Card reserve | Current-month gross charges after a recent identifiable payoff | Forecast only. Verify no second withdrawal when a payment is scheduled |

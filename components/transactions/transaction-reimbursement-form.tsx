@@ -1,9 +1,9 @@
 import { ReceiptPicker } from "./receipt-picker";
 import { useState, type FormEvent } from "react";
 import { displayAmount } from "@/lib/format";
-import { updateTransactionDraft, type TransactionDraft } from "@/lib/transactions/draft";
+import type { TransactionDraft } from "@/lib/transactions/draft";
 import {
-  isReimbursementAmount, reimbursementBalance, reimbursementSnapshot, sameReimbursementSnapshot, transactionReimbursement,
+  isReimbursementAmount, reimbursementBalance, reimbursementSnapshot, sameReimbursementSnapshot, sameShares, transactionReimbursement, type ReceiptClaim,
 } from "@/lib/transactions/reimbursement-data";
 import type { TransactionDetail } from "@/lib/transactions/types";
 import styles from "@/app/transactions/transactions.module.css";
@@ -11,7 +11,12 @@ import { TransactionSaveStatus } from "./save-status";
 import { useTransactionWrite } from "./use-transaction-write";
 
 type Reimbursement = NonNullable<TransactionDetail["reimbursement"]>;
-type Fields = { allocated: string; creditId: string; enabled: boolean; expected: string; received: string };
+type Fields = {
+  links: { creditId: string; amount: string }[];
+  enabled: boolean;
+  expected: string;
+  received: string;
+};
 
 function toInput(amountMinor: number | null) {
   return amountMinor === null ? "" : (amountMinor / 100).toFixed(2);
@@ -25,7 +30,13 @@ function parseMinor(value: string) {
 }
 
 function savedFields(base: Reimbursement): Fields {
-  return { allocated: toInput(base.allocatedMinor ?? null), creditId: base.creditId ?? "", enabled: (base.expectedMinor ?? 0) > 0, expected: toInput(base.expectedMinor), received: toInput((base.receivedMinor ?? 0) - (base.allocatedMinor ?? 0)) };
+  const allocated = base.allocations.reduce((sum, link) => sum + link.cents, 0);
+  return {
+    links: base.allocations.map(({ creditId, cents }) => ({ creditId, amount: toInput(cents) })),
+    enabled: (base.expectedMinor ?? 0) > 0,
+    expected: toInput(base.expectedMinor),
+    received: toInput((base.receivedMinor ?? 0) - allocated),
+  };
 }
 
 function linkedSnapshot(base: Reimbursement) {
@@ -57,40 +68,46 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
   const saved = confirmed?.previous === reimbursement ? confirmed.value : reimbursement;
   const base = draft?.base ?? saved;
   const fields = draft?.values ?? savedFields(saved);
-  const { enabled, expected, received, creditId } = fields;
+  const { enabled, expected, received, links } = fields;
   const { write, busy, feedback, setFeedback } = useTransactionWrite();
-  const stale = !!draft && (base.revision !== saved.revision || !sameReimbursementSnapshot(base, saved) ||
+  const stale = !!draft && (base.revision !== saved.revision || !sameShares(base.allocations, saved.allocations) || !sameReimbursementSnapshot(base, saved) ||
     !sameReimbursementSnapshot(linkedSnapshot(base), linkedSnapshot(saved)));
   const conflict = stale || feedback?.conflict;
   const expectedMinor = enabled ? parseMinor(expected) : null;
-  const selected = base.credits?.find(c => c.id === creditId);
-  const available = selected?.availableMinor ?? 0;
-  const allocated = creditId ? parseMinor(fields.allocated) : 0;
+  const choices = new Map(base.credits?.map(c => [c.id, c]));
+  const selected = new Set(links.map(l => l.creditId));
+  const claims: ReceiptClaim[] = links.map(({ creditId, amount }) => {
+    const credit = choices.get(creditId);
+    return { creditId, cents: parseMinor(amount) ?? 0, available: credit?.availableMinor ?? 0,
+      total: credit ? -credit.amountMinor : 0 };
+  });
   const manual = received.trim() ? parseMinor(received) : 0;
-  const receivedMinor = manual === null || allocated === null ? null : manual + allocated;
-  const changed = enabled && (allocated !== (base.allocatedMinor ?? 0) || creditId !== (base.creditId ?? "") || expectedMinor !== base.expectedMinor || receivedMinor !== (base.receivedMinor ?? 0));
+  const allocated = claims.reduce((n, c) => n + c.cents, 0);
+  const receivedMinor = manual === null ? null : manual + allocated;
+  const changed = enabled && (!sameShares(base.allocations, claims) ||
+    expectedMinor !== base.expectedMinor || receivedMinor !== (base.receivedMinor ?? 0));
   const valid = expectedMinor !== null && expectedMinor > 0 && expectedMinor <= base.originalMinor &&
     receivedMinor !== null && receivedMinor <= base.originalMinor &&
-    (!creditId || (allocated !== null && allocated > 0 && allocated <= available));
+    claims.every(c => c.cents > 0 && c.cents <= c.available);
   const preview = changed && valid ? reimbursementBalance(base.originalMinor, expectedMinor, receivedMinor) : null;
   const owedMinor = changed ? preview?.owed ?? null : base.owedMinor;
   const netMinor = changed ? preview?.net ?? null : base.netMinor;
 
   function update(values: Fields) {
-    setDraft(updateTransactionDraft(draft, saved, values, savedFields));
+    setDraft(JSON.stringify(values) === JSON.stringify(savedFields(base)) ? undefined : { base, values });
+    if (!feedback?.conflict) setFeedback(null);
   }
 
   async function save(expectedMinor: number | null, receivedMinor: number, deleted = false) {
     const receipt = await write({
       type: "transaction.reimbursement.set",
       payload: {
-        ...(expectedMinor !== null && selected && allocated ? {
-          allocation: { cents: allocated, available, total: -selected.amountMinor },
-        } : {}),
+        previous: base.allocations,
+        allocations: expectedMinor === null ? [] : claims,
         transactionId: base.transactionId, expectedRevision: base.revision,
         expectedBalance: reimbursementSnapshot(base, base.originalMinor),
         expectedLinkedBalance: linkedSnapshot(base),
-        ...(deleted ? { deleted } : {}), expectedMinor, receivedMinor, creditId: expectedMinor === null ? null : creditId || null,
+        ...(deleted ? { deleted } : {}), expectedMinor, receivedMinor,
       },
     }, deleted ? "Reimbursement deleted from tracking." : expectedMinor === null ? "Reimbursement override cleared." : "Reimbursement saved.");
     if (!receipt) return;
@@ -98,7 +115,8 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
     setConfirmed({
       previous: reimbursement,
       value: { credits: base.credits, ...transactionReimbursement(base.transactionId, base.originalMinor, base.linkedBalance ? [base.linkedBalance] : [], {
-        row: 0, deleted, allocatedMinor: expectedMinor && allocated ? allocated : undefined, revision: receipt.id, expectedMinor, receivedMinor, creditId: expectedMinor === null ? undefined : creditId || undefined,
+        row: 0, deleted, revision: receipt.id, expectedMinor, receivedMinor,
+        allocations: expectedMinor === null ? [] : claims.map(({ creditId, cents }) => ({ creditId, cents })),
       }, true) },
     });
     setDraft(undefined);
@@ -128,24 +146,6 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
           </label>}
           {enabled && (
             <>
-              <div className="col-span-full grid min-w-0 gap-2">
-                <ReceiptPicker choices={base.credits ?? []} value={creditId} onChange={credit => {
-                  const room = Math.max(0, (expectedMinor ?? base.originalMinor) - (manual ?? 0));
-                  const amount = credit ? Math.min(credit.availableMinor ?? 0, room) : 0;
-                  update({ ...fields, creditId: credit?.id ?? "", allocated: amount ? toInput(amount) : "",
-                    expected: expected || (credit ? toInput(amount + (manual ?? 0)) : "") });
-                }} />
-                {creditId && <label>Allocate from receipt (USD)
-                  <input inputMode="decimal" required maxLength={16} value={fields.allocated}
-                    onChange={e => update({ ...fields, allocated: e.target.value })} />
-                </label>}
-                <p className={styles.muted}>{creditId ? selected ?
-                  displayAmount(available) + " available including this charge · " +
-                  (allocated && allocated > available ? "Over receipt limit" :
-                    displayAmount(available - (allocated ?? 0)) + " left for other charges")
-                  : "Receipt unavailable. Unlink it or reload."
-                  : "Choose a receipt, then allocate the remainder from another charge. Unlinking keeps other payments."}</p>
-              </div>
               <label>Expected back (USD)
                 <input value={expected} required inputMode="decimal" maxLength={16}
                   onChange={(event) => update({ ...fields, expected: event.target.value })} />
@@ -154,6 +154,38 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
                 <input value={received} inputMode="decimal" maxLength={16} placeholder="0.00"
                   onChange={(event) => update({ ...fields, received: event.target.value })} />
               </label>
+              <div className="col-span-full grid min-w-0 gap-3">
+                {claims.map(({ creditId, cents, available, total }, i) => {
+                  const credit = choices.get(creditId);
+                  return <div key={creditId} className="grid min-w-0 gap-2 rounded-xl border border-[var(--border)] p-3 wrap-anywhere">
+                    <strong>{credit?.merchant ?? "Unavailable receipt"} · {creditId.slice(-5)}</strong>
+                    {credit && <small>{credit.card} · {credit.date} · {displayAmount(total)} received</small>}
+                    <label>Allocate from receipt {i + 1} (USD)
+                      <input inputMode="decimal" required maxLength={16} value={links[i].amount}
+                        onChange={event => update({ ...fields, links: links.map(link => link.creditId === creditId
+                          ? { ...link, amount: event.target.value } : link) })} />
+                    </label>
+                    <p className={styles.muted}>{!credit ? "Reload to check this receipt or unlink it."
+                      : !cents ? "Enter a positive amount." : cents > available ?
+                        "Over receipt limit by " + displayAmount(cents - available) :
+                        displayAmount(available) + " available including this charge · " +
+                        displayAmount(available - cents) + " left for other charges"}</p>
+                    <button type="button" className={styles.textLink} aria-label={"Unlink receipt " + (i + 1)}
+                      onClick={() => update({ ...fields, links: links.filter(l => l.creditId !== creditId) })}>Unlink</button>
+                  </div>;
+                })}
+                <ReceiptPicker choices={(base.credits ?? []).filter(c => !selected.has(c.id))} onAdd={credit => {
+                  const remaining = base.originalMinor - (receivedMinor ?? 0);
+                  const owed = (expectedMinor ?? 0) - (receivedMinor ?? 0);
+                  const amount = Math.max(0, Math.min(credit.availableMinor ?? 0, owed > 0 ? owed : remaining, remaining));
+                  update({ ...fields, links: [...links, { creditId: credit.id, amount: amount ? toInput(amount) : "" }],
+                    expected: expected || toInput(base.originalMinor) });
+                }} />
+                <p className={styles.muted}>Add as many receipts as needed. Other payments stay separate when you unlink a receipt.</p>
+                {receivedMinor !== null && receivedMinor > base.originalMinor && <p role="alert">
+                  Payments exceed this charge by {displayAmount(receivedMinor - base.originalMinor)}.
+                </p>}
+              </div>
               {(owedMinor !== null || netMinor !== null) && <div className={`${styles.muted} col-span-full`}>
                 {receivedMinor !== null && `Received ${displayAmount(receivedMinor)} · `}
                 {owedMinor !== null && `Still owed ${displayAmount(owedMinor)}`}
