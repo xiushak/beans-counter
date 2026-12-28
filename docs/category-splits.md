@@ -6,4 +6,4 @@ The app reads Transaction Review R6:W206 and Budget Data S6 as formulas. It writ
 
 Budget Data AH:AW keeps one source transaction. S:AE substitutes Ready rows and signs credit contributions by status. Gross counts each purchase once. A $100 charge split $60 and $40 plus a qualifying $20 credit yields $80 net. A $15 repayment toward $30 owed leaves $15 outstanding in the tracker without changing that $80. Split the credit separately if it covers multiple categories. Never reduce the charge split by the refund or reimbursement.
 
-On conflict reload before changing the split. Inspect W and S6 on an isolated copy when the editor reports unavailable. Rollback preserves the rows. Use Remove split before rollback if needed.
+A changed W validation formula, S6 report formula or source identity invalidates an open split draft. On conflict reload before changing the split. Inspect W and S6 on an isolated copy when the editor reports unavailable. Rollback preserves the rows. Use Remove split before rollback if needed.

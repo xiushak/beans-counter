@@ -52,7 +52,7 @@ For Overview changes, read [the period and balance decision](docs/decisions/0002
 
 Overview and Transactions share `components/filter-choices.tsx` and `lib/reports/category-filters.ts`. Repeated `card`, `category` (whole parent), and `child` (JSON pair of parent and subcategory) parameters preserve selections. Transactions also accepts older flat `subcategory` links. Overview uses net contributions for filter options, totals, the running total, category and card breakdowns, and transaction list. The monthly report API retains separate gross and net figures.
 
-Reimbursement links live in Reimbursement Allocations A:D. Transaction Reimbursements E:F holds a marker and total or a legacy receipt link. See [receipt allocation rules](docs/receipt-allocations.md). Use `lib/transactions/reimbursement-credits.ts` for candidate selection and save verification. The first link extends legacy four-column tabs in the save batch.
+Reimbursement links live in Reimbursement Allocations A:D. Transaction Reimbursements E:F holds a marker and total or a legacy receipt link. See [receipt allocation rules](docs/receipt-allocations.md). Use `lib/transactions/reimbursement-credits.ts` for candidate selection and save verification. The first linked save adds missing E:F and the detail table in the same batch. Keep the [nightly review and recovery checks](docs/receipt-allocations.md#nightly-review-and-recovery) aligned with the app. Both tasks read these tables and leave edits to the app.
 
 Subscription dismissals live in Subscription Dismissals A2:B5001, keyed by `serviceKey` in `lib/planning/matching.ts`. Both reasons suppress suggestions until restored. Keep detection formulas and individual transaction links independent of dismissals.
 

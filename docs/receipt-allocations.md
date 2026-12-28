@@ -11,9 +11,28 @@ For a $120 dinner, allocate $30 from an $80 Venmo payment and $40 from a bank re
 - Four-column manual rows remain readable. A legacy E ID without F reserves the entire receipt. An E ID with F reserves only F cents. Saving that charge migrates its retained links. Duplicate pairs, missing rows, revision mismatches, orphaned allocations and inconsistent totals block edits.
 - Before writing, the app checks the original charge, prior links and balances, then recomputes remaining cents across all other purchases. Claims cannot exceed the receipt or the original charge. Deleted purchases retain reservations until restored and unlinked. Replaying a request uses the existing Change History receipt.
 
-## Review and deployment
+## Nightly review and recovery
 
-Deploy this app to all web writers before creating links. No importer change is required. Independent review jobs must inspect both legacy E links and the allocation table before resolving a Venmo payment in I:J. A partially allocated receipt stays in app Review with the balance available. A fully allocated one leaves the queue. The app leaves Gmail and the original Venmo treatment unchanged. A native Venmo link cannot be claimed again. Checking requires a referenced posted Zelle or reimbursement. Cash-outs, ambiguous deposits, payroll and transfers are excluded.
+Daily Spending Sync runs at 10 p.m. Eastern. Spending Sync Retry runs at 7 a.m. Pacific and checks the most recent scheduled primary occurrence using its Eastern date. Before replay, verify the primary result, dated completion marker, Sync State and matching Sync History attempt. Do not overlap writers. The retry uses the current primary procedure.
+
+Both tasks read the following records on full, incremental and recovery passes. Use current headers and grid bounds. The tasks never create or edit app-owned tables.
+
+| Evidence | How to apply it |
+| --- | --- |
+| Venmo Activity I:J, M:N and Reimbursements M:Q | Verify the treatment, native charge link, unique provider ID, email and existing payments. K is only a suggestion. |
+| Transaction Reimbursements A1:F5001 | Honor legacy links and manual overrides, even if the allocation tab does not exist yet. The marker in E requires matching detail. |
+| Reimbursement Allocations A1:D5001 | Sum each pair once. Compare per-charge totals with F and per-receipt totals with the receipt amount. Include reservations on deleted purchases. |
+| Refund Links and Checking Cash Flow | Preserve owner unlink decisions. Exclude linked refunds, cash-outs, ambiguous references and bank movements that duplicate a Venmo receipt. |
+
+Card credits use the verified Gmail transaction ID. For Venmo, use the exact provider ID in M as UTF-8, including leading zeros. For checking, use the lowercase confirmation or fallback email ID. [eventId](../lib/transactions/checking.ts) prefixes the unpadded base64url SHA-256 digest with `venmo-` or `bank-`. Never infer an ID from the amount, date or row number.
+
+A claim of any size blocks a second Venmo treatment or J assignment. If an $80 receipt covers $30 of one purchase, only $50 remains available in the app. Leave G:J alone. At $80 claimed, no action remains even if the Gmail label persists. Do not link a new native payment to a charge with an app override.
+
+Recheck live IDs, revisions and amounts immediately before each decision and verify the result afterward. If a key cannot be derived, a group is missing or inconsistent, or a claim exceeds a limit, withhold affected writes. Continue independent work and record an incomplete attempt. The web lease, importer lock and scheduled checkpoint protect different writers.
+
+## Rollout and rollback
+
+Deploy this app to all web writers before creating links. No importer change is required. Checking requires a referenced posted Zelle or reimbursement. Cash-outs, ambiguous deposits, payroll and transfers are excluded.
 
 Before reverting to an older reader, record the allocations and unlink them through the current app. Preserve manual amounts and verify the tracker has no allocation markers. Keep the workbook and Change History intact. Restoring an old deployment alone cannot restore data.
 
