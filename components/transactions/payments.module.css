@@ -1,0 +1,222 @@
+.card {
+  min-width: 0;
+  container-type: inline-size;
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--paper-shadow);
+  padding: clamp(0.85rem, 3vw, 1.3rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.card h2,
+.card h3 {
+  font: 600 1.25rem/1.2 var(--display-font);
+}
+.card summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 650;
+}
+.card p,
+.card small,
+.line span,
+.stats span {
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.card p {
+  margin: 0.55rem 0;
+}
+.line,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.line {
+  justify-content: space-between;
+}
+.bar {
+  display: flex;
+  height: 0.6rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  margin: 1rem 0;
+}
+.estimated {
+  background: color-mix(in srgb, var(--focus) 56%, var(--surface));
+}
+.receipt {
+  background: var(--accent);
+}
+.settled {
+  background: var(--charcoal);
+}
+.stats,
+.presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.stats span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.stats i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  flex: none;
+}
+.stats strong {
+  font-size: 1.13rem;
+  letter-spacing: -0.025em;
+}
+.batch {
+  border-top: 1px solid var(--border);
+  padding-top: 0.8rem;
+  margin-top: 0.9rem;
+  font-size: 0.92rem;
+}
+.scroll {
+  max-height: 19rem;
+  overflow: auto;
+  margin-bottom: 0.9rem;
+}
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.72rem 0.35rem;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.row input {
+  accent-color: var(--accent);
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.row small,
+.presets small {
+  display: block;
+}
+.row:has(:checked),
+.row:hover {
+  background: var(--surface-soft);
+}
+.fields,
+.tips {
+  display: grid;
+  min-width: 0;
+  gap: 0.8rem;
+  border: 0;
+  padding: 0;
+}
+.fields p {
+  margin: 0;
+}
+.tips {
+  border-radius: 0.8rem;
+  padding: 0.8rem;
+  background: var(--surface-soft) var(--wash) right center/cover no-repeat;
+}
+.pair,
+.custom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.pair label {
+  display: grid;
+  align-content: end;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.fields input,
+.fields select,
+.card button {
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  min-width: 0;
+  color: var(--foreground);
+  min-height: 2.7rem;
+  padding: 0.45rem 0.65rem;
+}
+.fields input,
+.fields select {
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.card button {
+  font-weight: 650;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.card button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+}
+.card button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.buttons button:first-child {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.buttons button:first-child:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.custom {
+  grid-template-columns: minmax(0, 1fr) 4rem auto;
+}
+.presets button {
+  padding: 0.45rem 0.12rem;
+  color: var(--accent);
+}
+.card :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@container (max-width:33rem) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+  .stats > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .stats strong {
+    font-size: 1rem;
+  }
+}
+@container (max-width:23rem) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  .custom {
+    grid-template-columns: 1fr 4rem;
+  }
+  .custom button {
+    grid-column: 1/-1;
+  }
+  .tips {
+    padding: 0.55rem;
+  }
+  .buttons button {
+    flex: 1 0 100%;
+  }
+}

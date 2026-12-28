@@ -11,7 +11,7 @@ import { isCreditId, isReimbursementAmount, isReimbursementBalanceSnapshot, reim
 import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
-const editTypes = ["transaction.payment.set", "transaction.refund.set", "checking.reconcile", "transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
+const editTypes = ["transaction.settle", "transaction.payment.set", "transaction.refund.set", "checking.reconcile", "transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
 export const treatments = ["Spending", "Reimbursement", "Transfer", "Other receipt", "Already counted"] as const;
 export type WorkbookEditType = typeof editTypes[number] | "transaction.split.set";
 
@@ -26,6 +26,7 @@ export type SubscriptionChange = { name: string; expectedRevision: string } & (
   | { action: "link" | "unlink"; transactionId: string }
 );
 type WorkbookAction =
+  | {type:"transaction.settle";payload:{items:import("../transactions/payment").Settlement[]}}
   | { type: "transaction.payment.set"; payload: import("../transactions/payment").PaymentEdit }
   | { type: "transaction.refund.set"; payload: import("../transactions/refund-edit").RefundEdit }
   | { type: "checking.reconcile"; payload: { balance: number; day: string; expected: number | null; asOf: string | null } }
@@ -147,6 +148,14 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   const { requestId, type, payload } = value;
   if (!isUuid(requestId) || (type !== "transaction.split.set" && !editTypes.some((candidate) => candidate === type)) || !isObject(payload)) return null;
   switch (type) {
+    case "transaction.settle": {
+      const {items}=payload;
+      if(!permittedKeys(payload,["items"]) || !Array.isArray(items) || !items.length || items.length>25 ||
+        items.some(x=>!isObject(x) || !permittedKeys(x,["id","revision"]) || !isCategoryTransactionId(x.id) ||
+          typeof x.revision!=="string" || !/^[a-f0-9]{64}$/.test(x.revision)) ||
+        new Set(items.map(x=>x.id)).size!==items.length)return null;
+      return {type,requestId,payload:{items}};
+    }
     case "transaction.payment.set": {
       const {id,revision,cents,status}=payload;
       if(!permittedKeys(payload,["id","revision","cents","status"]) || !isCategoryTransactionId(id) ||

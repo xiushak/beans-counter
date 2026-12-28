@@ -1,3 +1,4 @@
+import { paymentState } from "./coverage";
 import { createHash } from "node:crypto";
 import { hasCategoryEmail } from "./category-overrides";
 import {
@@ -39,6 +40,8 @@ export type PaymentEditor = {
   revision: string;
   manual: boolean;
   receipt?: number;
+  subtotal?: number;
+  tip?: number;
   original: number;
 };
 type Rows = readonly (readonly unknown[])[];
@@ -82,9 +85,10 @@ export function paymentSnapshot(
   const revision = createHash("sha256")
     .update(
       JSON.stringify([
+        id,
         tx.cells.slice(0, 8),
         row?.slice(0, 5),
-        receipt?.slice(5, 9),
+        receipt?.slice(5, 11),
       ]),
     )
     .digest("hex");
@@ -93,6 +97,14 @@ export function paymentSnapshot(
     id,
     revision,
     manual: active,
+    subtotal:
+      typeof receipt?.[9] === "number" && rows[0][9] === "Subtotal cents"
+        ? receipt[9]
+        : undefined,
+    tip:
+      typeof receipt?.[10] === "number" && rows[0][10] === "Tip cents"
+        ? receipt[10]
+        : undefined,
     receipt: receipt?.[6] as number | undefined,
     original: Number(receipt?.[8] ?? row?.[4] ?? tx.summary.amountMinor),
   };
@@ -104,7 +116,7 @@ export async function paymentRead(
 ) {
   const [rows, formula] = await readSheetValues(
     access,
-    ["'Payment Adjustments'!A1:I5001", "'Budget Data'!A6"],
+    ["'Payment Adjustments'!A1:K5001", "'Budget Data'!A6"],
     "FORMULA",
   );
   return paymentSnapshot(tx, rows, formula[0]?.[0]);
@@ -153,7 +165,7 @@ export async function planPayment(
   ];
   const [occupied, formula] = await readSheetValues(
     access,
-    ["'Payment Adjustments'!A1:I5001", "'Budget Data'!A6"],
+    ["'Payment Adjustments'!A1:K5001", "'Budget Data'!A6"],
     "FORMULA",
   );
   if (
@@ -181,6 +193,93 @@ export async function planPayment(
       edit.id,
       JSON.stringify([tx.summary.amountMinor, tx.summary.status]),
       JSON.stringify(values.slice(1, 3)),
+    ] as [string, string, string],
+  };
+}
+
+export type Settlement = { id: string; revision: string };
+export async function planSettlement(
+  access: WorkbookWriteAccess,
+  tabs: WorkbookTab[],
+  items: Settlement[],
+  revision: string,
+) {
+  const tab = tabs.find((t) => t.title === paymentTab);
+  if (!tab)
+    throw new WorkbookWriteError("Payment adjustments are not enabled.", 422);
+  const [[ledger], deleted, [rows, formula]] = await Promise.all([
+    readSheetValues(access, [TRANSACTION_RANGE]),
+    readTransactionDeletions(access.token, tabs),
+    readSheetValues(
+      access,
+      ["'Payment Adjustments'!A1:K5001", "'Budget Data'!A6"],
+      "FORMULA",
+    ),
+  ]);
+  const byId = indexTransactionsById(parseTransactions(ledger));
+  return settlementMutation(
+    tab.sheetId,
+    items,
+    revision,
+    rows,
+    formula[0]?.[0],
+    (id) => (isTransactionDeleted(deleted, id) ? null : byId.get(id)),
+  );
+}
+
+export function settlementMutation(
+  sheet: number,
+  items: Settlement[],
+  revision: string,
+  rows: Rows,
+  formula: unknown,
+  lookup: (id: string) => ParsedTransaction | null | undefined,
+) {
+  let next = rows.reduce(
+    (last, row, i) =>
+      row.slice(0, 5).some((x) => x !== "" && x != null) ? i + 2 : last,
+    2,
+  );
+  const before = items.map(({ id, revision }) => {
+    const tx = lookup(id);
+    const snapshot = tx && paymentSnapshot(tx, rows, formula);
+    if (
+      !tx ||
+      !snapshot ||
+      snapshot.editor.id !== id ||
+      snapshot.editor.revision !== revision ||
+      paymentState(tx.summary) === "settled" ||
+      !paymentState(tx.summary)
+    )
+      throw new WorkbookWriteError(
+        "A selected charge changed. Reload before settling.",
+        409,
+      );
+    const line = snapshot.line || next++;
+    if (line > 5001)
+      throw new WorkbookWriteError("Payment storage is full.", 409);
+    return {
+      id,
+      line,
+      cents: tx.summary.amountMinor,
+      status: tx.summary.status,
+      original: snapshot.editor.original,
+    };
+  });
+  return {
+    requests: before.map((x) =>
+      updateRow(sheet, x.line, 1, [
+        x.id,
+        x.cents,
+        "Settled",
+        revision,
+        x.original,
+      ]),
+    ),
+    audit: [
+      JSON.stringify(items.map((x) => x.id)),
+      JSON.stringify(before),
+      "Settled",
     ] as [string, string, string],
   };
 }

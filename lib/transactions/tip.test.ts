@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dollars, withTip } from "./tip";
+import { dollars, tipTotal } from "./tip";
 test("tip previews use integer cents and the same bill", () => {
   const base = dollars("10.10");
   assert.deepEqual(
-    [15, 18, 20].map((p) => withTip(base, p)),
+    [15, 18, 20].map((p) => tipTotal(base, base, String(p), "percent")),
     [1162, 1192, 1212],
   );
   for (const bad of ["-20", "0.001", "2e3", "NaN", ""])
@@ -93,4 +93,60 @@ test("manual payments reject invalid signs, precision and statuses", () => {
       parseWorkbookEdit({ ...edit, payload: { ...payload, ...change } }),
       null,
     );
+});
+
+import { coverageFor } from "./coverage";
+import { settlementMutation } from "./payment";
+test("custom tips keep tax in the bill and reject invalid bases", () => {
+  assert.equal(tipTotal(5400, 5000, "18.5", "percent"), 6325);
+  assert.equal(tipTotal(5400, 5000, "4.25", "cash"), 5825);
+  assert.equal(tipTotal(5400, 5500, "20", "percent"), 0);
+  assert.equal(tipTotal(5400, 5000, "-10", "cash"), 0);
+});
+test("coverage excludes credits, holds and Venmo and counts receipt amounts separately", () => {
+  const x = tx.summary;
+  assert.deepEqual(
+    coverageFor([
+      x,
+      { ...x, status: "Receipt verified" },
+      { ...x, status: "Settled" },
+      { ...x, type: "Credit" },
+      { ...x, status: "Pending authorization" },
+      { ...x, card: "Venmo" },
+    ]).totals,
+    { estimated: 1000, receipt: 1000, settled: 1000 },
+  );
+});
+test("settlement rejects duplicate items and stale selections before returning any writes", () => {
+  const { revision } = paymentSnapshot(tx, [header], formula)!.editor;
+  const item = { id, revision };
+  const request = {
+    type: "transaction.settle",
+    requestId: "12345678-1234-4234-8234-123456789abc",
+  };
+  assert.ok(parseWorkbookEdit({ ...request, payload: { items: [item] } }));
+  assert.equal(
+    parseWorkbookEdit({ ...request, payload: { items: [item, item] } }),
+    null,
+  );
+  assert.throws(() =>
+    settlementMutation(
+      1,
+      [item, { id: "abcd12345678", revision: "stale" }],
+      "rev",
+      [header],
+      formula,
+      () => tx,
+    ),
+  );
+  const result = settlementMutation(
+    1,
+    [item],
+    "rev",
+    [header],
+    formula,
+    () => tx,
+  );
+  assert.equal(result.requests.length, 1);
+  assert.match(JSON.stringify(result.requests), /Settled/);
 });

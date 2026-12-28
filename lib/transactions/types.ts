@@ -70,6 +70,8 @@ export type TransactionFilters = {
 };
 
 export type TransactionList = {
+  coverage?: ReturnType<typeof import("./coverage").coverageFor>;
+  candidates?: (TransactionSummary & import("./payment").Settlement)[];
   source: TransactionSource;
   items: TransactionSummary[];
   deletedItems?: DeletedTransaction[];

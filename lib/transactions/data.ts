@@ -1,3 +1,4 @@
+import {coverageFor} from "./coverage";
 import { categoryGroups, categoryMatcher, childKey, parseChild } from "../reports/category-filters";
 import { createHash } from "node:crypto";
 import { transactionIdFromEmail } from "./category-overrides";
@@ -218,6 +219,7 @@ export function filterTransactionRows<T extends { summary?: TransactionSummary; 
   const facets = (values: (string | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))].sort();
 
   return {
+    coverage:coverageFor(matches.flatMap(row=>row.summary?[row.summary]:[])),
     rows: matches.slice(start, start + PAGE_SIZE),
     total: matches.length,
     page,

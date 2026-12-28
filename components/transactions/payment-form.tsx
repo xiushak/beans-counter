@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { displayAmount } from "@/lib/format";
 import type { PaymentEdit, PaymentEditor } from "@/lib/transactions/payment";
-import { dollars, withTip } from "@/lib/transactions/tip";
+import { dollars, tipTotal } from "@/lib/transactions/tip";
 import { useTransactionWrite } from "./use-transaction-write";
 import { TransactionSaveStatus } from "./save-status";
-import styles from "@/app/transactions/transactions.module.css";
+import s from "./payments.module.css";
 
 export function PaymentForm({
   editor,
@@ -23,7 +23,23 @@ export function PaymentForm({
 }) {
   const { busy, write, feedback } = useTransactionWrite();
   const [total, setTotal] = useState((amount / 100).toFixed(2));
-  const [base, setBase] = useState((editor.original / 100).toFixed(2));
+  const initial =
+    editor.receipt != null && editor.tip != null
+      ? editor.receipt - editor.tip
+      : editor.original;
+  const [base, setBase] = useState((initial / 100).toFixed(2));
+  const [subtotal, setSubtotal] = useState(
+    editor.subtotal ? (editor.subtotal / 100).toFixed(2) : "",
+  );
+  const [custom, setCustom] = useState("");
+  const [unit, setUnit] = useState<"percent" | "cash">("percent");
+  const bill = dollars(base);
+  const basis = subtotal ? dollars(subtotal) : bill;
+  const preview = tipTotal(bill, basis, custom, unit);
+  function apply(value: number) {
+    setTotal((value / 100).toFixed(2));
+    setState("Estimated");
+  }
   const [state, setState] = useState<PaymentEdit["status"]>(
     status === "Settled" || status === "Receipt verified"
       ? status
@@ -48,53 +64,95 @@ export function PaymentForm({
       onSaved();
   }
   return (
-    <details className={styles.panel}>
+    <details className={s.card}>
       <summary>
-        Adjust payment · {displayAmount(amount)}{" "}
-        {editor.manual ? "(manual)" : ""}
+        Adjust payment · {displayAmount(amount)}
+        {editor.manual ? " (manual)" : ""}
       </summary>
-      {editor.receipt != null && (
-        <p>Receipt total {displayAmount(editor.receipt)}</p>
-      )}
-      <fieldset disabled={busy}>
+      <p>
+        Original alert {displayAmount(editor.original)}
+        {editor.receipt != null && (
+          <> · Receipt {displayAmount(editor.receipt)}</>
+        )}
+        {editor.tip != null && <> · Includes {displayAmount(editor.tip)} tip</>}
+      </p>
+      <fieldset disabled={busy} className={s.fields}>
         {dining && (
-          <>
+          <div className={s.tips}>
+            <h3>Calculate a tip</h3>
             <p>
-              Only add a tip if it isn’t included. Choose the pre-tip bill
-              below. Each button uses the same base.
+              Exclude any tip from the bill. Enter a subtotal to tip before tax.
             </p>
-            <label>
-              Bill before tip ($){" "}
-              <input
-                inputMode="decimal"
-                value={base}
-                onChange={(e) => setBase(e.target.value)}
-              />
-            </label>
-            <div>
+            <div className={s.pair}>
+              <label>
+                Bill with tax ($)
+                <input
+                  inputMode="decimal"
+                  value={base}
+                  onChange={(e) => setBase(e.target.value)}
+                />
+              </label>
+              <label>
+                Pre-tax subtotal ($)
+                <input
+                  placeholder="Optional"
+                  inputMode="decimal"
+                  value={subtotal}
+                  onChange={(e) => setSubtotal(e.target.value)}
+                />
+              </label>
+            </div>
+            {subtotal && (!basis || basis > bill) && (
+              <p role="alert">
+                Enter a positive subtotal no larger than the bill.
+              </p>
+            )}
+            <div className={s.presets}>
               {[15, 18, 20].map((p) => {
-                const result = withTip(dollars(base), p);
+                const result = tipTotal(bill, basis, String(p), "percent");
                 return (
                   <button
-                    className="account-action"
                     type="button"
                     key={p}
                     disabled={!result}
-                    onClick={() => {
-                      setTotal((result / 100).toFixed(2));
-                      setState("Estimated");
-                    }}
+                    onClick={() => apply(result)}
                   >
-                    {p}% · {displayAmount(result)}
+                    {p}%<small>{result ? displayAmount(result) : "—"}</small>
                   </button>
                 );
               })}
             </div>
-          </>
+            <div className={s.custom}>
+              <input
+                aria-label="Custom tip"
+                placeholder="Custom"
+                inputMode="decimal"
+                value={custom}
+                onChange={(e) => setCustom(e.target.value)}
+              />
+              <select
+                aria-label="Tip unit"
+                value={unit}
+                onChange={(e) =>
+                  setUnit(e.target.value === "percent" ? "percent" : "cash")
+                }
+              >
+                <option value="percent">%</option>
+                <option value="cash">$</option>
+              </select>
+              <button
+                type="button"
+                disabled={!preview}
+                onClick={() => apply(preview)}
+              >
+                Apply{preview ? " " + displayAmount(preview) : ""}
+              </button>
+            </div>
+          </div>
         )}
-        <p>
+        <div className={s.pair}>
           <label>
-            Payment total ($){" "}
+            Payment total ($)
             <input
               inputMode="decimal"
               value={total}
@@ -104,48 +162,47 @@ export function PaymentForm({
               }}
             />
           </label>
-        </p>
-        <label>
-          Status{" "}
-          <select
-            value={state}
-            onChange={(e) => setState(e.target.value as PaymentEdit["status"])}
-          >
-            <option>Estimated</option>
-            <option>Receipt verified</option>
-            <option>Settled</option>
-          </select>
-        </label>
-        <p>
+          <label>
+            Status
+            <select
+              value={state}
+              onChange={(e) =>
+                setState(e.target.value as PaymentEdit["status"])
+              }
+            >
+              <option>Estimated</option>
+              <option>Receipt verified</option>
+              <option>Settled</option>
+            </select>
+          </label>
+        </div>
+        <p aria-live="polite">
           {cents
-            ? displayAmount(cents - amount) + " change"
-            : "Enter a positive total with up to two decimals."}{" "}
-          Manual edits take priority over imports.
+            ? displayAmount(cents - amount) +
+              " change. Manual edits take priority over imports."
+            : "Enter a positive total with up to two decimals."}
         </p>
-        <button
-          type="button"
-          className="account-action"
-          disabled={!cents || cents >= 1e12}
-          onClick={() => save(state)}
-        >
-          Save payment
-        </button>
-        {editor.manual && (
+        <div className={s.buttons}>
           <button
             type="button"
-            className="account-action"
-            onClick={() => save("Automatic")}
+            disabled={!cents || cents >= 1e12}
+            onClick={() => save(state)}
           >
-            Use automatic amount and status
+            Save payment
           </button>
-        )}
+          {editor.manual && (
+            <button type="button" onClick={() => save("Automatic")}>
+              Restore automatic
+            </button>
+          )}
+          {feedback && (
+            <button type="button" onClick={onReload}>
+              Reload
+            </button>
+          )}
+        </div>
       </fieldset>
       <TransactionSaveStatus feedback={feedback} />
-      {feedback && (
-        <button type="button" className="account-action" onClick={onReload}>
-          Reload payment
-        </button>
-      )}
     </details>
   );
 }
