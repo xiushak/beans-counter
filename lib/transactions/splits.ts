@@ -9,6 +9,7 @@ import {
   type WorkbookTab,
 } from "../workbook/sheets";
 import { parseTransactions, indexTransactionsById, TRANSACTION_RANGE, type ParsedTransaction } from "./data";
+import { hasCategoryEmail } from "./category-overrides";
 import { isTransactionDeleted } from "./deletion";
 import { readTransactionDeletions } from "./deletion-workbook";
 
@@ -33,10 +34,11 @@ function usable(row: readonly unknown[], line: number) {
 export function splitSnapshot(tx: ParsedTransaction, rows: Rows, report: unknown) {
   const id = tx.cells[11];
   if (
-    typeof id !== "string" ||
+    !hasCategoryEmail(id, tx.cells[13]) ||
     !tx.summary.amountMinor ||
     !SPLIT_HEADERS.every((h, i) => rows[0]?.[i] === h) ||
     typeof report !== "string" ||
+    !report.startsWith("=") ||
     !report.includes("'Transaction Review'!R7:V206") ||
     !report.includes("'Transaction Review'!W7:W206") ||
     !report.includes('"Ready"')
@@ -60,8 +62,10 @@ export function splitSnapshot(tx: ParsedTransaction, rows: Rows, report: unknown
       });
     } else if (valid && row.slice(0, 5).every((v) => v == null || v === "")) free.push(line);
   }
+  // A report or validation formula can change without changing the literal allocations.
+  const formulas = rows.slice(1).map(row => row[5]);
   const revision = createHash("sha256")
-    .update(JSON.stringify([tx.cells.slice(0, 12), parts, occupied]))
+    .update(JSON.stringify([tx.cells.slice(0, 12), parts, occupied, formulas, report]))
     .digest("hex");
   return { id, revision, parts, occupied, free };
 }

@@ -136,3 +136,24 @@ test("one gross charge, two ready rows and a partial refund reconcile independen
     8000,
   );
 });
+
+test("formula drift and a changed source identity invalidate open split drafts", () => {
+  assert.equal(splitSnapshot(tx, rows, report.slice(1)), undefined);
+  assert.throws(() => splitMutation(1, tx, rows, report + " ", options, edit, 10), /changed/);
+  const modified = rows.map((row, i) => i === 1 ? [...row.slice(0, 5), formula(7) + " "] : row);
+  assert.throws(() => splitMutation(1, tx, modified, report, options, edit, 10), /changed/);
+  const wrong = { ...tx, cells: [...source.slice(0, 13), "https://mail.google.com/mail/u/0/#all/abcdef123456"] };
+  assert.equal(splitSnapshot(wrong, rows, report), undefined);
+});
+
+test("credit splits keep negative cents exactly and reject a prior purchase snapshot", () => {
+  const credit = [...source];
+  credit[0] = 46388;
+  credit[5] = "Credit";
+  credit[6] = -19.99;
+  const [refund] = parseTransactions([TRANSACTION_HEADER, credit]);
+  const change = { id, revision: splitSnapshot(refund, rows, report)!.revision,
+    parts: [{ ...parts[0], cents: -1000 }, { ...parts[1], cents: -999 }] };
+  assert.equal(splitMutation(1, refund, rows, report, options, change, 10).requests.length, 2);
+  assert.throws(() => splitMutation(1, refund, rows, report, options, edit, 10), /changed/);
+});
