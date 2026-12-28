@@ -12,7 +12,7 @@ import { isCreditId, isReimbursementAmount, isReimbursementBalanceSnapshot, reim
 import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
-const editTypes = ["transaction.settle", "transaction.payment.set", "transaction.refund.set", "checking.reconcile", "transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
+const editTypes = ["transaction.months", "transaction.settle", "transaction.payment.set", "transaction.refund.set", "checking.reconcile", "transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
 export const treatments = ["Spending", "Reimbursement", "Transfer", "Other receipt", "Already counted"] as const;
 export type WorkbookEditType = typeof editTypes[number] | "transaction.split.set";
 
@@ -27,6 +27,7 @@ export type SubscriptionChange = { name: string; expectedRevision: string } & (
   | { action: "link" | "unlink"; transactionId: string }
 );
 type WorkbookAction =
+  | {type:"transaction.months";payload:import("../transactions/month-settlement").MonthEdit}
   | {type:"transaction.settle";payload:{items:import("../transactions/payment").Settlement[]}}
   | { type: "transaction.payment.set"; payload: import("../transactions/payment").PaymentEdit }
   | { type: "transaction.refund.set"; payload: import("../transactions/refund-edit").RefundEdit }
@@ -149,6 +150,15 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   const { requestId, type, payload } = value;
   if (!isUuid(requestId) || (type !== "transaction.split.set" && !editTypes.some((candidate) => candidate === type)) || !isObject(payload)) return null;
   switch (type) {
+    case "transaction.months": {
+      const {revision,months,skipTips,undo}=payload;
+      if(typeof revision!=="string" || !/^[a-f0-9]{64}$/.test(revision))return null;
+      if(isUuid(undo) && permittedKeys(payload,["revision","undo"]))return {type,requestId,payload:{revision,undo}};
+      if(!permittedKeys(payload,["revision","months","skipTips"]) || typeof skipTips!=="boolean" ||
+        !Array.isArray(months) || !months.length || months.length>120 || new Set(months).size!==months.length ||
+        months.some(m=>typeof m!=="string" || !isMonth(m)))return null;
+      return {type,requestId,payload:{revision,months,skipTips}};
+    }
     case "transaction.settle": {
       const {items}=payload;
       if(!permittedKeys(payload,["items"]) || !Array.isArray(items) || !items.length || items.length>settlementPageSize ||

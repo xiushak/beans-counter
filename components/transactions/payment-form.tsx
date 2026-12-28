@@ -71,6 +71,12 @@ export function PaymentForm({
   }
   return (
     <section className={s.card} aria-label="Payment">
+      {editor.assumption && (
+        <p>
+          Assumed settled · The selector shows the underlying payment status.
+          Saving replaces this assumption.
+        </p>
+      )}
       <div className={s.quick}>
         <strong>{displayAmount(amount)}</strong>
         <select

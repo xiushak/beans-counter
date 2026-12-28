@@ -39,6 +39,7 @@ export type PaymentEditor = {
   id: string;
   revision: string;
   manual: boolean;
+  assumption?: string;
   receipt?: number;
   subtotal?: number;
   tip?: number;
@@ -93,7 +94,21 @@ export function paymentSnapshot(
     )
     .digest("hex");
   const active = !!row && row[2] !== "Automatic";
+  const stamp = createHash("sha256")
+    .update(
+      JSON.stringify([
+        id,
+        tx.cells.slice(0, 8),
+        active ? row.slice(1, 3) : null,
+        receipt?.slice(5, 11),
+      ]),
+    )
+    .digest("hex");
+  const marker = /^assumed:([a-f0-9-]{36}):([a-f0-9]{64})$/i.exec(
+    String(row?.[3]),
+  );
   const editor: PaymentEditor = {
+    assumption: marker?.[2] === stamp ? marker[1] : undefined,
     id,
     revision,
     manual: active,
@@ -108,7 +123,7 @@ export function paymentSnapshot(
     receipt: receipt?.[6] as number | undefined,
     original: Number(receipt?.[8] ?? row?.[4] ?? tx.summary.amountMinor),
   };
-  return { editor, line: row ? rows.indexOf(row) + 1 : 0 };
+  return { editor, stamp, line: row ? rows.indexOf(row) + 1 : 0 };
 }
 export async function paymentRead(
   access: WorkbookWriteAccess,
