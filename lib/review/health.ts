@@ -24,12 +24,20 @@ export function syncHealth(rows: Rows, history: Rows, now: number) {
 
   // The nightly exception task has its own clock and never advances Gmail coverage.
   const valid = ["Status", "Started UTC", "Updated UTC"].every((v, i) => history[0]?.[i] === v);
-  const latest = valid && history.length <= 1000 ? history.slice(1)
-    .filter(r => typeof r[2] === "string" && timestamp(Date.parse(r[2])))
-    .sort((a, b) => Date.parse(String(b[2])) - Date.parse(String(a[2])))[0] : undefined;
-  if (!latest) warnings.push("Nightly review status unknown. Check Sync History.");
-  else if (latest[0] !== "COMPLETE") warnings.push(/FAIL|ERROR/i.test(String(latest[0]))
-    ? "Nightly review failed. Check Sync History." : "Nightly review incomplete. Check Sync History.");
-  else if (Date.parse(String(latest[2])) < cutoff) warnings.push("Nightly review is stale. Check Sync History.");
+  const records = history.slice(1).filter(r => r.some(v => v != null && v !== "")).map(r => ({
+    status: r[0],
+    updated: typeof r[2] === "string" && /^\d{4}-\d{2}-\d{2}[T ]/.test(r[2])
+      ? timestamp(Date.parse(r[2])) : undefined,
+  }));
+  // A malformed update may be newer than the last readable success.
+  const latest = valid && history.length <= 1000 && records.every(r => r.updated)
+    ? records.sort((a, b) => Number(b.updated) - Number(a.updated))[0] : undefined;
+  if (!latest?.updated) warnings.push("Nightly review status unknown. Check Sync History.");
+  else {
+    const statuses = records.filter(r => r.updated === latest.updated).map(r => r.status);
+    if (statuses.some(s => /FAIL|ERROR/i.test(String(s)))) warnings.push("Nightly review failed. Check Sync History.");
+    else if (statuses.some(s => s !== "COMPLETE")) warnings.push("Nightly review incomplete. Check Sync History.");
+    if (latest.updated < cutoff) warnings.push("Nightly review is stale. Check Sync History.");
+  }
   return { attempt, success, coverage, warnings };
 }
