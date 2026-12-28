@@ -8,6 +8,12 @@ See [Themes](docs/themes.md) to customize Default and Watercolor or add a new th
 
 See [the maintenance guide](docs/maintenance.md) for cross-repository dependencies, workbook compatibility and recovery. Read [AGENTS.md](AGENTS.md) before making changes.
 
+## Review and reconciliation
+
+- In **Review**, [Sync health](docs/decisions/0003-import-health.md) shows the last attempt, last successful import, Gmail coverage and work still open. Missing data appears as unknown. A completed import can still need review.
+- In **Transactions**, [Compare statement](docs/statement-comparison.md) accepts a Chase Sapphire Preferred CSV for one selected account and posting period. The browser clears the file after comparison.
+- In the shared transaction dialog, [match a refund](docs/refunds.md), [allocate payments](docs/receipt-allocations.md) or [split a category](docs/category-splits.md). A receipt can cover several purchases and a purchase can use several receipts. The first linked save prepares the allocation table automatically.
+
 ## Local setup
 
 1. Install dependencies with `npm ci`.

@@ -39,7 +39,11 @@ Check formula versions and IDs before comparing a test copy with production. For
 | Payday estimate replaced by a unique posting already included in B4 | One monthly inflow and no second increase to the balance line |
 | Last day of February with next month’s rent scheduled | Monthly totals stop at February 29. The rolling 30-day forecast includes March rent once. |
 | A partial or unknown-target reimbursement is deleted | Totals exclude it, source records remain and restoring tracking recovers the workbook balance |
-| A Venmo receipt is linked through the app | It leaves web review and becomes unavailable to another charge. Check I:J and Gmail independently |
+| $30 of an $80 Venmo receipt goes to dinner | $50 remains in Review. Primary and retry leave G:J and labels alone |
+| The last $50 goes to another charge | Web Review hides the receipt. Reject another cent and a stale draft |
+| Dinner also has $40 from checking and $5 manual | $75 received. Unlink the bank share and retain $35. A Venmo cash-out cannot replace it |
+| Link a card credit as reimbursement, then as refund, and reverse the order | Reject the second claim in both orders. Preserve an owner unlink during recovery |
+| Legacy E without F, a marker without detail or a changed revision | Reserve the entire legacy receipt. Block affected writes on missing or stale detail. Verify a replay adds no second audit entry |
 | Memo fallback on a verified checking event | Save literal text, search for it, reject a stale revision and confirm the original H:L row is unchanged |
 | Venmo Spending with a newly created child category | The parent and child persist in G:H only after Save decision |
 | Weekly $10 plan with one next date in the selected window | Clothesline shows $10, garden shows $520 per year and conveyor includes that payment once |
