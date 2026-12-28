@@ -1,5 +1,6 @@
 import "server-only";
 
+import { receiptUsage } from "../transactions/reimbursement-credits";
 import { eventId } from "../transactions/checking";
 import { readReimbursementTracker } from "../transactions/reimbursements";
 import { workbookTabs } from "../workbook/sheets";
@@ -65,8 +66,13 @@ export async function getOwnerReviewQueue(): Promise<ReviewQueue | null> {
             const candidate = venmoQueue(receipts.ranges[0], receipts.ranges[1], transactions, deletions);
             const access = { id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken };
             const tracker = await readReimbursementTracker(access, await workbookTabs(access));
-            const linked = new Set([...tracker.overrides.values()].map(entry => entry.creditId));
-            venmo = { ...candidate, items: candidate.items.filter(item => !linked.has(eventId("venmo", item.id))) };
+            const usage = receiptUsage(tracker.overrides);
+            venmo = { ...candidate, items: candidate.items.flatMap(item => {
+              const claimed = usage.get(eventId("venmo", item.id)) ?? 0;
+              if (!claimed) return [item];
+              if (claimed === item.amount || claimed === Infinity) return [];
+              return [{ ...item, remaining: item.amount - claimed }];
+            }) };
           }
           catch { /* Show a separate unavailable state without hiding card review. */ }
         }

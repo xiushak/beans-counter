@@ -1,3 +1,4 @@
+import { receiptUsage } from "../transactions/reimbursement-credits";
 import { eventId } from "../transactions/checking";
 import { categoryRuleOptions } from "./merchant-rules";
 import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE } from "../transactions/data";
@@ -25,7 +26,7 @@ export async function planVenmo(access: WorkbookWriteAccess, tabs: WorkbookTab[]
     throw new WorkbookWriteError("Check the payment direction, category and workbook capacity.", 422);
   if (treatment === "Other receipt" && item.direction !== "Received") throw conflict;
   const tracker = await readReimbursementTracker(access, tabs);
-  if ([...tracker.overrides.values()].some(entry => entry.creditId === eventId("venmo", id))) throw conflict;
+  if (receiptUsage(tracker.overrides).has(eventId("venmo", id))) throw conflict;
   if (treatment === "Reimbursement") {
     const original = queue.charges.find(c => c.id === charge);
     if (item.direction !== "Received" || !original || original.date > item.date) throw conflict;

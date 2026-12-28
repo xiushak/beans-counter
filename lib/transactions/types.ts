@@ -39,7 +39,7 @@ export type TransactionDetail = TransactionSummary & {
   refundEditor?: import("./refund-edit").RefundEditor;
   refundLinks?: RefundLink[];
   categoryEditor?: TransactionCategoryEditor;
-  reimbursementRelated?: TransactionSummary;
+  reimbursementRelated?: TransactionSummary[];
   reimbursement?: TransactionReimbursement;
   deletion?: TransactionDeletion;
   memo?: string;

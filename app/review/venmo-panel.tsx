@@ -42,11 +42,13 @@ export function VenmoPanel({ queue, writable, categories }: { categories: RuleCa
         </div>
         <p className="break-words">{item.memo || "No memo"} {item.email &&
           <a className="underline" target="_blank" rel="noopener noreferrer" href={"https://mail.google.com/mail/u/0/#all/" + item.email}>Receipt</a>}</p>
-        {!item.id ? <p>Check duplicate IDs, existing decisions or missing details in Sheets.</p> :
+        {item.remaining !== undefined ? <p>{item.remaining > 0
+          ? displayAmount(item.remaining) + " remaining. Open another charge to allocate this receipt."
+          : "Receipt amount changed. Check its allocations."}</p> : !item.id ? <p>Check duplicate IDs, existing decisions or missing details in Sheets.</p> :
           writable && <button disabled={busy} className="account-action justify-self-start" onClick={() => {
             select(selected === item.id ? "" : item.id); choose(""); setChoice({ category: "", subcategory: "" }); setSearch(""); setMessage("");
           }}>{selected === item.id ? "Cancel" : "Resolve"}</button>}
-        {writable && item.id && selected === item.id && <form className="grid gap-3" onSubmit={async e => {
+        {item.remaining === undefined && writable && item.id && selected === item.id && <form className="grid gap-3" onSubmit={async e => {
           e.preventDefault();
           if (busy || !treatment) return;
           const fields = new FormData(e.currentTarget);
@@ -86,7 +88,7 @@ export function VenmoPanel({ queue, writable, categories }: { categories: RuleCa
           </>}
           <button className="account-action justify-self-start" disabled={busy || !treatment}>Save decision</button>
         </form>}
-        {writable && item.id && selected === item.id && treatment === "Spending" && !busy &&
+        {item.remaining === undefined && writable && item.id && selected === item.id && treatment === "Spending" && !busy &&
           <InlineCategoryForm categories={options} choice={choice} onAdded={addition => setChoice(add(addition))} />}
       </article>)}
     </details>}

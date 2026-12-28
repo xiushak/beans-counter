@@ -7,7 +7,7 @@ import { type MerchantRule, MAX_RULE_SUBCATEGORY_LENGTH } from "../review/mercha
 import { isDecision, type DecisionKind, type ReviewSnapshot } from "../review/queue";
 import { isSheetErrorText } from "../sheets/cells";
 import { isCategoryTransactionId, type CategorySelection } from "../transactions/category-overrides";
-import { isCreditId, isReimbursementAmount, isReimbursementBalanceSnapshot, reimbursementSnapshot, validReimbursementAmounts, type ReimbursementEditPayload } from "../transactions/reimbursement-data";
+import { isCreditId, isReimbursementAmount, isReimbursementBalanceSnapshot, reimbursementSnapshot, validReimbursementAmounts, type ReimbursementEditPayload, type ReceiptClaim, type ReceiptShare } from "../transactions/reimbursement-data";
 import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
@@ -198,9 +198,37 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
       return { requestId, type, payload: { transactionId, category, subcategory, expectedRevision } };
     }
     case "transaction.reimbursement.set": {
-      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision", "expectedBalance", "expectedLinkedBalance", "creditId", "deleted"])) return null;
+      if (!permittedKeys(payload, ["transactionId", "expectedMinor", "receivedMinor", "expectedRevision", "expectedBalance", "expectedLinkedBalance", "creditId", "deleted", "allocation", "allocations", "previous"])) return null;
       if (payload.deleted !== undefined && (payload.deleted !== true || payload.expectedMinor !== null)) return null;
-      const { creditId } = payload;
+      const { creditId, allocation, allocations, previous } = payload;
+      let links: { allocations: ReceiptClaim[]; previous: ReceiptShare[] } | undefined;
+      if (allocations !== undefined || previous !== undefined) {
+        if (creditId !== undefined || allocation !== undefined || !Array.isArray(allocations) ||
+            !Array.isArray(previous) || !isReimbursementAmount(payload.receivedMinor)) return null;
+        const validShare = (s: unknown): s is ReceiptShare & Record<string, unknown> => isObject(s) && isCreditId(s.creditId) &&
+          s.creditId !== payload.transactionId && isReimbursementAmount(s.cents) && s.cents > 0;
+        if (!previous.every(s => validShare(s) && permittedKeys(s, ["creditId", "cents"])) ||
+            new Set(previous.map(s => s.creditId)).size !== previous.length) return null;
+        const claims: ReceiptClaim[] = [];
+        const ids = new Set<string>();
+        let remaining = payload.receivedMinor;
+        for (const item of allocations) {
+          if (!isObject(item) || !validShare(item) || !permittedKeys(item, ["creditId", "cents", "available", "total"]) ||
+              !isReimbursementAmount(item.available) || !isReimbursementAmount(item.total) ||
+              item.cents > item.available || item.available > item.total ||
+              ids.has(item.creditId) || item.cents > remaining) return null;
+          ids.add(item.creditId);
+          remaining -= item.cents;
+          claims.push({ creditId: item.creditId, cents: item.cents, available: item.available, total: item.total });
+        }
+        links = { allocations: claims, previous: previous.map(({ creditId, cents }) => ({ creditId, cents })) };
+      }
+      if (allocation !== undefined && (!creditId || !isObject(allocation) ||
+          !permittedKeys(allocation, ["cents", "available", "total"]) ||
+          !isReimbursementAmount(allocation.cents) || !isReimbursementAmount(allocation.available) ||
+          !isReimbursementAmount(allocation.total) || !isReimbursementAmount(payload.receivedMinor) ||
+          allocation.cents < 1 || allocation.cents > payload.receivedMinor ||
+          allocation.cents > allocation.available || allocation.available > allocation.total)) return null;
       if (creditId !== undefined && creditId !== null &&
           (!isCreditId(creditId) || creditId === payload.transactionId ||
            payload.expectedMinor === null || !payload.receivedMinor)) return null;
@@ -211,6 +239,8 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
           (expectedLinkedBalance !== null && !isReimbursementBalanceSnapshot(expectedLinkedBalance))) return null;
       return { requestId, type, payload: {
         transactionId, expectedMinor, receivedMinor, expectedRevision, ...(payload.deleted ? { deleted: true } : {}), ...(creditId !== undefined ? { creditId } : {}),
+        ...links,
+        ...(allocation ? { allocation: allocation as NonNullable<ReimbursementEditPayload["allocation"]> } : {}),
         expectedBalance: reimbursementSnapshot(expectedBalance, expectedBalance.originalMinor),
         expectedLinkedBalance: expectedLinkedBalance && reimbursementSnapshot(expectedLinkedBalance, expectedLinkedBalance.originalMinor),
       } };

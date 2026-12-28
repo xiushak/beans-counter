@@ -70,15 +70,15 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
             </div>
           </>}
         </dl>
-        {!deletion?.deleted && transaction.reimbursementRelated && (
-          <p>{transaction.type === "Credit" ? "Reimburses" : "Reimbursed by"}{" "}
+        {!deletion?.deleted && transaction.reimbursementRelated?.map(related => (
+          <p key={related.key}>{transaction.type === "Credit" ? "Allocated to" : "Allocated from"}{" "}
             <Link className="underline" target="_blank" rel="noopener noreferrer" prefetch={false}
-              href={`/transactions/${transaction.reimbursementRelated.key}`}>
-              {transaction.reimbursementRelated.merchant} · {displayDay(transaction.reimbursementRelated.date)} · {displayAmount(transaction.reimbursementRelated.amountMinor)}
+              href={`/transactions/${related.key}`}>
+              {related.merchant} · {displayDay(related.date)} · {displayAmount(related.amountMinor)}
               <span className="sr-only"> (opens in a new tab)</span>
             </Link>
           </p>
-        )}
+        ))}
         {!deletion?.deleted && <RefundLinks links={transaction.refundLinks} />}
         {!deletion?.deleted && transaction.refundEditor && <RefundForm editor={transaction.refundEditor} onSaved={refresh} onReload={reload} />}
         {transaction.sources.length > 0 && <ul className={styles.sources} aria-label="Source evidence">
