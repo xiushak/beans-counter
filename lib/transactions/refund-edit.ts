@@ -10,7 +10,6 @@ import { isCategoryTransactionId } from "./category-overrides";
 import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type ParsedTransaction } from "./data";
 import { isTransactionDeleted, type TransactionDeletions } from "./deletion";
 import { readTransactionDeletions } from "./deletion-workbook";
-import { readReimbursementTracker } from "./reimbursements";
 import { indexRefundLinks, refundHeaders } from "./refund-links";
 
 type Rows = readonly (readonly unknown[])[];
@@ -128,14 +127,10 @@ export async function planRefund(access: WorkbookWriteAccess, tabs: WorkbookTab[
   const tab = tabs.find((t) => t.title === "Refund Links");
   if (!tab || tab.gridProperties.columnCount < 11)
     throw new WorkbookWriteError("Check Refund Links headers.", 422);
-  const [[rows], [ledger], deleted, tracker] = await Promise.all([
+  const [[rows], [ledger], deleted] = await Promise.all([
     readSheetValues(access, [refundRange], "FORMULA"),
     readSheetValues(access, [TRANSACTION_RANGE]),
     readTransactionDeletions(access.token, tabs),
-    edit.purchase ? readReimbursementTracker(access, tabs) : undefined,
   ]);
-  if (tracker && (tracker.occupied || claimedCredits(tracker.overrides.values()).has(edit.refund))) {
-    throw new WorkbookWriteError("Check reimbursement links and unlink this credit before confirming a refund.", 409);
-  }
   return refundMutation(tab.sheetId, rows, indexTransactionsById(parseTransactions(ledger)), deleted, edit);
 }
