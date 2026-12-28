@@ -1,3 +1,4 @@
+import { settlementPageSize } from "../transactions/coverage";
 import { accounts, dismissalReasons, directions, frequencies, isChoice } from "../planning/schedule";
 import type { ChartConfig } from "../charts/config";
 import { chartBucketStarts } from "../charts/series";
@@ -150,7 +151,7 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   switch (type) {
     case "transaction.settle": {
       const {items}=payload;
-      if(!permittedKeys(payload,["items"]) || !Array.isArray(items) || !items.length || items.length>25 ||
+      if(!permittedKeys(payload,["items"]) || !Array.isArray(items) || !items.length || items.length>settlementPageSize ||
         items.some(x=>!isObject(x) || !permittedKeys(x,["id","revision"]) || !isCategoryTransactionId(x.id) ||
           typeof x.revision!=="string" || !/^[a-f0-9]{64}$/.test(x.revision)) ||
         new Set(items.map(x=>x.id)).size!==items.length)return null;

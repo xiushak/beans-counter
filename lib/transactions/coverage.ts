@@ -28,3 +28,9 @@ export function coverageFor(items: TransactionSummary[]) {
   }
   return { totals, counts };
 }
+
+export const settlementPageSize = 30;
+
+export function unsettledStatus(amount: number, receipt?: number) {
+  return amount === receipt ? "Receipt verified" : "Estimated";
+}

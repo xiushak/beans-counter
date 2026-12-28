@@ -26,6 +26,11 @@ export function PaymentCoverage({
   const all = totals.estimated + totals.receipt + totals.settled;
   if (!all) return null;
   const selected = candidates.filter((c) => picked.includes(c.revision));
+  const verified = candidates.filter((x) => x.status === "Receipt verified");
+  function pick(rows: typeof candidates) {
+    setFeedback(null);
+    setPicked(rows.map((x) => x.revision));
+  }
   const sum = selected.reduce((n, x) => n + x.amountMinor, 0);
   async function settle() {
     if (!confirm || !selected.length) return;
@@ -73,17 +78,37 @@ export function PaymentCoverage({
       {candidates.length > 0 && (
         <details className={s.batch}>
           <summary>Settle payments on this page</summary>
-          <p>Select up to 25 charges you’ve verified. Amounts stay the same.</p>
+          <p>
+            {confirm
+              ? "Confirm only charges you’ve checked. This keeps their current amounts."
+              : "Choose eligible charges on this page. Uncheck any exceptions."}
+          </p>
+          {!confirm && (
+            <div className={s.shortcuts}>
+              <button
+                type="button"
+                disabled={busy || selected.length === candidates.length}
+                onClick={() => pick(candidates)}
+              >
+                Select all on page ({candidates.length})
+              </button>
+              {verified.length > 0 && verified.length < candidates.length && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => pick(verified)}
+                >
+                  Receipt verified only ({verified.length})
+                </button>
+              )}
+            </div>
+          )}
           <div className={s.scroll}>
             {(confirm ? selected : candidates).map((x) => (
               <label key={x.id} className={s.row}>
                 <input
                   type="checkbox"
-                  disabled={
-                    busy ||
-                    confirm ||
-                    (!picked.includes(x.revision) && selected.length >= 25)
-                  }
+                  disabled={busy || confirm}
                   checked={picked.includes(x.revision)}
                   onChange={(e) => {
                     setFeedback(null);
@@ -117,7 +142,7 @@ export function PaymentCoverage({
             </button>
             <button
               disabled={busy}
-              onClick={() => (confirm ? setConfirm(false) : setPicked([]))}
+              onClick={() => (confirm ? setConfirm(false) : pick([]))}
             >
               {confirm ? "Back" : "Clear"}
             </button>

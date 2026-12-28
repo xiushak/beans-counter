@@ -220,3 +220,56 @@
     flex: 1 0 100%;
   }
 }
+
+.quick,
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.quick strong {
+  font: 600 1.35rem/1.25 var(--display-font);
+  overflow-wrap: anywhere;
+}
+.badge {
+  border: 1px solid var(--border);
+  border-radius: 99rem;
+  min-height: 2.5rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 650;
+  padding: 0.45rem 0.7rem;
+  max-width: 100%;
+}
+.quick button {
+  margin-left: auto;
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.quick button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.adjust {
+  margin-top: 0.8rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+}
+.shortcuts {
+  margin: 0.8rem 0;
+}
+.shortcuts button {
+  color: var(--accent);
+}
+@container (max-width:26rem) {
+  .quick button,
+  .shortcuts button {
+    width: 100%;
+  }
+  .quick {
+    justify-content: space-between;
+  }
+}

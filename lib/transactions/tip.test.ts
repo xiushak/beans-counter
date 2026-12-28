@@ -150,3 +150,24 @@ test("settlement rejects duplicate items and stale selections before returning a
   assert.equal(result.requests.length, 1);
   assert.match(JSON.stringify(result.requests), /Settled/);
 });
+
+import { unsettledStatus, settlementPageSize } from "./coverage";
+test("undo settlement keeps verified status only for a matching receipt", () => {
+  assert.equal(unsettledStatus(1000, 1000), "Receipt verified");
+  assert.equal(unsettledStatus(1000, 900), "Estimated");
+  assert.equal(unsettledStatus(1000), "Estimated");
+});
+test("one full page can settle together, without crossing the limit", () => {
+  const request = {
+    type: "transaction.settle",
+    requestId: "12345678-1234-4234-8234-123456789abc",
+  };
+  const items = Array.from({ length: settlementPageSize + 1 }, (_, i) => ({
+    id: i.toString(16).padStart(16, "0"),
+    revision: "a".repeat(64),
+  }));
+  assert.ok(
+    parseWorkbookEdit({ ...request, payload: { items: items.slice(0, -1) } }),
+  );
+  assert.equal(parseWorkbookEdit({ ...request, payload: { items } }), null);
+});

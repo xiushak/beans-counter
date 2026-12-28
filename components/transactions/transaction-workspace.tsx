@@ -55,7 +55,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
           {showTimestamp && <div><dt>Date and time</dt><dd><TransactionTimestamp date={transaction.date} timeEt={transaction.timeEt} /></dd></div>}
           <div><dt>Card</dt><dd>{displayCard(transaction.card, transaction.cardEnding)}</dd></div>
           <div><dt>Type</dt><dd>{transaction.type}</dd></div>
-          <div><dt>Status</dt><dd>{transaction.status ?? "Unspecified"}</dd></div>
+          {(!transaction.payment || deletion?.deleted) && <div><dt>Status</dt><dd>{transaction.status ?? "Unspecified"}</dd></div>}
           <div><dt>Category</dt><dd><TransactionCategory category={transaction.category} subcategory={transaction.subcategory} /></dd></div>
           {!deletion?.deleted && editorSnapshot ? (
             <TransactionEditor editor={editorSnapshot} available={Boolean(editor)} onSaved={refresh} onReload={reload} />

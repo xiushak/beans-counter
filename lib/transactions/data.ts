@@ -1,4 +1,4 @@
-import {coverageFor} from "./coverage";
+import {coverageFor, settlementPageSize} from "./coverage";
 import { categoryGroups, categoryMatcher, childKey, parseChild } from "../reports/category-filters";
 import { createHash } from "node:crypto";
 import { transactionIdFromEmail } from "./category-overrides";
@@ -21,7 +21,7 @@ export const CANONICAL_HEADER = [
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 const SHEETS_UNIX_EPOCH = 25_569;
-const PAGE_SIZE = 30;
+const PAGE_SIZE = settlementPageSize;
 const SINGLE_FILTER_KEYS = ["q", "month", "from", "to", "page", "deleted"] as const;
 const IDENTITY_COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14] as const;
 
