@@ -1,3 +1,5 @@
+import { readReimbursementTracker } from "../transactions/reimbursements";
+import { claimedCredits, planRefund } from "../transactions/refund-edit";
 import { planBalance } from "./balance";
 import "server-only";
 import { planMemo } from "../transactions/memos";
@@ -439,6 +441,15 @@ async function changeMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab
 }
 
 async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: WorkbookEdit, now: string): Promise<Mutation> {
+  if (edit.type === "transaction.refund.set") {
+    if (edit.payload.purchase) {
+      const tracker = await readReimbursementTracker(access, tabs);
+      if (tracker.occupied || claimedCredits(tracker.overrides.values()).has(edit.payload.refund)) {
+        throw new WorkbookWriteError("Check reimbursement links and unlink this credit before confirming a refund.", 409);
+      }
+    }
+    return planRefund(access, tabs, edit.payload);
+  }
   if (edit.type === "checking.reconcile") {
     const sheet = tab(tabs, "Checking Cash Flow");
     return planBalance(sheet.sheetId, await readGridRows(access, "'Checking Cash Flow'!A3:E4"), edit.payload);

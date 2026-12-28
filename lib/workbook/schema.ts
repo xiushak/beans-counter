@@ -11,7 +11,7 @@ import { isCreditId, isReimbursementAmount, isReimbursementBalanceSnapshot, reim
 import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
-const editTypes = ["checking.reconcile", "transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
+const editTypes = ["transaction.refund.set", "checking.reconcile", "transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
 export const treatments = ["Spending", "Reimbursement", "Transfer", "Other receipt", "Already counted"] as const;
 export type WorkbookEditType = typeof editTypes[number];
 
@@ -26,6 +26,7 @@ export type SubscriptionChange = { name: string; expectedRevision: string } & (
   | { action: "link" | "unlink"; transactionId: string }
 );
 type WorkbookAction =
+  | { type: "transaction.refund.set"; payload: import("../transactions/refund-edit").RefundEdit }
   | { type: "checking.reconcile"; payload: { balance: number; day: string; expected: number | null; asOf: string | null } }
   | { type: "transaction.memo.set"; payload: { id: string; key: string; expected: string; revision: string; memo: string } }
   | { type: "venmo.resolve"; payload: { id: string; revision: string; treatment: typeof treatments[number]; category: string; subcategory?: string; charge: string } }
@@ -144,6 +145,13 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   const { requestId, type, payload } = value;
   if (!isUuid(requestId) || !editTypes.some((candidate) => candidate === type) || !isObject(payload)) return null;
   switch (type) {
+    case "transaction.refund.set": {
+      const { id, refund, purchase, revision } = payload;
+      if (!permittedKeys(payload, ["id", "refund", "purchase", "revision"]) || !isCategoryTransactionId(id) ||
+          !isCategoryTransactionId(refund) || !(purchase === "" || isCategoryTransactionId(purchase)) ||
+          typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision)) return null;
+      return { requestId, type, payload: { id, refund, purchase, revision } };
+    }
     case "checking.reconcile": {
       const { balance, day, expected, asOf } = payload;
       const cents = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && Math.abs(n) < 1e12;

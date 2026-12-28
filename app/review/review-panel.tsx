@@ -205,14 +205,14 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
                   }}>Create rule for this merchant</button>}
                 <div className="grid justify-items-start gap-1">
                   {transactionKey ? <>
-                    <TransactionOptions transactionKey={transactionKey} merchant={item.merchant} label="Categorize" />
+                    <TransactionOptions transactionKey={transactionKey} merchant={item.merchant} label={item.refundReview ? "Match refund" : "Categorize"} />
                     <p>Assign a category or subcategory, or create a new one in transaction details.</p>
                   </> : <>
                     <button type="button" className="account-action" disabled>Categorize</button>
                     <p>This review item has no usable transaction reference. Check its workbook row before categorizing.</p>
                   </>}
                 </div>
-                {canRecord && (!item.canPropose ? <p className="panel-empty">This item needs a unique transaction ID before it can be reviewed here.</p> :
+                {canRecord && !item.refundReview && (!item.canPropose ? <p className="panel-empty">This item needs a unique transaction ID before it can be reviewed here.</p> :
                   <form className="grid gap-3 max-w-lg" onSubmit={(event) => void record(event, item, itemKey, draft)}>
                     <p>Record a proposal for follow-up. The workbook transaction stays in the queue until its review condition clears.</p>
                     {hasPending && <p>A save is unconfirmed. Submit the same decision and note to check it.</p>}
