@@ -75,3 +75,14 @@ test("Venmo cash-out and generic checking deposits cannot be claimed alongside t
   const choices = receiptChoices(bank,[venmoHeaders,receipt],"2025-12-12");
   assert.deepEqual(choices.map(row=>row.card),["Venmo"]);
 });
+
+test("bank references that conflict or reuse Venmo evidence cannot create a second receipt", () => {
+  const email = "https://mail.google.com/mail/u/0/#all/1234567890123456";
+  const receipt = [day,"Received","Example",12,"Cafe","","","","Review","","","","1234567890123456789",email];
+  const bank = [rows[0],
+    [day,"Reimbursement",12,"Posted","Confirmation abc | " + email],
+    [day,"Reimbursement",12,"Posted","Confirmation 1234567890123456789 | bank"],
+    [day,"Zelle from Example",12,"Posted","Confirmation clash | bank"],
+    [day,"Zelle from Example",14,"Posted","Confirmation clash | bank"]];
+  assert.deepEqual(receiptChoices(bank,[venmoHeaders,receipt],"2025-12-12").map(r => r.card),["Venmo"]);
+});

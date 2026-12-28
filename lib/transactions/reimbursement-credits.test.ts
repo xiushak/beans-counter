@@ -43,3 +43,16 @@ test("two charges share one receipt, manual cents remain separate and a stale cl
   tracker.delete(other);
   assert.equal(receiptUsage(tracker).get(credit),300);
 });
+
+import { reservedRefunds } from "./reimbursement-credits";
+import { refundHeaders } from "./refund-links";
+
+test("linked refunds cannot also be used as receipts and unlinking releases them", () => {
+  const choices = (rows: unknown[][]) => availableCredits(index, deletions, new Map(), purchase, 1000, [],
+    reservedRefunds(rows)).map(c => c.id);
+  for (const confidence of ["High confidence", "Likely"]) {
+    assert.deepEqual(choices([[...refundHeaders], [credit,purchase,46001,"Shop",6,46000,10,confidence]]),[partial]);
+  }
+  assert.deepEqual(choices([[...refundHeaders], [credit,"",46001,"Shop",6,"","","Unmatched"]]),[credit,partial]);
+  assert.deepEqual(choices([["bad header"]]),[]);
+});

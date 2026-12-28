@@ -4,7 +4,7 @@ import { allocationRequests } from "./receipt-allocations";
 import { chartToday } from "../charts/ranges";
 import { CASH_RANGES } from "../planning/cash-flow";
 import { venmoRange } from "../review/venmo";
-import { availableCredits, receiptChoices, receiptMatches } from "./reimbursement-credits";
+import { availableCredits, receiptChoices, receiptMatches, reservedRefunds } from "./reimbursement-credits";
 
 import { readReimbursementCharges } from "../planning/data";
 import type { WorkbookWriteAccess } from "../workbook/sheets";
@@ -22,6 +22,12 @@ import {
   type ReimbursementEditPayload, type ReimbursementOverride, type TransactionReimbursement,
 } from "./reimbursement-data";
 import type { TransactionSummary } from "./types";
+
+async function readRefundReservations(access: WorkbookReadAccess, tabs: readonly WorkbookTab[]) {
+  if (!tabs.some(t => t.title === "Refund Links")) return new Set<string>();
+  const [rows] = await readSheetValues(access, ["'Refund Links'!A1:H1001"]);
+  return reservedRefunds(rows);
+}
 
 async function readReceipts(access: WorkbookReadAccess) {
   const [bank, venmo] = await readSheetValues(access, [CASH_RANGES[1], venmoRange]);
@@ -94,15 +100,16 @@ export async function getTransactionReimbursement(
       return { related };
     }
     if (!isCharge(charge)) return;
-    const [{ tab, overrides, nextRow }, [balanceRows]] = await Promise.all([
+    const [{ tab, overrides, nextRow }, [balanceRows], refunds] = await Promise.all([
       readReimbursementTracker(access, knownTabs), readSheetValues(access, [reimbursementBalancesRange]),
+      readRefundReservations(access, knownTabs).catch(() => null),
     ]);
     const override = overrides.get(transactionId);
     const workbook = readReimbursementCharges(balanceRows).get(transactionId)?.balances ?? [];
     const writable = canWrite && !!tab && (override?.row ?? nextRow) <= reimbursementTabDefinition.rowCount;
     const reimbursement = transactionReimbursement(transactionId, charge.amountMinor, workbook, override, writable);
     const credits = deletions ? availableCredits(byId, deletions, overrides, transactionId, charge.amountMinor,
-      writable ? await readReceipts(access).catch(() => []) : []) : [];
+      writable ? await readReceipts(access).catch(() => []) : [], refunds) : [];
     const related = reimbursement.allocations.flatMap(share => {
       const credit = byId.get(share.creditId)?.summary;
       return credit && credits.some(item => item.id === share.creditId && share.cents <= -item.amountMinor)
@@ -162,8 +169,13 @@ export async function planReimbursementEdit(
   }
   if (claims.length) {
     const external = claims.some(s => !isCategoryTransactionId(s.creditId));
+    const cards = claims.some(s => isCategoryTransactionId(s.creditId));
+    const [receipts, refunds] = await Promise.all([
+      external ? readReceipts(access) : [],
+      cards ? readRefundReservations(access, tabs) : null,
+    ]);
     const choices = availableCredits(indexTransactionsById(transactions), deletions, overrides, transactionId,
-      charge.amountMinor, external ? await readReceipts(access) : []);
+      charge.amountMinor, receipts, refunds);
     if (!claims.every(claim => receiptMatches(choices, claim.creditId, receivedMinor, claim))) {
       throw new WorkbookWriteError("Receipt or available amount changed. Reload before saving.", 409);
     }
