@@ -76,3 +76,24 @@ test("owner matches from either side use current evidence and cap cumulative cre
   assert.equal(pendingRefunds([],ledger,indexRefundLinks(rows,ledger,deletions)).length,1);
   assert.throws(()=>refundMutation(1,[...rows,match],ledger,deletions,edit),/changed/);
 });
+
+test("legacy and shared reimbursement credits are reserved even on a partial claim", async () => {
+  const { claimedCredits } = await import("./refund-edit");
+  assert.deepEqual(claimedCredits([{creditId: credit}, {allocations: [{creditId: partial}]}]),
+    new Set([credit, partial]));
+});
+
+test("reject reversed charges, allow unlink, and reuse only completely empty evidence rows", () => {
+  const headers = [...refundHeaders, "Evidence / notes", "Refund source", "Purchase source"];
+  const rows = [headers, ["", "", "", "", "", "", "", "", "reserved"], [], match];
+  const ledger = indexTransactionsById(parseTransactions([TRANSACTION_HEADER,
+    ...[canonical(purchase,10), canonical(credit,-6), canonical(partial,-4)]
+      .map(row => row.map((v,i) => i === 3 ? "1234" : v))]));
+  const edit = { id: purchase, refund: partial, purchase, revision: refundEditor(purchase,rows,ledger,deletions)!.revision };
+  const request = refundMutation(1,rows,ledger,deletions,edit).requests[0];
+  assert.equal((request.updateCells as {start:{rowIndex:number}}).start.rowIndex,2);
+  ledger.get(purchase)!.summary.status = "Reversed";
+  edit.revision = refundEditor(purchase,rows,ledger,deletions)!.revision;
+  assert.throws(() => refundMutation(1,rows,ledger,deletions,edit), /status/);
+  assert.ok(refundMutation(1,rows,ledger,deletions,{...edit,refund:credit,purchase:""}));
+});

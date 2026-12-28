@@ -10,6 +10,7 @@ import { isCategoryTransactionId } from "./category-overrides";
 import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type ParsedTransaction } from "./data";
 import { isTransactionDeleted, type TransactionDeletions } from "./deletion";
 import { readTransactionDeletions } from "./deletion-workbook";
+import { readReimbursementTracker } from "./reimbursements";
 import { indexRefundLinks, refundHeaders } from "./refund-links";
 
 type Rows = readonly (readonly unknown[])[];
@@ -20,6 +21,16 @@ export const refundRange = "'Refund Links'!A1:K1001";
 
 function choice(id: string, { summary: s }: ParsedTransaction) {
   return { id, date: s.date, merchant: s.merchant, cents: s.amountMinor, category: s.category, status: s.status };
+}
+
+// Includes legacy single links and partial claims from the allocation table.
+export function claimedCredits(entries: Iterable<{ creditId?: string; allocations?: { creditId: string }[] }>) {
+  const claimed = new Set<string>();
+  for (const entry of entries) {
+    if (entry.creditId) claimed.add(entry.creditId);
+    for (const share of entry.allocations ?? []) claimed.add(share.creditId);
+  }
+  return claimed;
 }
 
 export function refundEditor(id: string, rows: Rows, index: Index, deleted: TransactionDeletions) {
@@ -76,13 +87,14 @@ export function refundMutation(
     if (
       purchase.date > refund.date ||
       allocated - refund.cents > purchase.cents ||
-      /failed|cancel+ed|reversed|declined/i.test(refund.status ?? "")
+      [purchase, refund].some(item => /failed|cancel+ed|reversed|declined/i.test(item.status ?? ""))
     ) {
       throw new WorkbookWriteError("Check purchase date, refund status and remaining charge amount.", 422);
     }
   }
   const found = rows.findIndex((r) => r[0] === refund.id);
-  const line = found < 0 ? rows.length + 1 : found + 1;
+  const vacant = rows.findIndex((row, i) => i > 0 && row.every(v => v == null || v === ""));
+  const line = found >= 0 ? found + 1 : vacant > 0 ? vacant + 1 : rows.length + 1;
   if (line > 1000) throw new WorkbookWriteError("Refund Links is full.", 422);
   const credit = index.get(refund.id)!;
   const original = purchase ? index.get(purchase.id) : null;
@@ -116,10 +128,14 @@ export async function planRefund(access: WorkbookWriteAccess, tabs: WorkbookTab[
   const tab = tabs.find((t) => t.title === "Refund Links");
   if (!tab || tab.gridProperties.columnCount < 11)
     throw new WorkbookWriteError("Check Refund Links headers.", 422);
-  const [[rows], [ledger], deleted] = await Promise.all([
+  const [[rows], [ledger], deleted, tracker] = await Promise.all([
     readSheetValues(access, [refundRange], "FORMULA"),
     readSheetValues(access, [TRANSACTION_RANGE]),
     readTransactionDeletions(access.token, tabs),
+    edit.purchase ? readReimbursementTracker(access, tabs) : undefined,
   ]);
+  if (tracker && (tracker.occupied || claimedCredits(tracker.overrides.values()).has(edit.refund))) {
+    throw new WorkbookWriteError("Check reimbursement links and unlink this credit before confirming a refund.", 409);
+  }
   return refundMutation(tab.sheetId, rows, indexTransactionsById(parseTransactions(ledger)), deleted, edit);
 }

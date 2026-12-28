@@ -24,6 +24,11 @@ export function RefundForm({
   const stale = !!draft && draft.revision !== revision;
   const label = (r: RefundEditor["purchases"][number]) =>
     [r.date, r.merchant, displayAmount(r.cents), r.category, r.id.slice(-5)].filter(Boolean).join(" · ");
+  const canMatch = (p: RefundEditor["purchases"][number], r: RefundEditor["refunds"][number]) =>
+    p.date <= r.date && p.cents >= -r.cents &&
+    ![p, r].some(item => /failed|cancel+ed|reversed|declined/i.test(item.status ?? ""));
+  const focus = purchases.find(p => p.id === id);
+  const validTarget = selected && purchases.some(p => p.id === purchase && canMatch(p, selected));
   async function save(target: string) {
     if (!selected || stale) return;
     if (
@@ -55,7 +60,7 @@ export function RefundForm({
               }}
             >
               <option value="">Choose a credit</option>
-              {refunds.map((r) => (
+              {refunds.filter(r => r.original === id || (focus && canMatch(focus, r))).map((r) => (
                 <option key={r.id} value={r.id}>
                   {label(r)}
                   {r.original === id ? " · Linked here" : r.original ? " · Linked elsewhere" : ""}
@@ -76,7 +81,7 @@ export function RefundForm({
                 <option value="">Choose a charge</option>
                 {purchases
                   .filter(
-                    (p) => (p.date <= selected.date && p.cents >= -selected.cents) || p.id === selected.original,
+                    (p) => (canMatch(p, selected) && (self || selected.original === id || p.id === id)) || p.id === selected.original,
                   )
                   .map((p) => (
                     <option key={p.id} value={p.id}>
@@ -85,10 +90,10 @@ export function RefundForm({
                   ))}
               </select>
             </label>
-            <button className={styles.primary} type="button" disabled={!purchase} onClick={() => save(purchase)}>
+            <button className={styles.primary} type="button" disabled={!validTarget || (!self && selected.original !== id && purchase !== id)} onClick={() => save(purchase)}>
               {selected.original && selected.original !== purchase ? "Move refund" : "Confirm match"}
             </button>
-            {selected.original && (
+            {selected.original && (self || selected.original === id) && (
               <button type="button" className={styles.textLink} onClick={() => save("")}>
                 Unlink refund
               </button>
