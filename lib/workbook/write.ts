@@ -1,3 +1,4 @@
+import { planPayment } from "../transactions/payment";
 import { readReimbursementTracker } from "../transactions/reimbursements";
 import { claimedCredits, planRefund } from "../transactions/refund-edit";
 import { planBalance } from "./balance";
@@ -469,6 +470,7 @@ async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: 
   if (edit.type === "merchant.rule.add" || edit.type === "merchant.rule.update" || edit.type === "merchant.rule.delete") {
     return changeMerchantRule(access, tabs, edit);
   }
+  if (edit.type === "transaction.payment.set") return planPayment(access,tabs,edit.payload,edit.requestId);
   if (edit.type === "transaction.split.set") return planSplit(access, tabs, edit.payload, categoryRanges(tabs));
   if (edit.type === "subscription.change") {
     const schedule = tab(tabs, "Bills & Subscriptions");

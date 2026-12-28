@@ -1,3 +1,4 @@
+import { paymentRead, paymentTab } from "./payment";
 import "server-only";
 
 import { splitRange, splitSnapshot } from "./splits";
@@ -229,6 +230,8 @@ export async function getTransactionForOwner(key: string): Promise<
     const saved = source.kind === "sheets" && knownTabs && memoId
       ? (await readMemos({ id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken }, knownTabs)).entries.get(memoId)
       : undefined;
+    const payment = readyWrite && verifiedId && deletions && !deleted && knownTabs?.some(t=>t.title===paymentTab)
+      ? await paymentRead(readyWrite.access,selected).then(value=>value?.editor).catch(()=>undefined) : undefined;
     const split = readyWrite && verifiedId && !deleted && categoryEditor?.kind === "ready"
       ? await readSheetValues(readyWrite.access, [splitRange, "'Budget Data'!S6"], "FORMULA")
         .then(([rows, report]) => splitSnapshot(selected, rows, report[0]?.[0])).catch(() => undefined)
@@ -251,7 +254,7 @@ export async function getTransactionForOwner(key: string): Promise<
     return {
       kind: "detail",
       source: source.kind,
-      transaction: { ...selected.summary, memo, memoUnavailable, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
+      transaction: { ...selected.summary, payment, memo, memoUnavailable, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
         reimbursementRelated: deleted ? undefined : reimbursement?.related, deletion, refundLinks, refundEditor: refundEdit },
     };
   } catch {

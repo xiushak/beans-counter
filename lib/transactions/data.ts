@@ -129,6 +129,7 @@ function matchesLegacyKey(identity: readonly unknown[], key: string, sourceIndex
 
 export function findTransaction(transactions: readonly ParsedTransaction[], key: string) {
   return transactions.find((row) => row.summary.key === key) ??
+    transactions.find(({ cells, sourceIndex }) => matchesLegacyKey(["transaction-detail-v2", ...IDENTITY_COLUMNS.map(c=>cells[c]??"")],key,sourceIndex)) ??
     transactions.find(({ cells, sourceIndex }) => matchesLegacyKey(legacyIdentity(cells), key, sourceIndex)) ??
     transactions.find(({ cells, sourceIndex }) => matchesLegacyKey(cells.slice(0, 16), key, sourceIndex)) ??
     transactions.find(({ cells, sourceIndex }) => {
@@ -150,7 +151,9 @@ export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
     if (cells.every((value) => value == null || value === "")) return [];
     // Fixed positions keep links stable when Sheets omits trailing blanks.
     // Version the input so a normalized key cannot take over a legacy link for a different row.
-    const identity = ["transaction-detail-v2", ...IDENTITY_COLUMNS.map((column) => cells[column] ?? "")];
+    const identity = cells[11] && cells[11] === transactionIdFromEmail(cells[13])
+      ? ["transaction-detail-v3", cells[11]]
+      : ["transaction-detail-v2", ...IDENTITY_COLUMNS.map((column) => cells[column] ?? "")];
     const digest = transactionKey(identity);
     const key = keys.has(digest) ? transactionKey(identity, `:${index}`) : digest;
     keys.add(digest);
