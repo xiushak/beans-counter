@@ -1,3 +1,4 @@
+import { SyncHealth } from "./sync-health";
 import { ThemeImage } from "@/lib/themes/provider";
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
 import { Suspense } from "react";
@@ -28,6 +29,7 @@ async function OwnerReview() {
             ))}
           </span>
         </div>
+        <Suspense fallback={<p>Checking import status…</p>}><SyncHealth queue={queue} /></Suspense>
         {queue.source === "sheets" && <VenmoPanel categories={queue.categories ?? []} queue={queue.venmo} writable={!!queue.canRecord} />}
         <TransactionDialogProvider>
           <ReviewPanel queue={queue} />
