@@ -36,6 +36,7 @@ export type TransactionCategoryEditor =
   | { kind: "unidentified" | "unavailable" | "connect" };
 
 export type TransactionDetail = TransactionSummary & {
+  payment?: import("./payment").PaymentEditor;
   refundEditor?: import("./refund-edit").RefundEditor;
   refundLinks?: RefundLink[];
   categoryEditor?: TransactionCategoryEditor;
@@ -69,6 +70,8 @@ export type TransactionFilters = {
 };
 
 export type TransactionList = {
+  coverage?: ReturnType<typeof import("./coverage").coverageFor>;
+  candidates?: (TransactionSummary & import("./payment").Settlement)[];
   source: TransactionSource;
   items: TransactionSummary[];
   deletedItems?: DeletedTransaction[];

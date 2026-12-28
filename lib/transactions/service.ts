@@ -1,3 +1,5 @@
+import {paymentState} from "./coverage";
+import { paymentRead, paymentTab, paymentSnapshot } from "./payment";
 import "server-only";
 
 import { splitRange, splitSnapshot } from "./splits";
@@ -97,7 +99,23 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
       }
     }
     const rows = snapshot.transactions.filter(({ cells }) => !isTransactionDeleted(deletions, cells[11]));
-    return { kind: "list", list: { source: source.kind, ...filterTransactions(rows, filters) }, filters };
+    const page=filterTransactions(rows,filters);
+    let candidates:TransactionList["candidates"];
+    if(known?.some(t=>t.title===paymentTab)){
+      const write=await readEditingAccess(source,tabs).catch(()=>undefined);
+      if(write?.kind==="ready"){
+        const byId=indexTransactionsById(snapshot.transactions);
+        const visible=new Set(page.items.map(x=>x.key));
+        candidates=await readSheetValues(write.access,["'Payment Adjustments'!A1:K5001","'Budget Data'!A6"],"FORMULA")
+          .then(([data,formula])=>rows.flatMap(tx=>{
+            const id=tx.cells[11], state=paymentState(tx.summary);
+            if(!visible.has(tx.summary.key)||!state||state==="settled"||typeof id!=="string"||byId.get(id)!==tx)return [];
+            const result=paymentSnapshot(tx,data,formula[0]?.[0]);
+            return result?[{...tx.summary,id,revision:result.editor.revision}]:[];
+          })).catch(()=>undefined);
+      }
+    }
+    return {kind:"list",list:{source:source.kind,...page,candidates},filters};
   } catch {
     return { kind: "unavailable" };
   }
@@ -229,6 +247,8 @@ export async function getTransactionForOwner(key: string): Promise<
     const saved = source.kind === "sheets" && knownTabs && memoId
       ? (await readMemos({ id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken }, knownTabs)).entries.get(memoId)
       : undefined;
+    const payment = readyWrite && verifiedId && deletions && !deleted && knownTabs?.some(t=>t.title===paymentTab)
+      ? await paymentRead(readyWrite.access,selected).then(value=>value?.editor).catch(()=>undefined) : undefined;
     const split = readyWrite && verifiedId && !deleted && categoryEditor?.kind === "ready"
       ? await readSheetValues(readyWrite.access, [splitRange, "'Budget Data'!S6"], "FORMULA")
         .then(([rows, report]) => splitSnapshot(selected, rows, report[0]?.[0])).catch(() => undefined)
@@ -251,7 +271,7 @@ export async function getTransactionForOwner(key: string): Promise<
     return {
       kind: "detail",
       source: source.kind,
-      transaction: { ...selected.summary, memo, memoUnavailable, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
+      transaction: { ...selected.summary, payment, memo, memoUnavailable, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
         reimbursementRelated: deleted ? undefined : reimbursement?.related, deletion, refundLinks, refundEditor: refundEdit },
     };
   } catch {

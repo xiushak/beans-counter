@@ -1,5 +1,6 @@
 "use client";
 
+import { PaymentForm } from "./payment-form";
 import { SplitForm } from "./split-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -48,6 +49,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
     <div className={dialogStyles.workspace}>
       {deletion?.deleted && <p role="status" className={styles.notice}>This transaction is deleted.</p>}
       {!deletion?.deleted && !editable && <p className={styles.muted}>Editing is unavailable for this transaction.</p>}
+      {!deletion?.deleted && transaction.payment && <PaymentForm key={transaction.payment.revision} editor={transaction.payment} amount={transaction.amountMinor} status={transaction.status} dining={/dining out|restaurant|food delivery/i.test(transaction.category ?? "")} onSaved={refresh} onReload={reload} />}
       <section className={styles.panel} aria-label="Transaction details">
         <dl className={styles.details}>
           {showTimestamp && <div><dt>Date and time</dt><dd><TransactionTimestamp date={transaction.date} timeEt={transaction.timeEt} /></dd></div>}

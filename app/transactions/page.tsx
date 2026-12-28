@@ -1,3 +1,4 @@
+import { PaymentCoverage } from "@/components/transactions/payment-coverage";
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
 import { Choices } from "@/components/filter-choices";
 import Link from "next/link";
@@ -115,6 +116,7 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
               <Link className={styles.textLink} href={clearHref}>Clear filters</Link>
             </div>
           </form>
+          {!deleted && <PaymentCoverage key={JSON.stringify([result.filters,result.list.candidates?.map(x=>x.revision)])} coverage={result.list.coverage} candidates={result.list.candidates} />}
           <section aria-label="Transaction results" className={styles.panel}>
             <div className={styles.resultHeader}>
               <h2>{result.list.total} {result.list.total === 1 ? "result" : "results"}</h2>

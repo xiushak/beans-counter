@@ -1,0 +1,130 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { displayAmount, displayDay, displayCard } from "@/lib/format";
+import type { TransactionList } from "@/lib/transactions/types";
+import { useTransactionWrite } from "./use-transaction-write";
+import { TransactionSaveStatus } from "./save-status";
+import s from "./payments.module.css";
+
+const groups = ["estimated", "receipt", "settled"] as const;
+const labels = {
+  estimated: "Estimated",
+  receipt: "Receipt verified",
+  settled: "Settled",
+};
+export function PaymentCoverage({
+  coverage,
+  candidates = [],
+}: Pick<TransactionList, "coverage" | "candidates">) {
+  const router = useRouter();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [confirm, setConfirm] = useState(false);
+  const { busy, write, feedback, setFeedback } = useTransactionWrite();
+  if (!coverage) return null;
+  const { totals, counts } = coverage;
+  const all = totals.estimated + totals.receipt + totals.settled;
+  if (!all) return null;
+  const selected = candidates.filter((c) => picked.includes(c.revision));
+  const sum = selected.reduce((n, x) => n + x.amountMinor, 0);
+  async function settle() {
+    if (!confirm || !selected.length) return;
+    const result = await write(
+      {
+        type: "transaction.settle",
+        payload: {
+          items: selected.map(({ id, revision }) => ({ id, revision })),
+        },
+      },
+      selected.length + " payments settled.",
+    );
+    setConfirm(false);
+    if (result) {
+      setPicked([]);
+      router.refresh();
+    }
+  }
+  return (
+    <section className={s.card} aria-label="Payment coverage">
+      <div className={s.line}>
+        <h2>Payment coverage</h2>
+        <span>{displayAmount(all)} in filtered card charges</span>
+      </div>
+      <div className={s.bar} aria-hidden>
+        {groups.map((g) => (
+          <i
+            key={g}
+            className={s[g]}
+            style={{ width: (totals[g] / all) * 100 + "%" }}
+          />
+        ))}
+      </div>
+      <div className={s.stats}>
+        {groups.map((g) => (
+          <div key={g}>
+            <span>
+              <i className={s[g]} />
+              {labels[g]} · {counts[g]}
+            </span>
+            <strong>{displayAmount(totals[g])}</strong>
+          </div>
+        ))}
+      </div>
+      {candidates.length > 0 && (
+        <details className={s.batch}>
+          <summary>Settle payments on this page</summary>
+          <p>Select up to 25 charges you’ve verified. Amounts stay the same.</p>
+          <div className={s.scroll}>
+            {(confirm ? selected : candidates).map((x) => (
+              <label key={x.id} className={s.row}>
+                <input
+                  type="checkbox"
+                  disabled={
+                    busy ||
+                    confirm ||
+                    (!picked.includes(x.revision) && selected.length >= 25)
+                  }
+                  checked={picked.includes(x.revision)}
+                  onChange={(e) => {
+                    setFeedback(null);
+                    setPicked(
+                      e.target.checked
+                        ? [...picked, x.revision]
+                        : picked.filter((k) => k !== x.revision),
+                    );
+                  }}
+                />
+                <div>
+                  {x.merchant}
+                  <small>
+                    {displayDay(x.date)} · {displayCard(x.card, x.cardEnding)} ·{" "}
+                    {x.status === "Receipt verified"
+                      ? "Receipt verified"
+                      : "Estimated"}
+                  </small>
+                </div>
+                <b>{displayAmount(x.amountMinor)}</b>
+              </label>
+            ))}
+          </div>
+          <div className={s.buttons}>
+            <button
+              disabled={busy || !selected.length}
+              onClick={() => (confirm ? settle() : setConfirm(true))}
+            >
+              {confirm ? "Confirm settlement" : "Review selected"} (
+              {selected.length}) · {displayAmount(sum)}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => (confirm ? setConfirm(false) : setPicked([]))}
+            >
+              {confirm ? "Back" : "Clear"}
+            </button>
+          </div>
+        </details>
+      )}
+      <TransactionSaveStatus feedback={feedback} />
+    </section>
+  );
+}
