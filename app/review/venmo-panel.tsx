@@ -4,7 +4,8 @@ import { CategoryFields, InlineCategoryForm, useCategoryChoices } from "@/compon
 import type { RuleCategory } from "@/lib/review/merchant-rules";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { displayAmount, displayDay } from "@/lib/format";
+import { TransactionTimestamp } from "@/components/transactions/transaction-metadata";
+import { displayAmount } from "@/lib/format";
 import type { VenmoQueue } from "@/lib/review/venmo";
 import { treatments } from "@/lib/workbook/schema";
 import { saveWorkbookEdit } from "@/lib/workbook/save";
@@ -38,7 +39,7 @@ export function VenmoPanel({ queue, writable, categories }: { categories: RuleCa
       {items.map(item => <article key={item.row} className="grid gap-2 border-b py-3">
         <div className="flex flex-wrap justify-between gap-2">
           <strong>{item.direction} · {item.name} · {displayAmount(item.amount)}</strong>
-          <span>{item.date && displayDay(item.date)} · Row {item.row}</span>
+          <span>{item.date && <TransactionTimestamp date={item.date} />} · Row {item.row}</span>
         </div>
         <p className="break-words">{item.memo || "No memo"} {item.email &&
           <a className="underline" target="_blank" rel="noopener noreferrer" href={"https://mail.google.com/mail/u/0/#all/" + item.email}>Receipt</a>}</p>

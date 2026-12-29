@@ -8,6 +8,20 @@ See [Themes](docs/themes.md) to customize Default and Watercolor or add a new th
 
 See [the maintenance guide](docs/maintenance.md) for cross-repository dependencies, workbook compatibility and recovery. Read [AGENTS.md](AGENTS.md) before making changes.
 
+## Display preferences
+
+In Settings, save a grouping percentage for both Overview charts and a transaction time zone in this browser. Two or more slices strictly below the threshold (default 3%) form Other. Set it to 0 to show every slice. Transaction times default to Eastern. Date-only entries stay unchanged, and ambiguous or nonexistent Eastern times retain their ET label. Display changes leave workbook dates, filters and reporting periods intact.
+
+Choose a transaction date format and clock, pie chart labels, and the order and visibility of the Overview panels. A positive spending threshold shows an in-app alert on Overview when the selected month’s unfiltered net spending meets or exceeds it. Blank or zero turns it off. Privacy mode hides financial pages until you reveal them. This visual control leaves Settings accessible and does not change access permissions.
+
+The post-sign-in page and transaction page size also use browser cookies so the server can apply them. Explicit links still open their requested page. Transaction lists default to 30 rows and also support 25, 50 and 100. Payment settlement remains limited to 30 charges per save.
+
+### Budgets and transaction visibility
+
+In Settings, use Category budgets to add, update or remove a recurring monthly USD limit. Use the exact category name from Overview. The category includes all its subcategories. Overview compares the selected month’s full net category totals to the current limits, including refunds and split allocations. Changing a limit also changes the comparison for prior months. Display density adjusts spacing in Transactions and the Overview breakdown.
+
+Open transaction details from the row menu or a transaction link and choose **Hide transaction**. To reverse it, check **Show hidden rows on this page**, reopen the details and choose **Unhide transaction**. Settings also provides **Unhide all transactions**. The browser stores transaction keys. Hiding applies after pagination and only to linked rows in the active Transactions results and Overview breakdown. It leaves the workbook, result counts, spending totals, Review and payment tools unchanged. Direct links still work.
+
 ## Local setup
 
 1. Install dependencies with `npm ci`.

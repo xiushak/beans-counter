@@ -1,8 +1,10 @@
 "use client";
+import { settlementPageSize } from "@/lib/transactions/coverage";
 import { MonthSettlement } from "./month-settlement";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { displayAmount, displayDay, displayCard } from "@/lib/format";
+import { TransactionTimestamp } from "@/components/transactions/transaction-metadata";
+import { displayAmount, displayCard } from "@/lib/format";
 import type { TransactionList } from "@/lib/transactions/types";
 import { useTransactionWrite } from "./use-transaction-write";
 import { TransactionSaveStatus } from "./save-status";
@@ -97,13 +99,13 @@ export function PaymentCoverage({
           <p>
             {confirm
               ? "Confirm only charges you’ve checked. This keeps their current amounts."
-              : "Choose eligible charges on this page. Uncheck any exceptions."}
+              : `Choose up to ${settlementPageSize} charges at a time.`}
           </p>
           {!confirm && (
             <div className={s.shortcuts}>
               <button
                 type="button"
-                disabled={busy || selected.length === candidates.length}
+                disabled={busy || candidates.length > settlementPageSize || selected.length === candidates.length}
                 onClick={() => pick(candidates)}
               >
                 Select all on page ({candidates.length})
@@ -111,7 +113,7 @@ export function PaymentCoverage({
               {verified.length > 0 && verified.length < candidates.length && (
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || verified.length > settlementPageSize}
                   onClick={() => pick(verified)}
                 >
                   Receipt verified only ({verified.length})
@@ -124,7 +126,7 @@ export function PaymentCoverage({
               <label key={x.id} className={s.row}>
                 <input
                   type="checkbox"
-                  disabled={busy || confirm}
+                  disabled={busy || confirm || (selected.length >= settlementPageSize && !picked.includes(x.revision))}
                   checked={picked.includes(x.revision)}
                   onChange={(e) => {
                     setFeedback(null);
@@ -138,7 +140,7 @@ export function PaymentCoverage({
                 <div>
                   {x.merchant}
                   <small>
-                    {displayDay(x.date)} · {displayCard(x.card, x.cardEnding)} ·{" "}
+                    <TransactionTimestamp date={x.date} /> · {displayCard(x.card, x.cardEnding)} ·{" "}
                     {x.status === "Receipt verified"
                       ? "Receipt verified"
                       : "Estimated"}

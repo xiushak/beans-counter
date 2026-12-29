@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplayPreferences } from "@/components/display-preferences";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { sector, spendingSlices } from "@/lib/reports/donut";
@@ -22,15 +23,18 @@ const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFracti
 
 export function SpendingBreakdown({ filter, month, id, title, description, emptyMessage, items, totalMinor }: SpendingBreakdownProps) {
   const router = useRouter();
+  const { percent: threshold, labels, hidden } = useDisplayPreferences();
   function drill(labels: string[]) {
     const params = new URLSearchParams(window.location.search);
     params.set("month", month);
     params.delete(filter);
     if (filter === "category") params.delete("child");
     for (const label of labels) params.append(filter, label);
-    router.push("/?" + params.toString() + "#contributions-heading");
+    router.push(hidden.includes("transactions")
+      ? "/transactions?" + params.toString()
+      : "/?" + params.toString() + "#contributions-heading");
   }
-  const rows = spendingSlices(items, totalMinor);
+  const rows = spendingSlices(items, totalMinor, threshold);
   const colors = assignBreakdownColors(rows.map(row => row.key));
   const [hover, setHover] = useState<string>();
   const [selected, setSelected] = useState<string>();
@@ -65,8 +69,9 @@ export function SpendingBreakdown({ filter, month, id, title, description, empty
             </svg>
             <div className={styles.center}>
               <span>{active?.label ?? "Total spending"}</span>
-              <strong>{displayAmount(active?.amountMinor ?? totalMinor)}</strong>
-              {active && <span>{percent.format(active.share ?? 0)}</span>}
+              {labels !== "share" && <strong>{displayAmount(active?.amountMinor ?? totalMinor)}</strong>}
+              {labels === "share" && !active && <strong>100%</strong>}
+              {active && labels !== "amount" && <span>{percent.format(active.share ?? 0)}</span>}
             </div>
           </div> : <p className="panel-empty">Pie charts need a positive total and no negative subtotals.</p>}
           <ul className={styles.legend}>
@@ -80,15 +85,15 @@ export function SpendingBreakdown({ filter, month, id, title, description, empty
                   disabled={!chart} {...interaction(row.key)}>
                   <i style={{ backgroundColor: colors.get(row.key) }} />
                   <span>{row.label}{grouped && ` (${row.children.length}) ${expanded ? "−" : "+"}`}</span>
-                  <span>{displayAmount(row.amountMinor)}
-                    {row.share !== null && <small>{percent.format(row.share)}</small>}
+                  <span>{(labels !== "share" || row.share === null) && displayAmount(row.amountMinor)}
+                    {labels !== "amount" && row.share !== null && <small>{percent.format(row.share)}</small>}
                   </span>
                 </button>
                 {expanded && <button className="report-panel__link" type="button"
                   onClick={() => drill(grouped ? row.children.map(child => child.label) : [row.label])}>View transactions</button>}
                 {grouped && expanded && <ul className={styles.children}>
                   {row.children.map(child => <li key={child.key}><span>{child.label}</span>
-                    <span>{displayAmount(child.amountMinor)} · {percent.format(child.amountMinor / totalMinor)}</span>
+                    <span>{labels !== "share" && displayAmount(child.amountMinor)}{labels === "both" && " · "}{labels !== "amount" && percent.format(child.amountMinor / totalMinor)}</span>
                   </li>)}
                 </ul>}
               </li>;

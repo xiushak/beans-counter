@@ -95,3 +95,13 @@
     margin-block-start: 0.27rem;
   }
 }
+
+.table[data-compact="true"] :is(th, td) {
+  padding-block: .25rem;
+  line-height: 1.3;
+}
+
+.table[data-compact="true"] :is(.mobile, .secondary) {
+  margin-block-start: 0;
+  gap: 0;
+}

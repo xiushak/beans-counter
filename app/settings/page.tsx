@@ -1,4 +1,8 @@
+import { TransactionVisibility } from "@/components/transactions/visibility";
+import { CategoryBudgets } from "./category-budgets";
+import { monthlyReportFixture } from "@/lib/reports/fixtures";
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
+import { DisplaySettings } from "./display-settings";
 import { SettingsCat } from "@/lib/delights/settings-cat";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -45,6 +49,10 @@ async function OwnerSettings() {
           <h1>Settings</h1>
           <SettingsCat />
         </div>
+        <DisplaySettings />
+        <TransactionVisibility />
+        <CategoryBudgets categories={live ? categories.map(row => row.category)
+          : monthlyReportFixture[1].slice(1).map(row => String(row[6]))} />
         <section className="report-panel grid gap-3">
           <h2>Workbook editing</h2>
           {!live && <p>Workbook editing is available with a live Sheets connection.</p>}

@@ -1,3 +1,4 @@
+import { DisplayProvider } from "@/components/display-preferences";
 import type { Metadata } from "next";
 import { ScrollToTop } from "../components/scroll-to-top";
 import "./globals.css";
@@ -17,6 +18,9 @@ const ids = themes.map(theme => theme.id);
 const initializeTheme = `try {
   const id = localStorage.getItem(${JSON.stringify(themeStorageKey)});
   if (${JSON.stringify(ids)}.includes(id)) document.documentElement.dataset.theme = id;
+} catch {}
+try {
+  if (JSON.parse(localStorage.getItem("beans:display"))?.privacy) document.documentElement.dataset.private = "on";
 } catch {}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -28,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         <ThemeProvider>
-          {children}
+          <DisplayProvider>{children}</DisplayProvider>
           <ScrollToTop />
           <ConfirmedDelights />
         </ThemeProvider>

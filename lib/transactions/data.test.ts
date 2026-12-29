@@ -224,3 +224,16 @@ test("whole categories and parent-specific children combine without matching sib
   params.append("child", "broken");
   assert.equal(parseTransactionFilters(params), null);
 });
+
+test("changing transaction page size preserves full filtered coverage", () => {
+  const rows = Array.from({ length: 11 }, () => parseTransactions(transactionFixture)).flat();
+  const filters = parseTransactionFilters(new URLSearchParams("page=2"));
+  assert(filters);
+  const small = filterTransactions(rows, filters, 25);
+  const large = filterTransactions(rows, filters, 100);
+  assert.equal(small.items.length, 25);
+  assert.equal(small.page, 2);
+  assert.equal(large.page, 1);
+  assert.equal(large.items.length, rows.length);
+  assert.deepEqual(small.coverage, large.coverage);
+});

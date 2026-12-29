@@ -869,3 +869,9 @@ body {
     margin-block-start: 0.75rem;
   }
 }
+
+/* Mask streamed financial content before preferences hydrate, too. */
+html[data-private="on"] [data-private="pending"] ~ main,
+[data-private="on"]:not(html) ~ main {
+  display: none;
+}

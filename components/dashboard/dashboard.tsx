@@ -1,3 +1,5 @@
+import { BudgetPanel } from "./budget-panel";
+import { OverviewPanels } from "./overview-panels";
 import { displayAmount } from "@/lib/format";
 import { chartToday } from "@/lib/charts/ranges";
 import { categoryGroups } from "@/lib/reports/category-filters";
@@ -165,10 +167,6 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
           </div>
           <ReportFilters month={report.month} availableMonths={report.availableMonths} cards={cards} categories={categories} childKeys={childKeys} rows={rows} />
         </div>
-        <div className={report.status === "ready" ? "grid gap-[1.1rem] md:grid-cols-2 mt-4" : "mt-4"}>
-          <MonthlySummary flow={cashFlow} filtered={hasFilters} spending={original.status === "ready" ? original.netBudgetSpendingMinor : undefined} previous={original.status === "ready" ? original.previousSpending : undefined} />
-          {report.status === "ready" && <SpendingInsights month={report.month} rows={report.contributions.net} flow={cashFlow} />}
-        </div>
         {report.status === "unavailable" ? (
           <section className="report-panel report-notice" aria-labelledby="unavailable-heading">
             <h2 id="unavailable-heading">Report unavailable</h2>
@@ -187,9 +185,11 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
             {gap > 0 && <p className="panel-empty"><strong>Possible partial data.</strong> {gap} consecutive days have no spending records before filters. Check card statements for missing purchases.</p>}
           </>
         )}
-        {report.status === "ready" && (
-          <div className="dashboard__details">
-            <SpendingBreakdown
+        <OverviewPanels spending={original.status === "ready" ? original.netBudgetSpendingMinor : undefined}
+          panels={{
+            summary: <MonthlySummary flow={cashFlow} filtered={hasFilters} spending={original.status === "ready" ? original.netBudgetSpendingMinor : undefined} previous={original.status === "ready" ? original.previousSpending : undefined} />,
+            insights: report.status === "ready" && <SpendingInsights month={report.month} rows={report.contributions.net} flow={cashFlow} />,
+            category: report.status === "ready" && <SpendingBreakdown
               filter="category" month={report.month}
               id="category-subtotals-heading"
               title="Spending by category"
@@ -197,8 +197,8 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
               emptyMessage="No net spending for this selection."
               items={categoryTotals(report.contributions.net)}
               totalMinor={report.netBudgetSpendingMinor}
-            />
-            <SpendingBreakdown
+            />,
+            card: report.status === "ready" && <SpendingBreakdown
               filter="card" month={report.month}
               id="card-subtotals-heading"
               title="Spending by card"
@@ -206,13 +206,10 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
               emptyMessage="No net spending for this selection."
               items={netCardTotals(report.contributions.net)}
               totalMinor={report.netBudgetSpendingMinor}
-            />
-          </div>
-        )}
-        <div className="mt-4 grid grid-cols-1 gap-[1.1rem]">
-          <CheckingAccount flow={cashFlow} sample={original.source === "fixture"} charges={original.status === "ready" ? original.contributions.gross : []} />
-          {report.status === "ready" && (
-            <section className="report-panel dashboard__transactions min-w-0" aria-labelledby="contributions-heading">
+            />,
+            budgets: original.status !== "unavailable" && <BudgetPanel totals={categoryTotals(rows)} />,
+            checking: <CheckingAccount flow={cashFlow} sample={original.source === "fixture"} charges={original.status === "ready" ? original.contributions.gross : []} />,
+            transactions: report.status === "ready" && <section className="report-panel dashboard__transactions min-w-0" aria-labelledby="contributions-heading">
               <BreakdownHeading month={report.month} />
               <ContributionList
                 title="Net budget spending"
@@ -221,9 +218,9 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
                 initialOpen={report.contributions.net.length > 0}
                 net
               />
-            </section>
-          )}
-        </div>
+            </section>,
+          }}
+        />
       </main>
     </>
   );

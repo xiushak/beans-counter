@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { displayAmount, displayDay } from "@/lib/format";
+import { TransactionTimestamp } from "@/components/transactions/transaction-metadata";
+import { displayAmount } from "@/lib/format";
 import type { RefundLink } from "@/lib/transactions/refund-links";
 
 export function RefundLinks({ links }: { links?: RefundLink[] }) {
@@ -12,7 +13,7 @@ export function RefundLinks({ links }: { links?: RefundLink[] }) {
         return <li key={key}>
           <strong>{link.relation}</strong> · {link.confidence}<br />
           <Link className="underline" href={`/transactions/${key}`} prefetch={false} target="_blank" rel="noopener noreferrer">
-            {merchant} · {displayDay(date)} · {displayAmount(amountMinor)}
+            {merchant} · <TransactionTimestamp date={date} /> · {displayAmount(amountMinor)}
             <span className="sr-only"> (opens in a new tab)</span>
           </Link>
         </li>;

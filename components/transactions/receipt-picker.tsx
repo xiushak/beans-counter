@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TransactionTimestamp } from "@/components/transactions/transaction-metadata";
 import { displayAmount, displayDay } from "@/lib/format";
 import type { CreditChoice } from "@/lib/transactions/reimbursement-data";
 import styles from "./receipt-picker.module.css";
@@ -30,7 +31,7 @@ export function ReceiptPicker({ choices, onAdd }: {
     <small role="status">{matches.length ? matches.length === 1 ? "1 eligible match" : matches.length + " eligible matches" : "No matches. Try another source or enter the amount manually."}</small>
     <div className={styles.results} role="group" aria-label="Matching receipts">
       {matches.map(row => <button key={row.id} type="button" onClick={() => { onAdd(row); setQuery(""); }}>
-        <span>{row.merchant}<small>{row.card} · {displayDay(row.date)} · {row.id.slice(-5)}</small></span>
+        <span>{row.merchant}<small>{row.card} · <TransactionTimestamp date={row.date} /> · {row.id.slice(-5)}</small></span>
         <strong>{displayAmount(-row.amountMinor)}
           {row.availableMinor !== undefined && <small>{displayAmount(row.availableMinor)} available</small>}</strong>
       </button>)}

@@ -1,3 +1,4 @@
+import { PrivacyToggle } from "./privacy-toggle";
 import { ThemePicker } from "@/lib/themes/provider";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -18,6 +19,7 @@ export function WorkspaceNav({ current, sessionControl }: {
   sessionControl?: ReactNode;
 }) {
   return (
+    <>
     <header className="workspace-header">
       <div className="dashboard-frame workspace-header__bar">
         <Link href="/" className="workspace-brand" prefetch={false}>
@@ -41,5 +43,7 @@ export function WorkspaceNav({ current, sessionControl }: {
         ))}
       </nav>
     </header>
+    {current !== "/settings" && <PrivacyToggle key={current} />}
+    </>
   );
 }

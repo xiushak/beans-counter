@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { TransactionTimestamp } from "@/components/transactions/transaction-metadata";
 import { displayAmount, displayDay } from "@/lib/format";
 import type { SubscriptionData } from "@/lib/planning/subscriptions";
 import type { SubscriptionChange } from "@/lib/workbook/schema";
@@ -202,7 +203,7 @@ function History({ name, data, save }: { name: string; data: SubscriptionData; s
     normalize([t.merchant, t.card, t.date, displayAmount(t.amountMinor)].join(" ")).includes(normalize(query))) : [];
   function entry(t: SubscriptionData["transactions"][number]) {
     const included = ids.has(t.id);
-    const label = [displayDay(t.date), t.timeEt, t.merchant, t.card].filter(Boolean).join(" · ");
+    const label = <><TransactionTimestamp date={t.date} timeEt={t.timeEt} /> · {[t.merchant, t.card].filter(Boolean).join(" · ")}</>;
     return <li className={styles.row} key={t.id}>
       {data.revision ? <a href={"/transactions/" + t.key}>{label}</a> : <span>{label}</span>}
       <strong>{displayAmount(t.amountMinor)}</strong>

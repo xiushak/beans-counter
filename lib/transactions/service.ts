@@ -63,7 +63,7 @@ export async function readRefundRows(accessToken: string) {
   return result.ok ? result.ranges[0] : [];
 }
 
-export async function getTransactionsForOwner(params: URLSearchParams): Promise<
+export async function getTransactionsForOwner(params: URLSearchParams, pageSize?: number): Promise<
   TransactionFailure | { kind: "list"; list: TransactionList; filters: NonNullable<ReturnType<typeof parseTransactionFilters>> }
 > {
   const source = await getOwnerWorkbookSource();
@@ -74,7 +74,7 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
   try {
     if (source.kind === "fixture") {
       const rows = filters.deleted ? [] : parseTransactions(transactionFixture);
-      return { kind: "list", list: { source: source.kind, ...filterTransactions(rows, filters) }, filters };
+      return { kind: "list", list: { source: source.kind, ...filterTransactions(rows, filters, pageSize) }, filters };
     }
 
     const tabs = readTransactionTabs(source);
@@ -85,7 +85,7 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
     if (!deletions) return { kind: "unavailable" };
     if (filters.deleted) {
       const canRestore = hasDeletedTransactions(deletions) && (await readEditingAccess(source, tabs)).kind === "ready";
-      const list = filterDeletedTransactions(deletions, snapshot?.transactions ?? [], filters, canRestore);
+      const list = filterDeletedTransactions(deletions, snapshot?.transactions ?? [], filters, canRestore, pageSize);
       return { kind: "list", list: { source: source.kind, ...list }, filters };
     }
 
@@ -114,7 +114,7 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
               const tx=byId.get(entry.id);
               if(tx && entry.batch)tx.summary.status="Assumed settled";
             }
-            const visible=new Set(filterTransactions(rows,filters).items.map(x=>x.key));
+            const visible=new Set(filterTransactions(rows, filters, pageSize).items.map(x=>x.key));
             return rows.flatMap(tx=>{
             const id=tx.cells[11], state=paymentState(tx.summary);
             if(!visible.has(tx.summary.key)||!state||state==="settled"||state==="assumed"||typeof id!=="string"||byId.get(id)!==tx)return [];
@@ -123,7 +123,7 @@ export async function getTransactionsForOwner(params: URLSearchParams): Promise<
           });}).catch(()=>undefined);
       }
     }
-    return {kind:"list",list:{source:source.kind,...filterTransactions(rows,filters),candidates,previous},filters};
+    return {kind:"list",list:{source:source.kind,...filterTransactions(rows, filters, pageSize),candidates,previous},filters};
   } catch {
     return { kind: "unavailable" };
   }

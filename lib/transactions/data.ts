@@ -1,4 +1,4 @@
-import {coverageFor, settlementPageSize} from "./coverage";
+import { coverageFor } from "./coverage";
 import { categoryGroups, categoryMatcher, childKey, parseChild } from "../reports/category-filters";
 import { createHash } from "node:crypto";
 import { transactionIdFromEmail } from "./category-overrides";
@@ -21,7 +21,7 @@ export const CANONICAL_HEADER = [
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 const SHEETS_UNIX_EPOCH = 25_569;
-const PAGE_SIZE = settlementPageSize;
+
 const SINGLE_FILTER_KEYS = ["q", "month", "from", "to", "page", "deleted"] as const;
 const IDENTITY_COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14] as const;
 
@@ -194,7 +194,7 @@ export function indexTransactionsById(transactions: readonly ParsedTransaction[]
 }
 
 export function filterTransactionRows<T extends { summary?: TransactionSummary; memo?: string; transactionId?: string }>(
-  transactions: readonly T[], filters: TransactionFilters,
+  transactions: readonly T[], filters: TransactionFilters, pageSize = 30,
 ) {
   const q = filters.q.toLowerCase();
   const cards = new Set(filters.card);
@@ -213,14 +213,14 @@ export function filterTransactionRows<T extends { summary?: TransactionSummary; 
     return !q || [summary.merchant, summary.card, summary.cardEnding, summary.type, summary.status,
       summary.category, summary.subcategory, summary.tags, memo, transactionId].some((value) => value?.toLowerCase().includes(q));
   }).sort((a, b) => (b.summary?.date ?? "").localeCompare(a.summary?.date ?? ""));
-  const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
   const page = Math.min(filters.page, pageCount);
-  const start = (page - 1) * PAGE_SIZE;
+  const start = (page - 1) * pageSize;
   const facets = (values: (string | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))].sort();
 
   return {
     coverage:coverageFor(matches.flatMap(row=>row.summary?[row.summary]:[])),
-    rows: matches.slice(start, start + PAGE_SIZE),
+    rows: matches.slice(start, start + pageSize),
     total: matches.length,
     page,
     pageCount,
@@ -231,8 +231,8 @@ export function filterTransactionRows<T extends { summary?: TransactionSummary; 
   };
 }
 
-export function filterTransactions(transactions: readonly ParsedTransaction[], filters: TransactionFilters) {
-  const { rows, ...pagination } = filterTransactionRows(transactions, filters);
+export function filterTransactions(transactions: readonly ParsedTransaction[], filters: TransactionFilters, pageSize?: number) {
+  const { rows, ...pagination } = filterTransactionRows(transactions, filters, pageSize);
   return { ...pagination, items: rows.map(({ summary }) => summary) };
 }
 

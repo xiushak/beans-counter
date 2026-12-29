@@ -269,3 +269,13 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.resultLink[data-compact="true"] {
+  padding-block: .3rem;
+  gap: .25rem .6rem;
+}
+
+.resultLink[data-compact="true"] > div {
+  gap: 0;
+  line-height: 1.3;
+}

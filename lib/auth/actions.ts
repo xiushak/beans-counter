@@ -1,5 +1,7 @@
 "use server";
 
+import { cookies } from "next/headers";
+import { landing } from "../preferences/display";
 import { redirect } from "next/navigation";
 import { getOwnerAuthConfig, signIn, signOut } from "./config";
 import { getOwnerSession } from "./session";
@@ -7,7 +9,7 @@ import { usesLiveSheets } from "./sheets-grant";
 
 export async function signInAsOwner(): Promise<void> {
   if (!getOwnerAuthConfig()) redirect("/sign-in");
-  await signIn("google", { redirectTo: "/" });
+  await signIn("google", { redirectTo: landing((await cookies()).get("beans-home")?.value) });
 }
 
 export async function signOutOwner(): Promise<void> {

@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { pageSize } from "@/lib/preferences/display";
 import { PaymentCoverage } from "@/components/transactions/payment-coverage";
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
 import { Choices } from "@/components/filter-choices";
@@ -5,12 +7,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { RestoreDeletedTransaction } from "@/components/transactions/restore-deleted-transaction";
-import { TransactionDialogProvider, TransactionOptions } from "@/components/transactions/transaction-dialog";
-import { TransactionCategory, TransactionTimestamp } from "@/components/transactions/transaction-metadata";
+import { TransactionDialogProvider } from "@/components/transactions/transaction-dialog";
+import { TransactionResultLink, TransactionResults } from "./transaction-results";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { getTransactionsForOwner } from "@/lib/transactions/service";
-import type { TransactionFilters, TransactionSummary } from "@/lib/transactions/types";
-import { displayAmount, displayCard } from "@/lib/format";
+import type { TransactionFilters } from "@/lib/transactions/types";
 import styles from "./transactions.module.css";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -29,23 +30,6 @@ function options(values: string[], selected: string[]) {
   return [...new Set([...values, ...selected])];
 }
 
-function TransactionResultLink({ transaction }: { transaction: TransactionSummary }) {
-  return <Link className={styles.resultLink} href={`/transactions/${transaction.key}`} prefetch={false}>
-    <div className={styles.resultMain}>
-      <strong>{transaction.merchant}</strong>
-      <span>{displayCard(transaction.card, transaction.cardEnding)}</span>
-    </div>
-    <div className={styles.resultSecondary}>
-      <TransactionCategory category={transaction.category} subcategory={transaction.subcategory} />
-      <TransactionTimestamp date={transaction.date} timeEt={transaction.timeEt} />
-    </div>
-    <div className={styles.resultAmount}>
-      <strong>{displayAmount(transaction.amountMinor)}</strong>
-      <span>{transaction.status ?? transaction.type}</span>
-    </div>
-  </Link>;
-}
-
 export default function TransactionsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Suspense fallback={<main className={styles.page}><BeansproutLoading label="Loading transactions…" animation="curled" /></main>}>
@@ -60,7 +44,7 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
     if (Array.isArray(value)) value.forEach((entry) => params.append(key, entry));
     else if (value !== undefined) params.append(key, value);
   }
-  const result = await getTransactionsForOwner(params);
+  const result = await getTransactionsForOwner(params, pageSize((await cookies()).get("beans-size")?.value));
   if (result.kind === "signed-out") redirect("/sign-in");
 
   const deleted = params.get("deleted") === "1";
@@ -122,7 +106,9 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
               <h2>{result.list.total} {result.list.total === 1 ? "result" : "results"}</h2>
               {result.filters.month && <p className={styles.muted}>Month: {result.filters.month}</p>}
             </div>
-            {result.list.total ? <ul className={styles.results}>
+            {result.list.total ? !deleted ? (
+              <TransactionResults key={JSON.stringify(result.filters)} items={result.list.items} />
+            ) : <ul className={styles.results}>
               {result.list.deletedItems?.map((transaction) => <li key={transaction.transactionId} className={styles.resultRow}>
                 {transaction.summary ? <TransactionResultLink transaction={transaction.summary} /> :
                   <div className={`${styles.resultMain} px-1 py-3`}>
@@ -130,10 +116,6 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
                     <span className={styles.muted}>{transaction.transactionId}</span>
                   </div>}
                 <RestoreDeletedTransaction key={transaction.revision} {...transaction} />
-              </li>)}
-              {!deleted && result.list.items.map((transaction) => <li key={transaction.key} className={styles.resultRow}>
-                <TransactionResultLink transaction={transaction} />
-                <TransactionOptions transactionKey={transaction.key} merchant={transaction.merchant} />
               </li>)}
             </ul> : <p className={styles.muted}>No transactions match these filters.</p>}
             {result.list.pageCount > 1 && <nav aria-label="Transaction pages" className={styles.pagination}>

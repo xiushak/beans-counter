@@ -1,9 +1,9 @@
 type Item = { key: string; label: string; amountMinor: number };
 
-export function spendingSlices(items: Item[], total: number) {
+export function spendingSlices(items: Item[], total: number, threshold = 3) {
   const ranked = [...items].sort((a, b) => b.amountMinor - a.amountMinor);
   const valid = total > 0 && ranked.every(item => item.amountMinor >= 0);
-  const small = valid ? ranked.filter(item => item.amountMinor / total < .03) : [];
+  const small = valid ? ranked.filter(item => item.amountMinor * 100 / total < threshold) : [];
   const group = small.length >= 2 ? small : [];
   const rows = ranked.slice(0, ranked.length - group.length);
   const other = { key: "group:other", label: "Other", amountMinor: group.reduce((n, item) => n + item.amountMinor, 0) };

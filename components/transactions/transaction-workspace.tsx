@@ -1,11 +1,12 @@
 "use client";
 
+import { TransactionVisibility } from "./visibility";
 import { PaymentForm } from "./payment-form";
 import { SplitForm } from "./split-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
-import { displayAmount, displayCard, displayDay } from "@/lib/format";
+import { displayAmount, displayCard } from "@/lib/format";
 import type { TransactionDetail } from "@/lib/transactions/types";
 import styles from "@/app/transactions/transactions.module.css";
 import dialogStyles from "./transaction-dialog.module.css";
@@ -73,11 +74,12 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
             </div>
           </>}
         </dl>
+        {!deletion?.deleted && <TransactionVisibility transactionKey={transaction.key} />}
         {!deletion?.deleted && transaction.reimbursementRelated?.map(related => (
           <p key={related.key}>{transaction.type === "Credit" ? "Allocated to" : "Allocated from"}{" "}
             <Link className="underline" target="_blank" rel="noopener noreferrer" prefetch={false}
               href={`/transactions/${related.key}`}>
-              {related.merchant} · {displayDay(related.date)} · {displayAmount(related.amountMinor)}
+              {related.merchant} · <TransactionTimestamp date={related.date} /> · {displayAmount(related.amountMinor)}
               <span className="sr-only"> (opens in a new tab)</span>
             </Link>
           </p>

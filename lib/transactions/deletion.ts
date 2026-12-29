@@ -63,14 +63,14 @@ export function isTransactionDeleted(deletions: TransactionDeletions, transactio
 }
 
 export function filterDeletedTransactions(deletions: TransactionDeletions, transactions: readonly ParsedTransaction[],
-  filters: TransactionFilters, canRestore: boolean) {
+  filters: TransactionFilters, canRestore: boolean, pageSize?: number) {
   const byId = indexTransactionsById(transactions);
   const records = [...deletions.rows].flatMap(([transactionId, { deleted, revision }]) => {
     if (!deleted) return [];
     const transaction = byId.get(transactionId);
     return [{ transactionId, revision, canRestore, summary: transaction?.summary, memo: transaction?.memo }];
   });
-  const { rows, ...pagination } = filterTransactionRows(records, filters);
+  const { rows, ...pagination } = filterTransactionRows(records, filters, pageSize);
   return {
     ...pagination,
     items: rows.flatMap(({ summary }) => summary ? [summary] : []),

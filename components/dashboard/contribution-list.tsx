@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+import { useDisplayPreferences } from "@/components/display-preferences";
+import { HiddenRowsToggle } from "@/components/transactions/visibility";
 import { TransactionOptions } from "@/components/transactions/transaction-dialog";
 import { TransactionCategory, TransactionTimestamp } from "@/components/transactions/transaction-metadata";
 import { displayAmount } from "@/lib/format";
@@ -11,6 +16,10 @@ export function ContributionList({ title, rows, amountMinor, initialOpen = false
   initialOpen?: boolean;
   net?: boolean;
 }) {
+  const { hiddenTransactions, compact } = useDisplayPreferences();
+  const [show, setShow] = useState(false);
+  const hidden = new Set(hiddenTransactions);
+  const count = rows.filter(row => row.transactionKey && hidden.has(row.transactionKey)).length;
   const hasActions = rows.some(({ transactionKey }) => transactionKey);
   return (
     <details className="contributions" open={initialOpen}>
@@ -22,10 +31,11 @@ export function ContributionList({ title, rows, amountMinor, initialOpen = false
         <span className="contributions__total">{displayAmount(amountMinor)}</span>
         <span className="contributions__chevron" aria-hidden="true" />
       </summary>
+      <HiddenRowsToggle count={count} show={show} onChange={setShow} />
       {rows.length === 0 ? (
         <p className="panel-empty">No contributing transactions.</p>
       ) : (
-        <table className={styles.table}>
+        <table className={styles.table} data-compact={compact}>
           <caption className="sr-only">Transactions contributing to {title.toLowerCase()}</caption>
           <thead>
             <tr>
@@ -39,6 +49,8 @@ export function ContributionList({ title, rows, amountMinor, initialOpen = false
           </thead>
           <tbody>
             {rows.map((row) => {
+              const concealed = row.transactionKey && hidden.has(row.transactionKey);
+              if (concealed && !show) return null;
               const category = (net || row.category || row.subcategory || row.transactionKey)
                 ? <TransactionCategory category={row.category} subcategory={row.subcategory} />
                 : null;
@@ -47,7 +59,7 @@ export function ContributionList({ title, rows, amountMinor, initialOpen = false
               return (
                 <tr key={row.key}>
                   <th scope="row">
-                    {row.label}
+                    {row.label}{concealed && <small> · Hidden</small>}
                     {(row.type || status) && <span className={styles.secondary}>
                       {[row.type, status].filter(Boolean).join(" · ")}
                     </span>}
