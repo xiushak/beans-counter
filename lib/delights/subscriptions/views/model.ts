@@ -1,7 +1,7 @@
 import { reconcile, type Entry } from "../../../planning/reconciliation";
 import { nextOccurrence } from "../../../planning/recurrence";
 import { displayAmount } from "../../../format";
-import { directions, isChoice, suggestedFrequency } from "../../../planning/schedule";
+import { annualAmount, directions, isChoice, suggestedFrequency } from "../../../planning/schedule";
 import type { SubscriptionData } from "../../../planning/subscriptions";
 
 export type Bill = SubscriptionData["bills"][number];
@@ -68,9 +68,7 @@ export const growthNotes = {
 };
 
 export function yearlyCost(bill: Bill) {
-  const frequency = suggestedFrequency(bill.frequency);
-  if (!frequency || frequency === "Once" || bill.amount === null) return null;
-  return bill.amount * ({ Weekly: 52, "Every 2 weeks": 26, Monthly: 12, Quarterly: 4, Yearly: 1 })[frequency];
+  return bill.amount === null ? null : annualAmount(bill.amount, bill.frequency);
 }
 
 export function scheduleTotal(bills: Bill[], value: (bill: Bill) => number | null) {

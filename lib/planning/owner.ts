@@ -29,6 +29,7 @@ export async function getSubscriptionsForOwner() {
       ]),
       cards: ["Sample card"], dismissals: [], canDismiss: true, links: [], prepared: true, revision: "",
       transactions: transactionChoices([...transactionFixture,
+        [46316, "", "Sample card", "", "Sample music", "Charge", 8.99, "Posted", "", "", "", "music-earlier"],
         [46347, "", "Sample card", "", "Sample music", "Charge", 9.99, "", "", "", "", "music"],
         [46345, "", "Sample card", "", "Sample internet", "Charge", 42, "", "", "", "", "internet"],
       ], () => false, true),

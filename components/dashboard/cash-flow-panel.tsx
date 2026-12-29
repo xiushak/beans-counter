@@ -7,7 +7,8 @@ import { Trend } from "./trend";
 import { CheckingTools } from "./checking-tools";
 import { isIncome } from "@/lib/planning/checking-summary";
 import { cardReserves } from "@/lib/planning/card-forecast";
-import type { ReportContribution } from "@/lib/reports/types";
+import { SpendingChanges } from "./spending-changes";
+import type { MonthComparison, ReportContribution } from "@/lib/reports/types";
 import styles from "./cash-flow.module.css";
 
 const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -143,7 +144,9 @@ function Forecast({ flow, charges, sample }: { flow: ForecastData; charges: Repo
   );
 }
 
-export function MonthlySummary({ flow, spending, filtered, previous }: { flow: CashFlow | null; spending?: number; filtered: boolean; previous?: number }) {
+export function MonthlySummary({ flow, spending, filtered, previous, comparison }: {
+  flow: CashFlow | null; spending?: number; filtered: boolean; previous?: number; comparison?: MonthComparison;
+}) {
   const { income, surplus } = checkingSummary(flow?.actual.events ?? [], spending);
   return <>
     <section className={`report-panel ${styles.panel}`} aria-labelledby="monthly-flow">
@@ -158,6 +161,8 @@ export function MonthlySummary({ flow, spending, filtered, previous }: { flow: C
         <div><dt>Savings rate</dt><dd>{income && surplus !== null ? (100 * surplus / income).toFixed(1) + "%" : "—"}</dd><small>Share of income</small></div>
       </dl>
       {income === null && <p className={styles.notice}>No recognized income recorded. Savings are unavailable.</p>}
+      {comparison ? <SpendingChanges key={comparison.current.month} comparison={comparison} /> :
+        spending !== undefined && <p className={styles.foot}>Matching days need spending records in both months.</p>}
       {previous !== undefined && spending !== undefined && <p className={styles.foot}>Spending vs. prior full calendar month · {displayAmount(spending - previous)} ({displayAmount(previous)} previously)</p>}
       {flow && flow.actual.incoming > 0 && <details>
         <summary>Income and other deposits</summary>

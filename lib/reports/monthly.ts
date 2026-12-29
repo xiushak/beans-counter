@@ -1,3 +1,5 @@
+import { chartToday } from "../charts/ranges";
+import { comparisonDays } from "./comparison";
 import { isIncome } from "../planning/checking-summary";
 import { categoryMatcher, categoryName } from "./category-filters";
 import { displayCard } from "../format";
@@ -220,7 +222,7 @@ export function buildMonthlyReport(
     }];
   });
 
-  const net = netRows.filter((row) => row.date.startsWith(month)).flatMap(({ cells, date, index }) => {
+  const contributions = (rows: typeof netRows) => rows.flatMap(({ cells, date, index }) => {
     // The sheet has already applied the refund rules and replaced any ready splits.
     const amountMinor = amountInMinorUnits(cells[12]);
     if (amountMinor === 0) return [];
@@ -245,24 +247,46 @@ export function buildMonthlyReport(
       category,
       subcategory: subcategory || (isFullSource ? detail.subcategory : undefined),
       ...(detail ? { transactionKey: detail.key, timeEt: detail.timeEt } : {}),
-      ...(typeof cells[13] === "string" && cells[3] === "Withdrawal" ? { transactionKey: cells[13] } : {}),
+      ...(typeof cells[13] === "string" && (cells[3] === "Withdrawal" || cells[3] === "Manual") ? { transactionKey: cells[13] } : {}),
       amountMinor,
     }];
   });
 
   const [year, number] = month.split("-").map(Number);
   const prior = new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
+  const selectedRows = netRows.filter(row => row.date.startsWith(month));
+  const net = contributions(selectedRows);
   const previousRows = netRows.filter(row => row.date.startsWith(prior));
   const previousSpending = previousRows.length
     ? previousRows.reduce((total, row) => sumMinor(total, amountInMinorUnits(row.cells[12])), 0) : undefined;
   const asOfDate = dates.filter((date) => date.startsWith(month)).sort().at(-1) ?? null;
   const newestFirst = (a: { date: string }, b: { date: string }) => b.date.localeCompare(a.date);
 
+  const days = comparisonDays(month, chartToday(now));
+  const inRange = (row: { date: string }) => Number(row.date.slice(-2)) <= days;
+  function periodSummary(period: string, rows: typeof net) {
+    return { month: period, rows: rows.sort(newestFirst), total: rows.reduce((sum, row) => sumMinor(sum, row.amountMinor), 0) };
+  }
+
+  // Test original rows first. A recorded zero is different from a period with no evidence.
+  let comparison;
+  if (selectedRows.some(inRange) && previousRows.some(inRange)) {
+    try {
+      comparison = {
+        days,
+        current: periodSummary(month, net.filter(inRange)),
+        prior: periodSummary(prior, contributions(previousRows.filter(inRange))),
+      };
+    } catch {
+      // Invalid display metadata on a prior row should not hide this month's ledger.
+    }
+  }
   return {
     status: asOfDate ? "ready" : "empty",
     month,
     availableMonths,
     previousSpending,
+    comparison,
     currency: "USD",
     source,
     asOfDate,

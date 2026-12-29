@@ -32,8 +32,8 @@ const ranges = ["'Bills & Subscriptions'!A6:J200", "'Bills & Subscriptions'!L6:V
 export function transactionChoices(rows: Parameters<typeof parseTransactions>[0], deleted: (id: string) => boolean, fixture = false) {
   return [...indexTransactionsById(parseTransactions(rows), fixture)].flatMap(([id, entry]) => {
     if (!entry || deleted(id)) return [];
-    const { date, merchant, type, card, amountMinor, key, timeEt } = entry.summary;
-    return [{ id, date, merchant, type, card, amountMinor, key, timeEt }];
+    const { date, merchant, type, card, amountMinor, key, timeEt, status } = entry.summary;
+    return [{ id, date, merchant, type, card, amountMinor, key, timeEt, status }];
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 

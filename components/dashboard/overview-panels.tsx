@@ -2,12 +2,13 @@
 
 import { Fragment, type ReactNode } from "react";
 import { useDisplayPreferences } from "@/components/display-preferences";
+import { budgetsForMonth } from "@/lib/preferences/budgets";
 import type { Panel } from "@/lib/preferences/display";
 import { displayAmount } from "@/lib/format";
 
-export function OverviewPanels({ spending, panels }: { spending?: number; panels: Record<Panel, ReactNode> }) {
+export function OverviewPanels({ month, spending, panels }: { month: string; spending?: number; panels: Record<Panel, ReactNode> }) {
   const { order, hidden, limit, budgets } = useDisplayPreferences();
-  const visible = order.filter(id => panels[id] && !hidden.includes(id) && (id !== "budgets" || budgets.length));
+  const visible = order.filter(id => panels[id] && !hidden.includes(id) && (id !== "budgets" || budgetsForMonth(budgets, month).length));
   return <>
     {limit > 0 && spending !== undefined && spending >= limit &&
       <p className="report-panel mt-4" role="status">

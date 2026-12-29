@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useDisplayPreferences } from "@/components/display-preferences";
-import { budgetProgress } from "@/lib/preferences/budgets";
+import { budgetProgress, budgetsForMonth } from "@/lib/preferences/budgets";
 import { displayAmount } from "@/lib/format";
 
-export function BudgetPanel({ totals }: { totals: { label: string; amountMinor: number }[] }) {
+export function BudgetPanel({ totals, month }: { month: string; totals: { label: string; amountMinor: number }[] }) {
   const { budgets } = useDisplayPreferences();
   return <section className="report-panel grid gap-4" aria-labelledby="budget-heading">
     <div className="report-panel__heading">
@@ -13,7 +13,7 @@ export function BudgetPanel({ totals }: { totals: { label: string; amountMinor: 
       <Link href="/settings#budgets" className="report-panel__link">Edit budgets</Link>
     </div>
     <p>Full month’s net spending before filters</p>
-    {budgetProgress(budgets, totals).map(({ category, limit, spent, remaining }) =>
+    {budgetProgress(budgetsForMonth(budgets, month), totals).map(({ category, limit, spent, remaining }) =>
       <div key={category} className="grid min-w-0 gap-1">
         <div className="flex flex-wrap justify-between gap-2">
           <strong className="break-words min-w-0">{category}</strong>
