@@ -1,6 +1,19 @@
 # Payment adjustments and final receipts
 
-## Rollout
+## Existing local and production workbooks
+
+Both workbooks have the payment schema. Skip the setup function when Payment Adjustments A1:K1 is present and the Budget Data A6 formula references both A2:D5001 and F2:I5001 on that tab. If only one check passes, stop and compare the formula and headers with a backup before repairing the mismatch.
+
+Local is a separate test ledger. Match the schema and formulas, not the records. Keep local Gmail triggers off. Do not copy production receipts, balances, manual decisions, script properties, sync checkpoints or health timestamps. A blank Import Health row means unknown status. Resolve tab IDs by title in each workbook, especially Refund Links and Subscription Links.
+
+### Local verification
+
+1. Verify the local target and make a private backup. Check Import Health, Sync State, Sync History, Transaction Memos and Payment Adjustments. Transaction Reimbursements E1 should read Reimbursement Credit ID.
+2. Check that Checking Cash Flow has room for 5,050 rows and that the forecast includes planned entries through row 5006. Open a Budget Data monthly row link and confirm it leads to the local file.
+3. Compare unique transaction IDs and original amounts before and after. A valid pending refund should reduce net spending once, leaving gross charges unchanged. Split allocations can produce more spending rows than charges.
+4. Use a synthetic local card charge to test a manual edit and Restore automatic. Check the transaction detail and both reporting ranges. Restore the test record afterward. Schema alignment alone does not establish that an importer ran.
+
+## First rollout on an unmigrated workbook
 
 1. Deploy the companion Beans Counter payment editor first. It stays hidden without the tab and formula. Deploy sync main next. No bank integration, statement upload or separate trigger is required.
 2. In a private workbook copy with a separately bound test project, use synthetic data and keep triggers off. Run budgetEnablePayments once in the script editor. It checks the mailbox, bound workbook and existing Budget Data A6 structure. Compare A6:Q, AH6:AW and S6:AE before and after, including a pending credit and a split. Test a manual edit, then a receipt, then Automatic. Check gross, net, detail, review, and original monthly input. Do not run a live Gmail sync against the copy.
