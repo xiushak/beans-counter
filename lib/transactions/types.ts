@@ -36,6 +36,9 @@ export type TransactionCategoryEditor =
   | { kind: "unidentified" | "unavailable" | "connect" };
 
 export type TransactionDetail = TransactionSummary & {
+  auditEvents?: import("./timeline").TimelineEvent[];
+  manual?: import("../workbook/schema").ManualEntry;
+  manualCategories?: RuleCategory[];
   payment?: import("./payment").PaymentEditor;
   refundEditor?: import("./refund-edit").RefundEditor;
   refundLinks?: RefundLink[];
@@ -70,6 +73,7 @@ export type TransactionFilters = {
 };
 
 export type TransactionList = {
+  manualCategories?: RuleCategory[];
   previous?: import("./month-settlement").MonthPreview;
   coverage?: ReturnType<typeof import("./coverage").coverageFor>;
   candidates?: (TransactionSummary & import("./payment").Settlement)[];

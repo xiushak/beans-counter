@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { pageSize } from "@/lib/preferences/display";
+import { ManualExpense } from "@/components/transactions/manual-expense";
 import { PaymentCoverage } from "@/components/transactions/payment-coverage";
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
 import { Choices } from "@/components/filter-choices";
@@ -75,6 +76,7 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
         </div>}
         {result.kind === "list" && <>
           {result.list.source === "fixture" && <p className={styles.notice}>Sample transactions</p>}
+          {!deleted && result.list.source === "sheets" && <ManualExpense categories={result.list.manualCategories ?? []} />}
           <form className={`${styles.panel} ${styles.filters}`} action="/transactions" method="get" aria-label="Filter transactions">
             <label className={styles.searchField}>Search
               <input type="search" name="q" maxLength={150} defaultValue={result.filters.q}
@@ -107,7 +109,7 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
               {result.filters.month && <p className={styles.muted}>Month: {result.filters.month}</p>}
             </div>
             {result.list.total ? !deleted ? (
-              <TransactionResults key={JSON.stringify(result.filters)} items={result.list.items} />
+              <TransactionResults live={result.list.source === "sheets"} key={JSON.stringify(result.filters)} items={result.list.items} />
             ) : <ul className={styles.results}>
               {result.list.deletedItems?.map((transaction) => <li key={transaction.transactionId} className={styles.resultRow}>
                 {transaction.summary ? <TransactionResultLink transaction={transaction.summary} /> :
@@ -115,7 +117,9 @@ async function OwnerTransactions({ searchParams }: { searchParams: SearchParams 
                     <strong>Transaction details unavailable</strong>
                     <span className={styles.muted}>{transaction.transactionId}</span>
                   </div>}
-                <RestoreDeletedTransaction key={transaction.revision} {...transaction} />
+                {transaction.transactionId.startsWith("manual-")
+                  ? <Link href={`/transactions/${transaction.summary?.key}`} className={styles.textLink}>Review and restore</Link>
+                  : <RestoreDeletedTransaction key={transaction.revision} {...transaction} />}
               </li>)}
             </ul> : <p className={styles.muted}>No transactions match these filters.</p>}
             {result.list.pageCount > 1 && <nav aria-label="Transaction pages" className={styles.pagination}>
