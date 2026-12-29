@@ -1,5 +1,7 @@
 "use client";
 
+import { BulkEditor } from "@/components/bulk-editor";
+
 import { ThemeImage } from "@/lib/themes/provider";
 import { BeansproutLine } from "@/lib/delights/beansprout-line";
 import { ReviewDetective } from "@/lib/delights/contextual/review-detective";
@@ -42,7 +44,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
   if (queue.status === "unavailable") {
     return (
       <section className={`report-panel ${styles.queue}`}>
-        <h2>Review queue unavailable</h2>
+        <h2 id="card-review">Review queue unavailable</h2>
         <p className="report-panel__description">The workbook queue could not be read. <Link className="underline" href="/" prefetch={false}>Check your Google Sheets connection</Link>.</p>
         {refreshButton}
       </section>
@@ -131,7 +133,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
       <section className={`report-panel ${styles.queue}`}>
         <div className={styles.queueHeading}>
           <div>
-            <h2>Transaction review queue</h2>
+            <h2 id="card-review">Transaction review queue</h2>
             <p className="report-panel__description">{queue.source === "fixture" && "Sample workbook · "}{queue.items.length} items{hasJournal && ` · ${queue.items.length - totalRecorded} awaiting a decision`}</p>
           </div>
           {showPeek && (
@@ -164,6 +166,7 @@ export function ReviewPanel({ queue }: { queue: ReviewQueue }) {
           </div>
         )}
         <p role="status" className="text-sm empty:sr-only">{submitting !== null ? "Submitting decision…" : message}</p>
+        {canRecord && <BulkEditor reviews={items.filter(row => !row.hasPending).map(row => row.item)} />}
         {items.length ? <div className={styles.items}>
           {items.map(({ item, itemKey, key, draft, hasPending, transactionKey }) => (
             <details key={key} className="contributions" onToggle={event => {

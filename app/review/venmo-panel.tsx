@@ -1,5 +1,7 @@
 "use client";
 
+import { BulkEditor } from "@/components/bulk-editor";
+
 import { CategoryFields, InlineCategoryForm, useCategoryChoices } from "@/components/category-selection";
 import type { RuleCategory } from "@/lib/review/merchant-rules";
 import { useRef, useState, useTransition } from "react";
@@ -35,6 +37,7 @@ export function VenmoPanel({ queue, writable, categories }: { categories: RuleCa
       <summary className="cursor-pointer">Review payments, newest first</summary>
       <input className="my-3 w-full rounded border p-2" aria-label="Filter Venmo" placeholder="Search name, memo, direction or date"
         disabled={busy} value={filter} onChange={e => setFilter(e.target.value)} />
+      {writable && <BulkEditor venmo={items} categories={options} />}
       {!items.length && <p>No matching payments.</p>}
       {items.map(item => <article key={item.row} className="grid gap-2 border-b py-3">
         <div className="flex flex-wrap justify-between gap-2">
