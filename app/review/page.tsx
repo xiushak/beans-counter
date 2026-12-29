@@ -1,3 +1,5 @@
+import { ActionCenter } from "./action-center";
+import { PossibleDuplicates } from "./possible-duplicates";
 import { SyncHealth } from "./sync-health";
 import { ThemeImage } from "@/lib/themes/provider";
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
@@ -22,15 +24,17 @@ async function OwnerReview() {
       <WorkspaceNav current="/review" />
       <main className={`dashboard-frame dashboard ${styles.page}`}>
         <div className="dashboard__intro">
-          <h1>Transaction review</h1>
+          <h1>Action center</h1>
           <span className={styles.trail} aria-hidden="true">
             {[0, 1, 2, 3].map(step => (
               <ThemeImage key={step} art="print" alt="" width={25} height={25} />
             ))}
           </span>
         </div>
+        <ActionCenter queue={queue} />
         <Suspense fallback={<p>Checking import status…</p>}><SyncHealth queue={queue} /></Suspense>
-        {queue.source === "sheets" && <VenmoPanel categories={queue.categories ?? []} queue={queue.venmo} writable={!!queue.canRecord} />}
+        <Suspense fallback={<p>Looking for matching charges…</p>}><PossibleDuplicates /></Suspense>
+        {queue.source === "sheets" && <div id="venmo-review"><VenmoPanel categories={queue.categories ?? []} queue={queue.venmo} writable={!!queue.canRecord} /></div>}
         <TransactionDialogProvider>
           <ReviewPanel queue={queue} />
         </TransactionDialogProvider>

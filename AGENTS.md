@@ -45,6 +45,13 @@ For Overview changes, read [the period and balance decision](docs/decisions/0002
 | Sign-in and owner access | `app/sign-in/page.tsx`, `app/api/auth/[...nextauth]/route.ts` | `lib/auth/config.ts`, `lib/auth/session.ts`, `lib/auth/sheets-grant.ts`, `lib/auth/sheets-oauth.ts` |
 | Navigation, layout, styling | `components/workspace-nav.tsx`, `app/layout.tsx`, `app/globals.css` | Feature-local `*.module.css`; shared transaction form styles in `app/transactions/transactions.module.css` |
 
+### Review and spending extensions
+
+- The Review action center uses `app/review/action-center.tsx`, `sync-health.tsx`, `run-history.tsx` and `lib/review/history.ts`. Keep the independent importer snapshot and nightly runs separate.
+- [Bulk edits and merchant previews](docs/bulk-editing.md) use `components/bulk-editor.tsx`, `lib/review/bulk.ts` and the read-only `app/api/v1/edit-preview/route.ts`. Saves go through the existing owner-checked writer.
+- [Manual spending](docs/decisions/0004-manual-spending.md) uses `lib/transactions/manual-ledger.ts`, `manual.ts` and `duplicates.ts`. Keep the app-only net contribution separate from checking and gross charges. Timeline events in `lib/transactions/timeline.ts` require verified targets.
+- See `lib/reports/comparison.ts`, `lib/preferences/budgets.ts` and `lib/planning/subscription-costs.ts` for matched days, effective months and linked cost history.
+
 ## Follow the data
 
 - Reads start with `lib/reports/owner-source.ts`, which chooses signed-out, fixture, Sheets, or unavailable state. Owner-facing services load data; parsers and transformations generally live in the adjacent `data.ts`, `monthly.ts`, or `queue.ts` files.
