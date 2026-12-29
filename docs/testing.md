@@ -18,6 +18,20 @@ The [test runner](../scripts/test.mjs) discovers library tests. Browser flows re
 - Check a stale revision, identical replay, changed payload with a reused request ID and an unexpected receipt.
 - Open the shared editor from Overview, Transactions and Review. Test focus, draft retention, errors, keyboard navigation and reduced motion in Default and Watercolor on narrow and wide displays.
 
+## Settings regression checks
+
+Use an isolated browser profile. Save a change, reload and check a second tab on the same origin. Switch between Default and Watercolor before saving to verify draft retention.
+
+| Case | Expected result |
+| --- | --- |
+| Select Transactions after sign-in and open an explicit Overview link | Sign-in lands on Transactions. The explicit link still opens Overview. |
+| Set 50 rows per page with 31 eligible payments | The manual batch stops at 30. Coverage includes the entire filtered set. Deleted results use the same page size. |
+| Display January 1 at 01:15 Eastern in Los Angeles using a 24-hour clock | The timestamp reads December 31 at 22:15. The transaction stays in January. Date-only rows retain their dates. |
+| Set the grouping threshold to 5% with shares of 88%, 5%, 4% and 3% | Other contains 4% and 3%. The 5% slice stays separate. Zero disables grouping. Check all three label modes. |
+| Set the monthly alert equal to net spending, then filter to one card | The alert remains visible even when the filtered amount is lower. Clear the threshold to turn it off. |
+| Enable privacy mode and reload | Financial content stays concealed until revealed. Navigation and Settings remain accessible. |
+| Hide a purchase with two linked allocations | Both contributions disappear. Show hidden rows to recover them. Check that payment coverage and the category budgets still include them. |
+
 ## Cross-system cases
 
 | Synthetic input | Expected result |

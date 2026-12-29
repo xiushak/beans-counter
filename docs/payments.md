@@ -25,6 +25,8 @@ Use Adjust payment for an eligible Gmail-backed card charge. The three tip butto
 
 Transactions shows dollar amounts and counts across the entire filtered set of card charges. Credits, temporary holds, checking debits and Venmo are excluded. Use Select all on page for up to 30 eligible charges, choose Receipt verified only, or select individual rows and review the selection before confirming. One audited batch sets the status to Settled at the existing amounts. Reload if any selection changed. Settled is a manual confirmation, not a bank feed.
 
+Settings → Display preferences lets you show 25, 30, 50 or 100 transactions per page. The default is 30. A manual settlement batch always accepts at most 30 charges. If a shortcut would select more than 30, it is disabled. Select individual charges or reduce the page size. Review the names and amounts in the settlement list because it includes eligible charges hidden from the transaction results.
+
 Enter the bill with tax but without tip. A supported receipt may supply the pre-tax subtotal and existing tip. Percent presets and custom percentages use the subtotal when available and add the tip to the full bill. Custom dollar tips are added directly. Check discounts and included service charges before saving.
 
 The transaction header saves status changes immediately at the displayed amount. Undo settlement keeps that amount and marks it Receipt verified when the linked receipt agrees, otherwise Estimated. Use Restore automatic in the amount editor to follow future imports. Unsaved amount or status changes must be saved or discarded before using the header. Changing pages or filters clears the selection.
