@@ -97,3 +97,21 @@ test("reject reversed charges, allow unlink, and reuse only completely empty evi
   assert.throws(() => refundMutation(1,rows,ledger,deletions,edit), /status/);
   assert.ok(refundMutation(1,rows,ledger,deletions,{...edit,refund:credit,purchase:""}));
 });
+
+test("pre-existing cross-card, pre-purchase and over-allocated refunds have no trusted links", () => {
+  const ledger = (card: string, ending: string, day: number, second = -4) => {
+    const rows = [canonical(purchase,10), canonical(credit,-6), canonical(partial,second)];
+    rows[0][2] = card;
+    rows[0][3] = ending;
+    rows[0][0] = day;
+    return indexTransactionsById(parseTransactions([TRANSACTION_HEADER, ...rows]));
+  };
+  for (const index of [ledger("Other", "", 46000), ledger("Test card", "9988", 46000)]) {
+    assert.equal(indexRefundLinks([refundHeaders, match], index, deletions).size, 0);
+  }
+  const late = [...match];
+  late[5] = 46002;
+  assert.equal(indexRefundLinks([refundHeaders, late], ledger("Test card","",46002), deletions).size, 0);
+  const over = [partial, purchase, 46001, "Shop", 4.01, 46000, 10, "Likely"];
+  assert.equal(indexRefundLinks([refundHeaders, match, over], ledger("Test card","",46000,-4.01), deletions).size, 0);
+});

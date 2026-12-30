@@ -33,11 +33,25 @@ export function directDebits(entries: ReturnType<typeof readActivity>["entries"]
     return [[Date.parse(day) / 86400000 + 25569, "", checkingAccount, "", name, "Withdrawal",
       -amount / 100, "Posted", category, "", "", id]];
   });
-  return parseTransactions([TRANSACTION_HEADER, ...charges]);
+  return parseTransactions([TRANSACTION_HEADER, ...charges]).map(t => ({ ...t, bank: true as const }));
+}
+
+// Require a posted, referenced refund. An ordinary deposit is not a negative expense.
+export function checkingTransactions(rows: Rows, today = chartToday()) {
+  const activity = readActivity(rows, today);
+  if (activity.conflict) return directDebits(activity.entries);
+  const credits = postedEvents(activity.entries).flatMap(({ day, name, amount, id, reference, income }) => {
+    if (!reference || income || amount <= 0 || !/\brefund\b/i.test(name) ||
+        /transfer|venmo|payroll|zelle|reimbursement|tax refund|irs/i.test(name)) return [];
+    return [[Date.parse(day) / 86400000 + 25569, "", checkingAccount, "", name, "Credit",
+      -amount / 100, "Posted", "", "", "", id]];
+  });
+  return [...directDebits(activity.entries), ...parseTransactions([TRANSACTION_HEADER, ...credits])
+    .map(t => ({ ...t, bank: true as const }))];
 }
 
 export function checkingNetRows(rows: Rows) {
-  return checkingDebits(rows).map(({ cells, summary }) => [
+  return checkingTransactions(rows).map(({ cells, summary }) => [
     cells[0], checkingAccount, summary.merchant, summary.type, cells[6], summary.status, summary.category ?? "",
     "", "", cells[11], "", "", cells[6], summary.key,
   ]);

@@ -1,4 +1,7 @@
 import "server-only";
+import { workbookTabs, readSheetValues } from "../workbook/sheets";
+import { checkingChoices, expenseLinkTitle, linkTab, parseLinks, schedulePostings } from "./subscriptions";
+import { paymentMatcher } from "./matching";
 import { samplePaycheck } from "./sample-paycheck";
 import { chartToday } from "../charts/ranges";
 import { readReportRanges } from "../sheets/client";
@@ -41,7 +44,13 @@ export async function loadCashFlow(month: string | undefined, accessToken?: stri
     const data = source === "fixture" ? sample(today) : result?.ok ? result.ranges : null;
     if (!data || selected > current) return null;
     if (historical) return historicalCashFlow(data[source === "fixture" ? 1 : 0], selected, today);
-    const forecast = buildCashFlow(data, today);
+    const access = { id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim() ?? "", token: accessToken ?? "" };
+    const tabs = result ? await workbookTabs(access) : [];
+    const links = tabs.filter(t => t.title === linkTab.title || t.title === expenseLinkTitle);
+    const rows = links.length ? await readSheetValues(access, links.map(t => "'" + t.title + "'!A1:C5001"), "FORMULA") : [];
+    const transactions = checkingChoices(data[1].map(r => [...r]), today).transactions;
+    const match = paymentMatcher({ transactions, links: rows.flatMap(r => parseLinks(r)) });
+    const forecast = buildCashFlow(data, today, posted => schedulePostings(posted, transactions, match));
     return { monthStart: forecast.monthStart, through: today, actual: forecast.actual, forecast };
   } catch {
     // Keep private workbook details out of errors and logs.

@@ -1,4 +1,6 @@
-export type Entry = { day: string; name: string; amount: number };
+import { serviceKey } from "./matching";
+
+export type Entry = { service?: string; day: string; name: string; amount: number };
 export function payroll(row: Entry) {
   return row.amount > 0 && /\b(paycheck|payroll|salary|payday)\b/i.test(row.name) &&
     !/\b(transfer|venmo|refund|reimbursement)\b/i.test(row.name);
@@ -7,7 +9,7 @@ export function payroll(row: Entry) {
 function matches(a: Entry, b: Entry) {
   if (Math.abs(Date.parse(a.day) - Date.parse(b.day)) > 3 * 86400000) return false;
   return (payroll(a) && payroll(b)) ||
-    (a.amount === b.amount && a.name.trim().toLowerCase() === b.name.trim().toLowerCase());
+    (a.amount === b.amount && serviceKey(a.name) === (b.service ?? serviceKey(b.name)));
 }
 
 // Match across the whole window before slicing by month. A posting can retire

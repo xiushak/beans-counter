@@ -45,7 +45,7 @@ export function RefundForm({
     <details className={styles.editor}>
       <summary>Match a refund</summary>
       <p className={styles.muted}>
-        Match a full or partial credit on this card. Source status and categories stay unchanged.
+        Match a full or partial credit on this account. Source status and categories stay unchanged.
       </p>
       <fieldset disabled={busy || stale || feedback?.conflict}>
         {!self && (

@@ -11,7 +11,8 @@ import { duplicatePairs } from "./duplicates";
 import { splitRange, splitSnapshot } from "./splits";
 import { CASH_RANGES } from "../planning/cash-flow";
 import { memoIndex, readMemos } from "./memos";
-import { checkingDebits } from "./checking";
+import { applyDetails, readDetails } from "./expense-edits";
+import { checkingTransactions } from "./checking";
 import { CATEGORY_ADDITIONS_END, CATEGORY_ADDITIONS_RANGE, CATEGORY_RULE_OPTIONS_RANGE, categoryRuleOptions } from "@/lib/review/merchant-rules";
 import { checkWorkbookWriteAccess, type WorkbookWriteAccess } from "@/lib/workbook/access";
 import { hasWorkbookEditHistory } from "@/lib/workbook/history";
@@ -19,7 +20,7 @@ import { readGridRow, readSheetValues, workbookTabs, type WorkbookTab } from "@/
 import { getOwnerWorkbookSource, type OwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
 import {
-  editMarkerColumn, editMarkerHeader, filterTransactions, findTransaction, hasAmbiguousSource, indexTransactionsById, isTransactionKey, MONTH_REGISTRY_RANGE,
+  editMarkerColumn, editMarkerHeader, filterTransactions, findTransaction, expenseIndex, hasAmbiguousSource, indexTransactionsById, isTransactionKey, MONTH_REGISTRY_RANGE,
   parseTransactionFilters, parseTransactions, parseWorkbookLocator, recordIdColumn,
   resolveRegisteredMonth, safeGmailLink, TRANSACTION_RANGE, validateEditSnapshot, type ParsedTransaction,
 } from "./data";
@@ -29,10 +30,10 @@ import {
 } from "./category-overrides";
 import { filterDeletedTransactions, hasDeletedTransactions, isTransactionDeleted } from "./deletion";
 import { getTransactionDeletion, readTransactionDeletions } from "./deletion-workbook";
-import { getTransactionReimbursement } from "./reimbursements";
+import { getTransactionReimbursement, readReimbursementTracker } from "./reimbursements";
 import { chartToday } from "../charts/ranges";
 import { sampleCheckingActivity, transactionFixture } from "./fixtures";
-import { refundEditor, refundRange } from "./refund-edit";
+import { claimedCredits, refundEditor, refundRange } from "./refund-edit";
 import { indexRefundLinks } from "./refund-links";
 import type { TransactionCategoryEditor, TransactionDetail, TransactionList, TransactionSource } from "./types";
 
@@ -46,8 +47,8 @@ async function readTransactionSnapshot(source: Pick<SheetsWorkbook, "kind" | "ac
     if (result && !result.ok) return null;
     const canonical = result ? result.ranges[0] : transactionFixture;
     const transactions = parseTransactions(canonical);
-    if (includeChecking) transactions.push(...checkingDebits(result ? result.ranges[1] : sampleCheckingActivity(chartToday())));
-    return { canonical, transactions };
+    if (includeChecking) transactions.push(...checkingTransactions(result ? result.ranges[1] : sampleCheckingActivity(chartToday())));
+    return { canonical, transactions, extra: new Map<ParsedTransaction, ReturnType<typeof applyDetails>>() };
   } catch {
     return null;
   }
@@ -72,9 +73,12 @@ export async function readRefundRows(accessToken: string) {
 async function withManual(source: SheetsWorkbook, tabs: Promise<WorkbookTab[] | undefined>) {
   const [snapshot, known] = await Promise.all([readTransactionSnapshot(source, true), tabs]);
   if (!snapshot || !known) return null;
-  const ledger = await readManual({ id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken }, known);
+  const access = { id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken };
+  const [ledger, details] = await Promise.all([readManual(access, known), readDetails(access, known)]);
   for (const { entry } of ledger.entries.values()) snapshot.transactions.push(manualTransaction(entry));
-  return snapshot;
+  const extra = new Map(snapshot.transactions.filter(tx => tx.bank || tx.manual)
+    .map(tx => [tx, applyDetails(tx, details.entries)]));
+  return { ...snapshot, extra };
 }
 
 export const getDuplicatePairsForOwner = cache(async function getDuplicatePairsForOwner() {
@@ -105,7 +109,7 @@ export async function getTransactionsForOwner(params: URLSearchParams, pageSize?
 
   try {
     if (source.kind === "fixture") {
-      const rows = filters.deleted ? [] : [...parseTransactions(transactionFixture), ...checkingDebits(sampleCheckingActivity(chartToday()))];
+      const rows = filters.deleted ? [] : [...parseTransactions(transactionFixture), ...checkingTransactions(sampleCheckingActivity(chartToday()))];
       return { kind: "list", list: { source: source.kind, ...filterTransactions(rows, filters, pageSize) }, filters };
     }
 
@@ -252,7 +256,7 @@ export async function getTransactionForOwner(key: string): Promise<
     ]);
     if (!snapshot) return { kind: "unavailable" };
     const { transactions, canonical } = snapshot;
-    const byId = indexTransactionsById(transactions);
+    const byId = expenseIndex(transactions);
     const selected = emailId ? byId.get(emailId) : findTransaction(transactions, key);
     if (!selected) return { kind: "missing" };
 
@@ -265,26 +269,33 @@ export async function getTransactionForOwner(key: string): Promise<
     if (additional && additional !== primary) sources.push({ label: "Open additional email", href: additional });
     const id = selected.cells[11];
     const verifiedId = isCategoryTransactionId(id) && byId.get(id) === selected ? id : undefined;
+    const extra = snapshot.extra.get(selected);
+    const expenseId = typeof id === "string" && byId.get(id) === selected && (verifiedId || extra) ? id : undefined;
     const readyWrite = deletions && write?.kind === "ready" ? write : undefined;
-    const deleted = Boolean(deletions && isTransactionDeleted(deletions, id));
+    const deleted = Boolean(selected.manual?.deleted || (deletions && isTransactionDeleted(deletions, id)));
     const canEdit = Boolean(readyWrite && !deleted);
     const journal = source.kind === "sheets" && knownTabs?.some(t => t.title === "Change History")
       ? readReportRanges(["'Change History'!C1:J5002"], source.accessToken) : undefined;
     const [directEditor, categoryEditor, reimbursement, deletion, refundLinks, refundEdit] = source.kind === "sheets" ? await Promise.all([
       canEdit && locator ? readEditor(source, selected, locator, transactions) : undefined,
-      deleted ? undefined : !verifiedId ? { kind: "unidentified" } as const : readyWrite
+      deleted ? undefined : readyWrite && extra && expenseId
+        ? readCategoryOptions(source.accessToken).then(options => ({ kind: "ready" as const, transactionId: expenseId, options, ...extra }))
+          .catch(() => ({ kind: "unavailable" as const }))
+        : !verifiedId ? { kind: "unidentified" } as const : readyWrite
         ? readCategoryEditor(readyWrite.access, verifiedId, readyWrite.tabs)
         : { kind: write?.kind === "denied" ? "connect" : "unavailable" } as const,
-      verifiedId && knownTabs ? getTransactionReimbursement(source.accessToken, verifiedId, canEdit, knownTabs, selected.summary, byId, deletions)
+      expenseId && knownTabs ? getTransactionReimbursement(source.accessToken, expenseId, canEdit, knownTabs, selected.summary, byId, deletions)
         .catch(() => undefined) : undefined,
-      verifiedId && deletions ? getTransactionDeletion(readyWrite?.access ?? null, verifiedId, deletions, canonical)
+      expenseId && !selected.manual && deletions ? getTransactionDeletion(readyWrite?.access ?? null, expenseId, deletions, canonical)
         .catch(() => undefined) : undefined,
-      verifiedId && !deleted && deletions && knownTabs?.some(tab => tab.title === "Refund Links")
-        ? readRefundRows(source.accessToken).then(rows => indexRefundLinks(rows, byId, deletions).get(verifiedId))
+      expenseId && !deleted && deletions && knownTabs?.some(tab => tab.title === "Refund Links")
+        ? readRefundRows(source.accessToken).then(rows => indexRefundLinks(rows, byId, deletions).get(expenseId))
         : undefined,
-      readyWrite && verifiedId && !deleted && deletions && knownTabs?.some(t => t.title === "Refund Links")
-        ? readSheetValues(readyWrite.access, [refundRange], "FORMULA")
-          .then(([rows]) => refundEditor(verifiedId, rows, byId, deletions)).catch(() => undefined) : undefined,
+      readyWrite && expenseId && !deleted && deletions && knownTabs?.some(t => t.title === "Refund Links")
+        ? Promise.all([readSheetValues(readyWrite.access, [refundRange], "FORMULA"),
+            readReimbursementTracker(readyWrite.access, knownTabs)])
+          .then(([[rows], tracker]) => tracker.occupied ? undefined :
+            refundEditor(expenseId, rows, byId, deletions, claimedCredits(tracker.overrides.values()))).catch(() => undefined) : undefined,
     ]) : [];
     const memoId = typeof id === "string" && memoIndex(transactions).get(id) === selected ? id : undefined;
     const saved = source.kind === "sheets" && knownTabs && memoId

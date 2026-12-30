@@ -3,6 +3,7 @@ import { samplePaycheck } from "./sample-paycheck";
 
 import { getOwnerWorkbookSource } from "@/lib/reports/owner-source";
 import { readReportRanges } from "@/lib/sheets/client";
+import { extraExpenses, readDetails, applyDetails, validParts } from "../transactions/expense-edits";
 import { parseTransactions, TRANSACTION_RANGE } from "@/lib/transactions/data";
 import { isTransactionDeleted } from "@/lib/transactions/deletion";
 import { readTransactionDeletions } from "@/lib/transactions/deletion-workbook";
@@ -77,10 +78,17 @@ export async function getReimbursementsForOwner() {
         .catch(() => undefined),
     ]);
     if (result.ok) {
-      const [tracker, deletions] = await Promise.all([
+      const [extras, details, tracker, deletions] = await Promise.all([
+        extraExpenses(access, tabs), readDetails(access, tabs),
         readReimbursementTracker(access, tabs), readTransactionDeletions(source.accessToken, tabs),
       ]);
-      const data = readReimbursements(result.ranges, {
+      const splits = extras.flatMap(tx => {
+        const { split } = applyDetails(tx, details.entries);
+        return tx.manual?.deleted || !validParts(split.parts, tx.summary.amountMinor) ? [] :
+          split.parts.map(p => [split.id, p.cents / 100, p.category, p.subcategory, p.tag, "Ready"]);
+      });
+      for (const [id, tx] of verifiedReimbursementCharges(extras)) verifiedCharges?.set(id, tx);
+      const data = readReimbursements([result.ranges[0], [...result.ranges[1], ...splits]], {
         overrides: tracker.overrides,
         verifiedCharges,
         isDeleted: (transactionId) => isTransactionDeleted(deletions, transactionId),

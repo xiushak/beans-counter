@@ -1,7 +1,7 @@
 import { CASH_RANGES } from "../planning/cash-flow";
 import { readSheetValues, updateRow, WorkbookWriteError, type SheetRequest, type WorkbookReadAccess, type WorkbookTab } from "../workbook/sheets";
 import { isUuid, type WorkbookEdit } from "../workbook/schema";
-import { checkingDebits } from "./checking";
+import { checkingTransactions } from "./checking";
 import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type ParsedTransaction } from "./data";
 import { isCategoryTransactionId } from "./category-overrides";
 
@@ -14,7 +14,7 @@ export function memoIndex(rows: readonly ParsedTransaction[]) {
   const seen = new Set<string>();
   for (const row of rows) {
     const id = row.cells[11];
-    if (typeof id !== "string" || !id.startsWith("bank-")) continue;
+    if (!row.bank || typeof id !== "string" || !id.startsWith("bank-")) continue;
     index.set(id, seen.has(id) ? null : row);
     seen.add(id);
   }
@@ -43,7 +43,7 @@ export async function planMemo(access: WorkbookReadAccess, tabs: WorkbookTab[],
   const [{ entries, tab, next }, [raw]] = await Promise.all([
     readMemos(access, tabs), readSheetValues(access, [bank ? CASH_RANGES[1] : TRANSACTION_RANGE]),
   ]);
-  const source = memoIndex(bank ? checkingDebits(raw) : parseTransactions(raw)).get(id);
+  const source = memoIndex(bank ? checkingTransactions(raw) : parseTransactions(raw)).get(id);
   const prior = entries.get(id);
   if (!source || source.summary.key !== key || (prior?.revision ?? "") !== revision ||
       (prior?.memo ?? source.memo ?? "") !== expected)

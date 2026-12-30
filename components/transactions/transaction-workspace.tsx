@@ -78,7 +78,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
             </div>
           </>}
         </dl>
-        {!deletion?.deleted && !transaction.manual && canStartSubscription(transaction) &&
+        {!deletion?.deleted && canStartSubscription(transaction) &&
           <CreateSubscription key={transaction.key} transactionKey={transaction.key} onSaved={refresh} />}
         {!deletion?.deleted && <TransactionVisibility transactionKey={transaction.key} />}
         {!deletion?.deleted && transaction.reimbursementRelated?.map(related => (
@@ -100,7 +100,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
       </section>
       {transaction.manual && transaction.manualCategories && <ManualExpense key={transaction.manual.revision}
         entry={transaction.manual} categories={transaction.manualCategories} onSaved={refresh} />}
-      {!deletion?.deleted && categorySnapshot && (
+      {!transaction.manual && !deletion?.deleted && categorySnapshot && (
         <section id="one-off-category" className={styles.panel} aria-label="Category">
           <h2>Category</h2>
           <TransactionCategoryForm editor={categorySnapshot} available={Boolean(editableCategory)} category={transaction.category}

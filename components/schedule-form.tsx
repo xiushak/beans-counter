@@ -16,7 +16,7 @@ export function ScheduleForm({ service, source, save, revision, cards }: {
   cards: string[];
 }) {
   const defaultAccount = service?.checking || (source && isCheckingExpense(source)) ? "Checking"
-    : source ? source.card === "Venmo" ? "Other" : "Card" : "";
+    : source ? source.type === "Manual" || source.card === "Venmo" ? "Other" : "Card" : "";
   const defaultFrequency = service ? suggestedFrequency(service.frequency) : suggestedFrequency(source?.frequency) || "Monthly";
   const [account, setAccount] = useState(defaultAccount);
   const [nextDate, setNextDate] = useState(() => source

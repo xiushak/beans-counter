@@ -64,7 +64,7 @@ Overview and Transactions share `components/filter-choices.tsx` and `lib/reports
 
 Reimbursement links live in Reimbursement Allocations A:D. Transaction Reimbursements E:F holds a marker and total or a legacy receipt link. See [receipt allocation rules](docs/receipt-allocations.md). Use `lib/transactions/reimbursement-credits.ts` for candidate selection and save verification. The first link extends legacy four-column tabs in the save batch.
 
-Checking subscriptions use [direct debits](lib/transactions/checking.ts) and the existing bank event IDs. Keep the [draft](app/subscriptions/actions.ts), [shared schedule form](components/schedule-form.tsx) and [subscription planner](lib/planning/subscriptions.ts) in sync. Recheck the source before writing a schedule and first link in a single batch. See [decision 0005](docs/decisions/0005-checking-subscriptions.md).
+Checking category edits and checking/manual splits use [Expense Details](lib/transactions/expense-edits.ts). Keep extended expense IDs separate from verified Gmail identities. Checking subscriptions use [direct debits](lib/transactions/checking.ts) and the existing bank event IDs. Keep the [draft](app/subscriptions/actions.ts), [shared schedule form](components/schedule-form.tsx) and [subscription planner](lib/planning/subscriptions.ts) in sync. Recheck the source before writing a schedule and first link in a single batch. See [decision 0005](docs/decisions/0005-checking-subscriptions.md).
 
 Subscription dismissals live in Subscription Dismissals A2:B5001, keyed by `serviceKey` in `lib/planning/matching.ts`. Both reasons suppress suggestions until restored. Keep detection formulas and individual transaction links independent of dismissals.
 

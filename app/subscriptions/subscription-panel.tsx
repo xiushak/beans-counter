@@ -10,7 +10,8 @@ import type { SubscriptionChange } from "@/lib/workbook/schema";
 import { saveWorkbookEdit } from "@/lib/workbook/save";
 import { ScheduleForm } from "@/components/schedule-form";
 import { dismissalReasons } from "@/lib/planning/schedule";
-import { linkedTransactions, normalize, serviceKey } from "@/lib/planning/matching";
+import { linkable } from "@/lib/planning/eligibility";
+import { paymentMatcher, linkedTransactions, normalize, serviceKey } from "@/lib/planning/matching";
 import { FilingRoom, useDrawer } from "@/lib/delights/subscriptions/history-drawer";
 import { Keeper, useOfficeMotion } from "@/lib/delights/subscriptions/keeper";
 import { RecurringDetective, CaughtUpCat, FilingCabinet, useOfficeReceipt } from "@/lib/delights/subscriptions/office";
@@ -32,7 +33,7 @@ function preview(data: SubscriptionData, change: SubscriptionChange): Subscripti
   if (change.action === "restore") return { ...data, dismissals: data.dismissals.filter(d => d.service !== service) };
   if (change.action === "delete") return { ...data, bills: data.bills.filter(b => b.key !== change.key),
     links: data.detected.some(d => serviceKey(d.name) === service) ? data.links : data.links.filter(l => l.service !== service) };
-  return { ...data, links: [...data.links, { service, id: change.transactionId, linked: change.action === "link", row: 0 }] };
+  return { ...data, links: [...data.links.filter(l => l.service !== service || l.id !== change.transactionId), { service, id: change.transactionId, linked: change.action === "link", row: 0 }] };
 }
 
 export function SubscriptionPanel({ initial, sample, today }: { today: string; initial: SubscriptionData; sample: boolean }) {
@@ -191,7 +192,10 @@ function History({ name, data, save, today, cadence }: {
   const linked = linkedTransactions(data, name);
   const costs = cadence === undefined ? undefined : subscriptionCosts(linked, today, cadence);
   const ids = new Set(linked.map(t => t.id));
-  const matches = open ? data.transactions.filter(t => !ids.has(t.id) &&
+  const match = paymentMatcher(data);
+  const schedules = new Set(data.bills.map(b => serviceKey(b.name)));
+  const matches = open ? data.transactions.filter(t => !ids.has(t.id) && linkable(t) &&
+    !schedules.has(match(t) ?? "") && !data.links.some(l => l.id === t.id && l.linked) &&
     normalize([t.merchant, t.card, t.date, displayAmount(t.amountMinor)].join(" ")).includes(normalize(query))) : [];
   function entry(t: SubscriptionData["transactions"][number]) {
     const included = ids.has(t.id);

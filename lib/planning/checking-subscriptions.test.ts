@@ -136,3 +136,57 @@ test("subscription reads and writes share the live bank snapshot and reject a ch
   amount = -38;
   assert.equal((await read()).data.transactions.length, 0);
 });
+
+import { paymentMatcher } from "./matching";
+import { schedulePostings } from "./subscriptions";
+import { reconcile } from "./reconciliation";
+
+test("a renamed payment teaches later debits and the forecast, never earlier ones or other accounts", () => {
+  const links = parseLinks([linkTab.headers, [add.name, transactions[1].id, true]]);
+  const source = { transactions, links };
+  const match = paymentMatcher(source);
+  assert.deepEqual(linkedTransactions(source, add.name), transactions.slice(1));
+  assert.deepEqual(linkedTransactions(source, last.merchant), [transactions[0]]);
+  assert.equal(match({ ...last, card: "Other" }), undefined);
+  assert.equal(withCheckingSuggestions([], transactions, links, today).length, 0);
+  const plan = { day: today, amount: -4700, name: add.name };
+  const posted = [{ ...plan, name: last.merchant }];
+  const actual = schedulePostings(posted, transactions, match);
+  assert.equal(reconcile([plan], actual).replaced.size, 1);
+  assert.equal(reconcile([{ ...plan, amount: -4600 }], actual).replaced.size, 0);
+  assert.equal(reconcile([plan, plan], actual).replaced.size, 0);
+  links.push({ id: last.id, service: add.name.toLowerCase(), row: 3, linked: false });
+  assert.equal(reconcile([plan], schedulePostings(posted, transactions, paymentMatcher(source))).replaced.size, 0);
+});
+
+test("explicit links and aliases reserve a payment and an existing merchant name", () => {
+  const links = parseLinks([linkTab.headers, [add.name, transactions[0].id, true]]);
+  const schedule = readSubscriptions([[SCHEDULE_HEADERS, [add.name, "Money out", 47], ["Other", "Money out", 47]], [RECURRING_HEADERS]]);
+  const state = { raw, data: { ...data, ...schedule, links }, expenseSheetId: 14 };
+  for (const t of transactions) {
+    assert.throws(() => planSubscription(state, { ...add, name: "New service", transactionId: t.id }, 10, 11), /unlink/);
+    assert.throws(() => planSubscription(state, { action: "link", name: "Other", transactionId: t.id, expectedRevision: revision }, 10, 11));
+  }
+  assert.throws(() => planSubscription(state, { ...add, name: last.merchant, transactionId: undefined }, 10, 11), /already/);
+  assert.deepEqual(planSubscription(state, { action: "unlink", name: add.name, transactionId: transactions[0].id,
+    expectedRevision: revision }, 10, 11).requests, [updateRow(14, 2, 1, [add.name, transactions[0].id, false])]);
+});
+
+test("card aliases respect endings, holds, competing names and duplicate ownership", () => {
+  const a = { ...last, type: "Charge", card: "Sample", status: "Posted", cardEnding: "1234", date: "2026-01-01" };
+  const b = { ...a, id: "b", date: "2026-02-01" };
+  const c = { ...b, id: "c", date: "2026-03-01" };
+  const links = [{ service: "plan", id: a.id, linked: true, row: 2 }];
+  const source = { transactions: [a,b,c], links };
+  const match = paymentMatcher(source);
+  assert.equal(match(c), "plan");
+  assert.notEqual(match({ ...c, cardEnding: "5678" }), "plan");
+  for (const status of ["Pending authorization", "Temporary hold", "Failed", "Pre-authorization"]) {
+    assert.equal(match({ ...a, status }), undefined);
+    assert.throws(() => planSubscription({ raw, data: { ...data, transactions: [{ ...a, status }] } }, add, 1, 2));
+  }
+  links.push({ service: "second", id: b.id, linked: true, row: 3 });
+  assert.equal(paymentMatcher(source)(c), undefined);
+  links.push({ service: "third", id: b.id, linked: true, row: 4 });
+  assert.throws(() => paymentMatcher(source), /Duplicate/);
+});

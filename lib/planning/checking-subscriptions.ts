@@ -1,20 +1,9 @@
-import { paymentState } from "../transactions/coverage";
-import type { TransactionSummary } from "../transactions/types";
-import { checkingAccount, withdrawalKind } from "./checking-summary";
-import { serviceKey } from "./matching";
+import { isCheckingExpense } from "./eligibility";
+export { isCheckingExpense, canStartSubscription } from "./eligibility";
+import { serviceKey, paymentMatcher } from "./matching";
 import { nextOccurrence } from "./recurrence";
 import type { readSubscriptions } from "./data";
 import type { transactionChoices, parseLinks } from "./subscriptions";
-
-export function isCheckingExpense(row: TransactionSummary) {
-  return row.type === "Withdrawal" && row.status === "Posted" && row.amountMinor > 0 &&
-    row.card === checkingAccount && withdrawalKind(row.merchant) === "direct";
-}
-
-export function canStartSubscription(row: TransactionSummary) {
-  return isCheckingExpense(row) || !!paymentState(row) ||
-    (row.type === "Charge" && row.card === "Venmo" && row.amountMinor > 0 && /payment completed/i.test(row.status ?? ""));
-}
 
 export function nextPayment(date: string, frequency: string, today: string) {
   const cutoff = new Date(Date.parse(date > today ? date : today) + 86400000).toISOString().slice(0, 10);
@@ -41,12 +30,13 @@ function cadence(rows: Choices) {
 export function withCheckingSuggestions(existing: Detected[], transactions: Choices, links: ReturnType<typeof parseLinks>, today: string) {
   const detected = [...existing];
   const known = new Set(existing.map(d => serviceKey(d.name)));
+  const match = paymentMatcher({ transactions, links });
   const excluded = new Set(links.filter(l => !l.linked).map(l => l.service + ":" + l.id));
   const groups = new Map<string, Choices>();
   for (const row of transactions) {
     if (!isCheckingExpense(row) || row.date > today) continue;
     const service = serviceKey(row.merchant);
-    if (known.has(service) || excluded.has(service + ":" + row.id)) continue;
+    if (match(row) !== service || known.has(service) || excluded.has(service + ":" + row.id)) continue;
     const group = groups.get(service) ?? [];
     group.push(row);
     groups.set(service, group);
