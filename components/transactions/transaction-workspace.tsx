@@ -1,5 +1,7 @@
 "use client";
 
+import { CreateSubscription } from "./create-subscription";
+import { canStartSubscription, isCheckingExpense } from "@/lib/planning/checking-subscriptions";
 import { TransactionTimeline } from "./transaction-timeline";
 import { TransactionVisibility } from "./visibility";
 import { ManualExpense } from "./manual-expense";
@@ -56,7 +58,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
       <section className={styles.panel} aria-label="Transaction details">
         <dl className={styles.details}>
           {showTimestamp && <div><dt>Date and time</dt><dd><TransactionTimestamp date={transaction.date} timeEt={transaction.timeEt} /></dd></div>}
-          <div><dt>{transaction.manual ? "Account" : "Card"}</dt><dd>{displayCard(transaction.card, transaction.cardEnding)}</dd></div>
+          <div><dt>{transaction.manual || isCheckingExpense(transaction) ? "Account" : "Card"}</dt><dd>{displayCard(transaction.card, transaction.cardEnding)}</dd></div>
           <div><dt>Type</dt><dd>{transaction.type}</dd></div>
           {(!transaction.payment || deletion?.deleted) && <div><dt>Status</dt><dd>{transaction.status ?? "Unspecified"}</dd></div>}
           <div><dt>Category</dt><dd><TransactionCategory category={transaction.category} subcategory={transaction.subcategory} /></dd></div>
@@ -76,6 +78,8 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
             </div>
           </>}
         </dl>
+        {!deletion?.deleted && canStartSubscription(transaction) &&
+          <CreateSubscription key={transaction.key} transactionKey={transaction.key} onSaved={refresh} />}
         {!deletion?.deleted && <TransactionVisibility transactionKey={transaction.key} />}
         {!deletion?.deleted && transaction.reimbursementRelated?.map(related => (
           <p key={related.key}>{transaction.type === "Credit" ? "Allocated to" : "Allocated from"}{" "}
@@ -96,7 +100,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
       </section>
       {transaction.manual && transaction.manualCategories && <ManualExpense key={transaction.manual.revision}
         entry={transaction.manual} categories={transaction.manualCategories} onSaved={refresh} />}
-      {!deletion?.deleted && categorySnapshot && (
+      {!transaction.manual && !deletion?.deleted && categorySnapshot && (
         <section id="one-off-category" className={styles.panel} aria-label="Category">
           <h2>Category</h2>
           <TransactionCategoryForm editor={categorySnapshot} available={Boolean(editableCategory)} category={transaction.category}

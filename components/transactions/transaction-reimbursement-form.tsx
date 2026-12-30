@@ -202,7 +202,7 @@ export function TransactionReimbursementForm({ reimbursement, onSaved, onReload 
       {saved.source !== "none" && (saved.canEdit || saved.canClear) && <div className={styles.editor}>
         <p className={styles.muted}>Remove this reimbursement from totals. The purchase and original payment stay in your history.</p>
         <button className={styles.textLink} type="button" disabled={busy || Boolean(conflict)} onClick={() => {
-          if (window.confirm("Delete reimbursement tracking for this purchase?")) void save(null, 0, true);
+          if (window.confirm("Delete reimbursement tracking for this purchase? Linked Venmo receipts will be kept as other receipts.")) void save(null, 0, true);
         }}>Delete reimbursement</button>
       </div>}
       {saved.canClear && <div className={styles.editor}>

@@ -12,9 +12,11 @@ function signature(tx: TransactionSummary) {
 
 export function possibleMatch(a: TransactionSummary, b: TransactionSummary) {
   const key = signature(a);
-  return a.key !== b.key && candidate(a) && candidate(b) && Boolean(key) && key === signature(b) &&
+  const credits = a.type === "Credit" && b.type === "Credit" && a.amountMinor < 0 && b.amountMinor < 0 &&
+    ![a, b].some(t => /failed|declined|reversed|cancel+ed|deleted/i.test(t.status ?? ""));
+  return a.key !== b.key && (credits || (candidate(a) && candidate(b))) && Boolean(key) && key === signature(b) &&
     Math.abs(Date.parse(a.date) - Date.parse(b.date)) <= 3 * 86400000 &&
-    (a.type === "Manual" || b.type === "Manual" || (a.card === b.card && a.cardEnding === b.cardEnding));
+    (a.type === "Manual" || b.type === "Manual" || a.status === "Manual refund" || b.status === "Manual refund" || (a.card === b.card && a.cardEnding === b.cardEnding));
 }
 
 // Report the closest earlier match per charge. Bound the output for recurring low-dollar charges.

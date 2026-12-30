@@ -84,6 +84,8 @@ export function TransactionDeletion({ transaction, deletion, onSaved, onReload }
             <div className={styles.confirm}>
               <p>Delete <strong>{expected.merchant}</strong> for <strong>{displayAmount(expected.amountMinor)}</strong> on{" "}
                 <TransactionTimestamp date={expected.date} timeEt={confirmation.timeEt} />?</p>
+              {deletion.transactionId.startsWith("bank-") &&
+                <p>This removes the entry from spending. Your bank history and checking balance stay unchanged.</p>}
               {stale && <p role="status">The transaction changed. Cancel and review the updated details.</p>}
               <div className="flex flex-wrap gap-2">
                 <button className="account-action" type="button" disabled={busy} ref={cancelButton}

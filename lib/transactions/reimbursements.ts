@@ -1,9 +1,12 @@
 import "server-only";
 
+import { extraExpenses } from "./expense-edits";
+import { isExpenseId, isExtraId } from "./expense-id";
+import { eventId } from "./checking";
 import { allocationRequests } from "./receipt-allocations";
 import { chartToday } from "../charts/ranges";
 import { CASH_RANGES } from "../planning/cash-flow";
-import { venmoRange } from "../review/venmo";
+import { venmoHeaders, venmoRange } from "../review/venmo";
 import { availableCredits, receiptChoices, receiptMatches, reservedRefunds } from "./reimbursement-credits";
 
 import { readReimbursementCharges } from "../planning/data";
@@ -12,8 +15,8 @@ import { isUuid } from "../workbook/schema";
 import {
   readSheetValues, updateRow, WorkbookWriteError, type WorkbookReadAccess, type WorkbookTab,
 } from "../workbook/sheets";
-import { isCategoryTransactionId } from "./category-overrides";
-import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type ParsedTransaction } from "./data";
+import { isCategoryTransactionId, transactionIdFromEmail } from "./category-overrides";
+import { expenseIndex, indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type ParsedTransaction } from "./data";
 import { isTransactionDeleted, type TransactionDeletions } from "./deletion";
 import { readTransactionDeletions } from "./deletion-workbook";
 import {
@@ -35,13 +38,13 @@ async function readReceipts(access: WorkbookReadAccess) {
 }
 
 function isCharge(transaction: TransactionSummary) {
-  return transaction.type === "Charge" && isReimbursementAmount(transaction.amountMinor) && transaction.amountMinor > 0;
+  return ["Charge", "Manual", "Withdrawal"].includes(transaction.type) && !/hold|pending auth|failed|reversed|declined|cancel+ed/i.test(transaction.status ?? "") && isReimbursementAmount(transaction.amountMinor) && transaction.amountMinor > 0;
 }
 
 export function verifiedReimbursementCharges(transactions: readonly ParsedTransaction[]) {
   const charges = new Map<string, TransactionSummary>();
-  for (const [id, transaction] of indexTransactionsById(transactions)) {
-    if (isCategoryTransactionId(id) && transaction && isCharge(transaction.summary)) charges.set(id, transaction.summary);
+  for (const [id, transaction] of expenseIndex(transactions)) {
+    if (isExpenseId(id) && transaction && isCharge(transaction.summary)) charges.set(id, transaction.summary);
   }
   return charges;
 }
@@ -83,7 +86,7 @@ export async function getTransactionReimbursement(
   deletions?: TransactionDeletions,
 ): Promise<{ reimbursement?: TransactionReimbursement; related?: TransactionSummary[] } | undefined> {
   const id = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
-  if (!id || !isCategoryTransactionId(transactionId)) return;
+  if (!id || !isExpenseId(transactionId)) return;
   const access = { id, token: accessToken };
   try {
     if (charge.type === "Credit" && deletions) {
@@ -123,6 +126,26 @@ export async function getTransactionReimbursement(
   }
 }
 
+// Remove native receipt links in the same batch as a tracking deletion.
+// Preserve the receipt, its source evidence and any independent receipts.
+export function detachVenmo(rows: unknown[][], sheetId: number, charge: string,
+  reserved: ReadonlySet<string>, received: number) {
+  const conflict = new WorkbookWriteError("Verify linked Venmo receipts before deleting.", 409);
+  if (!venmoHeaders.every((h,i) => rows[0]?.[i] === h)) throw conflict;
+  let total = 0;
+  return rows.slice(1).flatMap((row, i) => {
+    if (row[9] !== charge) return [];
+    const ref = row[12], email = transactionIdFromEmail(row[13]);
+    if (row[8] !== "Reimbursement" || row[1] !== "Received" || !email ||
+        typeof ref !== "string" || !/^[a-z0-9]{12,30}$/i.test(ref) ||
+        rows.filter(r => r[12] === ref || transactionIdFromEmail(r[13]) === email).length !== 1 ||
+        reserved.has(eventId("venmo", ref)) || typeof row[3] !== "number" || !(row[3] > 0)) throw conflict;
+    total += Math.round(row[3] * 100);
+    if (!Number.isSafeInteger(total) || total > received) throw conflict;
+    return [updateRow(sheetId, i + 7, 9, ["Other receipt", ""])];
+  });
+}
+
 export async function planReimbursementEdit(
   access: WorkbookWriteAccess,
   tabs: WorkbookTab[],
@@ -143,6 +166,7 @@ export async function planReimbursementEdit(
   }
 
   const transactions = parseTransactions(transactionRows);
+  if (isExtraId(transactionId)) transactions.push(...await extraExpenses(access, tabs));
   const charge = verifiedReimbursementCharges(transactions).get(transactionId);
   if (!charge) throw new WorkbookWriteError("This charge could not be verified uniquely.", 409);
   const existing = overrides.get(transactionId);
@@ -169,12 +193,13 @@ export async function planReimbursementEdit(
   }
   if (claims.length) {
     const external = claims.some(s => !isCategoryTransactionId(s.creditId));
-    const cards = claims.some(s => isCategoryTransactionId(s.creditId));
+    const needsRefundCheck = claims.some(s => !s.creditId.startsWith("venmo-"));
     const [receipts, refunds] = await Promise.all([
       external ? readReceipts(access) : [],
-      cards ? readRefundReservations(access, tabs) : null,
+      needsRefundCheck ? readRefundReservations(access, tabs) : null,
     ]);
-    const choices = availableCredits(indexTransactionsById(transactions), deletions, overrides, transactionId,
+    if (needsRefundCheck && !refunds) throw new WorkbookWriteError("Check refund links before allocating this receipt.", 409);
+    const choices = availableCredits(expenseIndex(transactions), deletions, overrides, transactionId,
       charge.amountMinor, receipts, refunds);
     if (!claims.every(claim => receiptMatches(choices, claim.creditId, receivedMinor, claim))) {
       throw new WorkbookWriteError("Receipt or available amount changed. Reload before saving.", 409);
@@ -184,6 +209,13 @@ export async function planReimbursementEdit(
     throw new WorkbookWriteError("Check reimbursement columns E and F.", 422);
   }
   const requests = allocationRequests(tabs, allocationRows, transactionId, requestId, shares);
+  const venmo = tabs.find(t => t.title === "Venmo Activity");
+  if (payload.deleted && venmo && isCategoryTransactionId(transactionId)) {
+    const [literal] = await readSheetValues(access, [venmoRange], "FORMULA");
+    const reserved = new Set([...overrides.values()].flatMap(o => sharesFor(o).map(s => s.creditId)));
+    requests.push(...detachVenmo(literal, venmo.sheetId, transactionId, reserved,
+      payload.expectedLinkedBalance?.receivedMinor ?? 0));
+  }
   if (claims.length && tab.gridProperties.columnCount < 6) {
     requests.push({ appendDimension: { sheetId: tab.sheetId, dimension: "COLUMNS", length: 6 - tab.gridProperties.columnCount } });
   }

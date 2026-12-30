@@ -40,7 +40,7 @@ export function ManualExpense({ entry, categories, onSaved }: {
     <summary className="cursor-pointer font-semibold">
       {entry?.deleted ? "Restore manual expense" : entry ? "Edit manual expense" : "Add manual expense"}
     </summary>
-    <p className={styles.muted}>Cash and missed purchases count toward net spending only. They do not update checking balances or gross card charges.</p>
+    <p className={styles.muted}>Manual entries affect net spending only. For refunds, use the original account label and enter a positive amount. They do not update checking balances or gross card charges.</p>
     {!options.length && <p role="alert">Category choices unavailable. Check workbook editing access in Settings.</p>}
     {entry?.deleted ? <button className="account-action" type="button" disabled={busy || Boolean(feedback?.receiptId)}
       onClick={() => void save({ ...entry, deleted: false })}>{duplicate ? "Restore both expenses" : "Restore expense"}</button> :
@@ -53,7 +53,7 @@ export function ManualExpense({ entry, categories, onSaved }: {
           const get = (field: string) => String(values.get(field) ?? "").trim();
           id.current ??= crypto.randomUUID();
           void save({ id: id.current, date: get("date"), merchant: get("merchant"), account: get("account"),
-            cents: Math.round(Number(get("amount")) * 100), memo: get("memo"), tags: get("tags"), ...choice,
+            ...(get("refund") ? { refund: true as const } : {}), cents: Math.round(Number(get("amount")) * 100), memo: get("memo"), tags: get("tags"), ...choice,
             deleted: false, revision: entry?.revision ?? "" });
         }}>
         <fieldset disabled={busy || Boolean(entry && feedback?.receiptId)}>
@@ -61,6 +61,8 @@ export function ManualExpense({ entry, categories, onSaved }: {
           <label>Merchant<input required name="merchant" maxLength={300} defaultValue={entry?.merchant} /></label>
           <label>Amount (USD)<input required name="amount" type="number" min="0.01" max="9999999999.99" step="0.01"
             defaultValue={entry ? (entry.cents / 100).toFixed(2) : ""} /></label>
+          {entry ? entry.refund && <input type="hidden" name="refund" value="yes" /> :
+            <label><input type="checkbox" name="refund" /> Refund on this account</label>}
           <label>Account label<input required name="account" maxLength={150} defaultValue={entry?.account ?? "Cash"} /></label>
           <CategoryFields categories={options} choice={choice} onChange={setChoice} required />
           <label>Tags<input name="tags" maxLength={250} defaultValue={entry?.tags} /></label>

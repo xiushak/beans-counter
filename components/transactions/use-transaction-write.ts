@@ -4,7 +4,7 @@ import { categoryDelightForEdit, celebrateConfirmedSave } from "@/lib/delights/c
 import type { WorkbookEdit } from "@/lib/workbook/schema";
 import type { TransactionSaveFeedback } from "./save-status";
 
-type TransactionEditKind = Extract<WorkbookEdit["type"], `transaction.${string}` | `merchant.rule.${string}`>;
+type TransactionEditKind = Extract<WorkbookEdit["type"], `transaction.${string}` | `merchant.rule.${string}` | "subscription.change">;
 type TransactionWrite = {
   [Kind in TransactionEditKind]: Omit<Extract<WorkbookEdit, { type: Kind }>, "requestId">;
 }[TransactionEditKind];

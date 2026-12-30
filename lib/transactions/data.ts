@@ -28,6 +28,7 @@ const IDENTITY_COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14] as const;
 type RangeRows = readonly (readonly unknown[])[];
 
 export type ParsedTransaction = {
+  bank?: true;
   manual?: import("../workbook/schema").ManualEntry;
   summary: TransactionSummary;
   cells: readonly unknown[];
@@ -180,6 +181,17 @@ export function parseTransactions(rows: RangeRows): ParsedTransaction[] {
       memo: textCell(cells[15]),
     }];
   });
+}
+
+// Only rows constructed by the checking and manual adapters may bypass the Gmail identity check.
+export function expenseIndex(transactions: readonly ParsedTransaction[]) {
+  const index = indexTransactionsById(transactions.filter(t => !t.bank && !t.manual));
+  for (const tx of transactions) {
+    if (!tx.bank && !tx.manual) continue;
+    const id = String(tx.cells[11]);
+    index.set(id, index.has(id) || tx.manual?.deleted ? null : tx);
+  }
+  return index;
 }
 
 export function indexTransactionsById(transactions: readonly ParsedTransaction[], fixture = false) {

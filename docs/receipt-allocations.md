@@ -1,6 +1,6 @@
 # Sharing receipts across purchases
 
-Open a purchase and enable **Expect reimbursement**. Set **Expected back** to the amount owed. Choose a receipt under **Add a receipt**, then adjust its allocation. Repeat for additional receipts. Save once to apply the entire list. To split a receipt across purchases, open the next charge and choose the remaining balance. **Unlink** removes just that allocation. **Other payments** holds the manual or previously recorded amount. Removing a receipt leaves other payments intact.
+Open a card purchase, completed Venmo expense, direct checking expense or manual purchase and enable **Expect reimbursement**. Set **Expected back** to the amount owed. Choose a receipt under **Add a receipt**, then adjust its allocation. Repeat for additional receipts. Save once to apply the entire list. To split a receipt across purchases, open the next charge and choose the remaining balance. **Unlink** removes just that allocation. **Other payments** holds the manual or previously recorded amount. Removing a receipt leaves other payments intact.
 
 For a $120 dinner, allocate $30 from an $80 Venmo payment and $40 from a bank reimbursement. With $5 paid separately, Received is $75 and Net paid is $45. The remaining $50 of the Venmo receipt can cover another purchase. A card credit links back to all purchases where it is used. The reimbursement tracker does not change category splits or signed spending.
 
@@ -13,7 +13,7 @@ For a $120 dinner, allocate $30 from an $80 Venmo payment and $40 from a bank re
 
 ## Review and deployment
 
-Deploy this app to all web writers before creating links. No importer change is required. Independent review jobs must inspect both legacy E links and the allocation table before resolving a Venmo payment in I:J. A partially allocated receipt stays in app Review with the balance available. A fully allocated one leaves the queue. The app leaves Gmail and the original Venmo treatment unchanged. A native Venmo link cannot be claimed again. Checking requires a referenced posted Zelle or reimbursement. Cash-outs, ambiguous deposits, payroll and transfers are excluded.
+Deploy this app to all web writers before creating links. No importer change is required. Independent review jobs must inspect both legacy E links and the allocation table before resolving a Venmo payment in I:J. A partially allocated receipt stays in app Review with the balance available. A fully allocated one leaves the queue. Allocating an app receipt preserves Gmail and its Venmo treatment. Deleting tracking detaches verified native Venmo links in the same write and changes those receipts to Other receipt. Ambiguous or already allocated links block deletion. A native Venmo link cannot be claimed again. Checking requires a referenced posted Zelle or reimbursement. Cash-outs, ambiguous deposits, payroll and transfers are excluded.
 
 Before reverting to an older reader, record the allocations and unlink them through the current app. Preserve manual amounts and verify the tracker has no allocation markers. Keep the workbook and Change History intact. Restoring an old deployment alone cannot restore data.
 

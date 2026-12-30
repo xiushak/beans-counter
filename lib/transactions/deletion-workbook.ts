@@ -1,8 +1,11 @@
 import "server-only";
 
-import { CASH_RANGES } from "../planning/cash-flow";
+import { chartToday } from "../charts/ranges";
+import { CASH_RANGES, readActivity } from "../planning/cash-flow";
 import { manualNetRows, readManual } from "./manual-ledger";
-import { checkingNetRows } from "./checking";
+import { readDetails, expenseRows } from "./expense-edits";
+import { isBankId } from "./expense-id";
+import { checkingNetRows, checkingTransactions } from "./checking";
 import { readReportRanges } from "../sheets/client";
 import type { WorkbookEdit } from "../workbook/schema";
 import {
@@ -10,7 +13,7 @@ import {
   type WorkbookReadAccess, type WorkbookTab, type WorkbookWriteAccess,
 } from "../workbook/sheets";
 import { isCategoryTransactionId } from "./category-overrides";
-import { TRANSACTION_RANGE } from "./data";
+import { expenseIndex, TRANSACTION_RANGE } from "./data";
 import {
   canDeleteFromReports, filterDeletedReportRows, findDeletionSource, grossReportWithEmailRange, hasDeletedTransactions,
   matchesDeletionSnapshot, netTransactionReportRange, parseTransactionDeletions,
@@ -59,13 +62,14 @@ export async function getTransactionDeletion(
   deletions: TransactionDeletions,
   canonical: readonly (readonly unknown[])[],
 ): Promise<TransactionDeletion | undefined> {
-  if (!isCategoryTransactionId(transactionId)) return undefined;
+  if (!isCategoryTransactionId(transactionId) && !isBankId(transactionId)) return undefined;
 
   const current = deletions.rows.get(transactionId);
   const deleted = current?.deleted ?? false;
   let canEdit = false;
   const canRestore = Boolean(deleted && access && deletions.prepared);
-  if (access && deletions.prepared && !deleted) {
+  if (isBankId(transactionId)) canEdit = !!access && deletions.prepared && !deleted;
+  else if (access && deletions.prepared && !deleted) {
     try {
       const [gross, net] = await readSheetValues(access, reportIdentityRanges);
       canEdit = canDeleteFromReports(gross, net, canonical, transactionId);
@@ -91,7 +95,13 @@ export async function planTransactionDeletion(access: WorkbookWriteAccess, tabs:
     throw new WorkbookWriteError("The transaction’s deletion state changed. Reload it before saving.", 409);
   }
 
-  if (edit.payload.deleted) {
+  if (isBankId(transactionId)) {
+    const [bank] = await readSheetValues(access, [CASH_RANGES[1]]);
+    if (readActivity(bank, chartToday()).conflict) throw new WorkbookWriteError("Conflicting checking references.", 409);
+    const tx = expenseIndex(checkingTransactions(bank)).get(transactionId);
+    if (!tx || (edit.payload.deleted && !matchesDeletionSnapshot(tx.cells, edit.payload.expected)))
+      throw new WorkbookWriteError("Checking transaction changed. Reload before saving.", 409);
+  } else if (edit.payload.deleted) {
     const [gross, net, canonical] = await readSheetValues(access, [...reportIdentityRanges, TRANSACTION_RANGE]);
     const source = findDeletionSource(gross, net, canonical, transactionId);
     if (!source) {
@@ -117,8 +127,8 @@ async function readLedgerState(token: string) {
   if (!access.id || !token || process.env.VERCEL_ENV === "preview")
     throw new WorkbookReadError("Workbook access unavailable.", "configuration");
   const tabs = await workbookTabs(access);
-  const [deletions, ledger] = await Promise.all([readTransactionDeletions(token, tabs), readManual(access, tabs)]);
-  return { deletions, manual: manualNetRows(ledger.entries) };
+  const [deletions, ledger, details] = await Promise.all([readTransactionDeletions(token, tabs), readManual(access, tabs), readDetails(access, tabs)]);
+  return { deletions, details: details.entries, manual: expenseRows(manualNetRows(ledger.entries), details.entries, deletions) };
 }
 
 async function readLegacyReport(ranges: string[], token: string, manual: unknown[][]): ReturnType<typeof readReportRanges> {
@@ -149,5 +159,5 @@ export async function readDeletionAwareReportRanges(
   const [gross, net, canonical, activity] = report.ranges;
   const filtered = filterDeletedReportRows(gross, net, canonical, deletionResult.deletions);
   if (!filtered) return { ok: false, reason: "workbook-data" };
-  return { ok: true, ranges: [filtered[0], [...filtered[1], ...checkingNetRows(activity), ...deletionResult.manual], canonical] };
+  return { ok: true, ranges: [filtered[0], [...filtered[1], ...expenseRows(checkingNetRows(activity), deletionResult.details, deletionResult.deletions), ...deletionResult.manual], canonical] };
 }

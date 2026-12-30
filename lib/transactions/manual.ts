@@ -2,7 +2,7 @@ import { CASH_RANGES } from "../planning/cash-flow";
 import { categoryRuleOptions } from "../review/merchant-rules";
 import type { WorkbookEdit } from "../workbook/schema";
 import { readSheetValues, updateRow, WorkbookWriteError, type SheetRequest, type WorkbookTab, type WorkbookWriteAccess } from "../workbook/sheets";
-import { checkingDebits } from "./checking";
+import { checkingTransactions } from "./checking";
 import { parseTransactions, TRANSACTION_RANGE } from "./data";
 import { isTransactionDeleted } from "./deletion";
 import { readTransactionDeletions } from "./deletion-workbook";
@@ -29,6 +29,8 @@ export function manualChange(ledger: Awaited<ReturnType<typeof readManual>>, edi
 export async function planManual(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: ManualEdit, ranges: string[]) {
   const ledger = await readManual(access, tabs);
   const { saved, previous, row } = manualChange(ledger, edit);
+  if (previous && saved.refund !== previous.refund)
+    throw new WorkbookWriteError("A saved entry cannot switch between purchase and refund.", 422);
   if (!saved.deleted) {
     const [settings, additions] = await readSheetValues(access, ranges);
     const category = categoryRuleOptions(settings, additions).find(option => option.category === saved.category);
@@ -40,7 +42,7 @@ export async function planManual(access: WorkbookWriteAccess, tabs: WorkbookTab[
         readSheetValues(access, [TRANSACTION_RANGE, CASH_RANGES[1]]),
         readTransactionDeletions(access.token, tabs),
       ]);
-      const rows = [...parseTransactions(raw), ...checkingDebits(activity),
+      const rows = [...parseTransactions(raw), ...checkingTransactions(activity),
         ...Array.from(ledger.entries.values(), ({ entry }) => manualTransaction(entry))];
       const draft = manualTransaction(saved).summary;
       const match = rows.find(tx => !isTransactionDeleted(deletions, tx.cells[11]) && possibleMatch(draft, tx.summary));

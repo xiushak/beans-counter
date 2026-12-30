@@ -1,3 +1,4 @@
+import { ACTIVITY_HEADERS } from "../planning/cash-flow";
 import { TRANSACTION_HEADER } from "./data";
 
 function novemberDate(day: number): number {
@@ -14,3 +15,11 @@ export const transactionFixture = [
   [novemberDate(10), "", "Venmo", "", "Dinner Share", "Charge", 15, "Venmo payment completed", "Dining", "Shared meals", "", "sample-2"],
   [novemberDate(6), 0.66, "Sample Everyday Card", "1122", "Neighborhood Market", "Charge", 100, "Posted", "Groceries", "", "", "sample-1", "", "", "", "Split between groceries and household supplies"],
 ] as const;
+
+export function sampleCheckingActivity(today: string) {
+  const [year, month, day] = today.split("-").map(Number);
+  return [ACTIVITY_HEADERS, ...[2, 1, 0].map(offset => [
+    Date.UTC(year, month - 1 - offset, Math.min(day, 28)) / 86400000 + 25569,
+    "Sample wireless", offset ? -42 : -45, "Posted", "Confirmation WFsample-" + offset + " | sample",
+  ])];
+}

@@ -1,5 +1,5 @@
 import { settlementPageSize } from "../transactions/coverage";
-import { accounts, dismissalReasons, directions, frequencies, isChoice } from "../planning/schedule";
+import { isSubscriptionTransactionId, accounts, dismissalReasons, directions, frequencies, isChoice } from "../planning/schedule";
 import type { ChartConfig } from "../charts/config";
 import { chartBucketStarts } from "../charts/series";
 import { chartToday, resolveChartRange } from "../charts/ranges";
@@ -12,6 +12,8 @@ import { isCreditId, isReimbursementAmount, isReimbursementBalanceSnapshot, reim
 import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
+import { isBankId, isExpenseId } from "../transactions/expense-id";
+
 const editTypes = ["transaction.manual.set", "transaction.months", "transaction.settle", "transaction.payment.set", "transaction.refund.set", "checking.reconcile", "transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
 export const treatments = ["Spending", "Reimbursement", "Transfer", "Other receipt", "Already counted"] as const;
 export type WorkbookEditType = typeof editTypes[number] | "transaction.split.set";
@@ -20,13 +22,14 @@ export type CorrectionField = "memo" | "category" | "subcategory" | "tags";
 type CorrectionValues = Partial<Record<CorrectionField, string>>;
 export type SubscriptionChange = { name: string; expectedRevision: string } & (
   | { action: "add"; direction: typeof directions[number]; amount: number; frequency: typeof frequencies[number];
-      nextDate: string; account: typeof accounts[number]; card: string }
+      nextDate: string; account: typeof accounts[number]; card: string; transactionId?: string }
   | { action: "dismiss"; reason: typeof dismissalReasons[number] }
   | { action: "restore" }
   | { action: "delete"; key: number }
   | { action: "link" | "unlink"; transactionId: string }
 );
 export type ManualEntry = {
+  refund?: true;
   id: string; date: string; merchant: string; cents: number; category: string; subcategory: string;
   memo: string; tags: string; account: string; deleted: boolean; revision: string;
 };
@@ -153,8 +156,9 @@ function parseRuleFields(payload: Record<string, unknown>) {
 
 export function parseManualEntry(value: unknown): ManualEntry | null {
   if (!isObject(value) || !permittedKeys(value, [
-    "id", "date", "merchant", "cents", "category", "subcategory", "memo", "tags", "account", "deleted", "revision",
+    "id", "date", "merchant", "cents", "category", "subcategory", "memo", "tags", "account", "deleted", "revision", "refund",
   ])) return null;
+  if (value.refund !== undefined && value.refund !== true) return null;
   const { id, date, merchant, cents, category, subcategory, memo, tags, account, deleted, revision } = value;
   const valid = (v: unknown, size: number): v is string =>
     limitedText(v, size) && !isSheetErrorText(v) && !v.trimStart().startsWith("=");
@@ -163,7 +167,7 @@ export function parseManualEntry(value: unknown): ManualEntry | null {
       !valid(category, MAX_CATEGORY_LENGTH) || !category.trim() || !valid(subcategory, MAX_CATEGORY_LENGTH) ||
       !valid(memo, 1000) || !valid(tags, 250) || !valid(account, 150) || !account.trim() ||
       typeof deleted !== "boolean" || !(isUuid(revision) || (revision === "" && !deleted))) return null;
-  return { id, date, merchant, cents, category, subcategory, memo, tags, account, deleted, revision };
+  return { ...(value.refund ? { refund: true as const } : {}), id, date, merchant, cents, category, subcategory, memo, tags, account, deleted, revision };
 }
 
 export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
@@ -204,8 +208,8 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
     }
     case "transaction.refund.set": {
       const { id, refund, purchase, revision } = payload;
-      if (!permittedKeys(payload, ["id", "refund", "purchase", "revision"]) || !isCategoryTransactionId(id) ||
-          !isCategoryTransactionId(refund) || !(purchase === "" || isCategoryTransactionId(purchase)) ||
+      if (!permittedKeys(payload, ["id", "refund", "purchase", "revision"]) || !isExpenseId(id) ||
+          !isExpenseId(refund) || !(purchase === "" || isExpenseId(purchase)) ||
           typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision)) return null;
       return { requestId, type, payload: { id, refund, purchase, revision } };
     }
@@ -248,7 +252,7 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
     case "transaction.category.set": {
       if (!permittedKeys(payload, ["transactionId", "category", "subcategory", "expectedRevision"])) return null;
       const { transactionId, category, subcategory, expectedRevision } = payload;
-      if (!isCategoryTransactionId(transactionId) || !(expectedRevision === "" || isUuid(expectedRevision)) ||
+      if (!(isCategoryTransactionId(transactionId) || isBankId(transactionId)) || !(expectedRevision === "" || isUuid(expectedRevision)) ||
           !limitedText(category, MAX_CATEGORY_LENGTH) || !limitedText(subcategory, MAX_RULE_SUBCATEGORY_LENGTH) ||
           (category === "" && (subcategory !== "" || expectedRevision === "")) ||
           (category !== "" && (!category.trim() || isSheetErrorText(category))) || isSheetErrorText(subcategory)) return null;
@@ -290,7 +294,7 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
           (!isCreditId(creditId) || creditId === payload.transactionId ||
            payload.expectedMinor === null || !payload.receivedMinor)) return null;
       const { transactionId, expectedMinor, receivedMinor, expectedRevision, expectedBalance, expectedLinkedBalance } = payload;
-      if (!isCategoryTransactionId(transactionId) || !(expectedRevision === "" || isUuid(expectedRevision)) ||
+      if (!isExpenseId(transactionId) || !(expectedRevision === "" || isUuid(expectedRevision)) ||
           !isReimbursementAmount(receivedMinor) || (expectedMinor !== null && !isReimbursementAmount(expectedMinor)) ||
           !validReimbursementAmounts(expectedMinor, receivedMinor) || !isReimbursementBalanceSnapshot(expectedBalance) ||
           (expectedLinkedBalance !== null && !isReimbursementBalanceSnapshot(expectedLinkedBalance))) return null;
@@ -305,7 +309,7 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
     case "transaction.deletion.set": {
       if (!permittedKeys(payload, ["transactionId", "deleted", "expectedRevision", "expected"])) return null;
       const { transactionId, deleted, expectedRevision, expected } = payload;
-      if (!isCategoryTransactionId(transactionId) || typeof deleted !== "boolean" ||
+      if (!(isCategoryTransactionId(transactionId) || isBankId(transactionId)) || typeof deleted !== "boolean" ||
           !(isUuid(expectedRevision) || (expectedRevision === "" && deleted))) return null;
       if (!deleted) {
         return Object.hasOwn(payload, "expected") ? null : { requestId, type, payload: { transactionId, deleted, expectedRevision } };
@@ -359,17 +363,19 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
           typeof key === "number" && Number.isInteger(key) && key >= 0 && key < 194)
         return { requestId, type, payload: { ...common, action, key } };
       if ((action === "link" || action === "unlink") && permittedKeys(payload, [...base, "transactionId"]) &&
-          isCategoryTransactionId(transactionId)) return { requestId, type, payload: { ...common, action, transactionId } };
-      if (action !== "add" || !permittedKeys(payload, [...base, "direction", "amount", "frequency", "nextDate", "account", "card"]) ||
+          isSubscriptionTransactionId(transactionId)) return { requestId, type, payload: { ...common, action, transactionId } };
+      if (action !== "add" || !permittedKeys(payload, [...base, "direction", "amount", "frequency", "nextDate", "account", "card", "transactionId"]) ||
+          (transactionId !== undefined && (!isSubscriptionTransactionId(transactionId) || direction !== "Money out")) ||
           common.name.startsWith("=") || !isChoice(directions, direction) || !isChoice(frequencies, frequency) || !isChoice(accounts, account) ||
           typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1e12 ||
           !limitedText(card, 250) || card.trim().startsWith("=") || isSheetErrorText(card.trim()) || (account === "Card" ? !card.trim() : card !== "") ||
           typeof nextDate !== "string" || !isIsoDay(nextDate) || nextDate < "1900-01-01") return null;
-      return { requestId, type, payload: { ...common, action, direction, amount, frequency, nextDate, account, card } };
+      return { requestId, type, payload: { ...common, action, direction, amount, frequency, nextDate, account, card,
+        ...(transactionId ? { transactionId } : {}) } };
     }
     case "transaction.split.set": {
       const { id, revision, parts } = payload;
-      if (!permittedKeys(payload, ["id", "revision", "parts"]) || !isCategoryTransactionId(id) ||
+      if (!permittedKeys(payload, ["id", "revision", "parts"]) || !isExpenseId(id) ||
           typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision) ||
           !Array.isArray(parts) || parts.length === 1 || parts.length > 200) return null;
       const allocations = [];

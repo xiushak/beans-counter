@@ -1,4 +1,5 @@
 import { date, dataRows, money } from "../planning/data";
+import { isExpenseId } from "./expense-id";
 import { refundHeaders } from "./refund-links";
 import { venmoHeaders } from "../review/venmo";
 import { checkingAccount, checkingEvents, eventId } from "./checking";
@@ -14,7 +15,7 @@ export function reservedRefunds(rows: Rows): Set<string> | null {
   const ids = new Set<string>();
   for (const row of rows.slice(1)) {
     if (row.every(v => v == null || v === "")) continue;
-    if (!isCategoryTransactionId(row[0])) return null;
+    if (!isExpenseId(row[0])) return null;
     if (row[1] || row[7] !== "Unmatched") ids.add(row[0]);
   }
   return ids;
@@ -37,6 +38,7 @@ export function availableCredits(
   }
   const reserved = receiptUsage(overrides, chargeId);
   return cards.concat(receipts).flatMap(row => {
+    if (refunds?.has(row.id)) return [];
     const availableMinor = -row.amountMinor - (reserved.get(row.id) ?? 0);
     return availableMinor > 0 && row.date >= purchase.date ? [{ ...row, availableMinor }] : [];
   }).sort((a,b) => b.date.localeCompare(a.date));

@@ -6,11 +6,12 @@ import {
   type WorkbookTab,
   type WorkbookWriteAccess,
 } from "../workbook/sheets";
-import { isCategoryTransactionId } from "./category-overrides";
-import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type ParsedTransaction } from "./data";
+import { isExpenseId, isExtraId } from "./expense-id";
+import { extraExpenses } from "./expense-edits";
+import { expenseIndex, indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type ParsedTransaction } from "./data";
 import { isTransactionDeleted, type TransactionDeletions } from "./deletion";
 import { readTransactionDeletions } from "./deletion-workbook";
-import { indexRefundLinks, refundHeaders } from "./refund-links";
+import { refundTarget, sameAccount, indexRefundLinks, refundHeaders } from "./refund-links";
 
 type Rows = readonly (readonly unknown[])[];
 type Index = ReturnType<typeof indexTransactionsById>;
@@ -32,20 +33,25 @@ export function claimedCredits(entries: Iterable<{ creditId?: string; allocation
   return claimed;
 }
 
-export function refundEditor(id: string, rows: Rows, index: Index, deleted: TransactionDeletions) {
-  const focus = index.get(id)?.summary;
-  if (!focus?.cardEnding || !headers.every((h, i) => rows[0]?.[i] === h) || rows.length > 1000) return;
+export function refundEditor(id: string, rows: Rows, index: Index, deleted: TransactionDeletions, reserved: ReadonlySet<string> = new Set()) {
+  const focus = index.get(id);
+  if (!focus || (!focus.summary.cardEnding && !isExtraId(id)) || !headers.every((h, i) => rows[0]?.[i] === h) || rows.length > 1000) return;
   const links = indexRefundLinks(rows, index, deleted);
   const purchases = [],
     refunds = [];
   for (const [key, tx] of index) {
-    if (!tx || !isCategoryTransactionId(key) || isTransactionDeleted(deleted, key)) continue;
+    if (!tx || !isExpenseId(key) || isTransactionDeleted(deleted, key)) continue;
     const s = tx.summary;
-    if (s.card !== focus.card || s.cardEnding !== focus.cardEnding) continue;
-    if (s.type === "Charge" && s.amountMinor > 0) purchases.push(choice(key, tx));
+    if (!sameAccount(focus, tx)) continue;
+    if (refundTarget(tx) && s.amountMinor > 0) purchases.push(choice(key, tx));
     if (s.type === "Credit" && s.amountMinor < 0) {
       const existing = rows.find((row) => row[0] === key);
-      if (existing && (!links.has(key) || existing.slice(0, 9).some((v) => String(v).startsWith("=")))) continue;
+      if (reserved.has(key) && !existing?.[1]) continue;
+      if (existing && (rows.filter(row => row[0] === key).length !== 1 ||
+          existing.slice(0, 9).some((v) => String(v).startsWith("=")))) continue;
+      if (existing && !links.has(key) && (!existing[1] || existing[2] !== tx.cells[0] ||
+          existing[3] !== s.merchant || typeof existing[4] !== "number" ||
+          Math.round(existing[4] * 100) !== -s.amountMinor)) continue;
       refunds.push({ ...choice(key, tx), original: String(existing?.[1] ?? "") });
     }
   }
@@ -63,14 +69,15 @@ export function refundMutation(
   index: Index,
   deleted: TransactionDeletions,
   edit: RefundEdit,
+  reserved: ReadonlySet<string> = new Set(),
 ) {
-  const editor = refundEditor(edit.id, rows, index, deleted);
+  const editor = refundEditor(edit.id, rows, index, deleted, reserved);
   const refund = editor?.refunds.find((r) => r.id === edit.refund);
   const purchase = editor?.purchases.find((p) => p.id === edit.purchase);
   if (
     !editor ||
     editor.revision !== edit.revision ||
-    !refund ||
+    !refund || (edit.purchase && reserved.has(edit.refund)) ||
     ![refund.id, refund.original, edit.purchase].includes(edit.id) ||
     (!edit.purchase && !refund.original) ||
     (edit.purchase && !purchase)
@@ -110,7 +117,7 @@ export function refundMutation(
   ];
   const requests = [updateRow(sheetId, line, 1, values)];
   // Leave the refund's evidence and unchanged hyperlinks intact. Never copy a sheet formula.
-  if (found < 0) requests.push(updateRow(sheetId, line, 10, [String(credit.cells[13])]));
+  if (found < 0) requests.push(updateRow(sheetId, line, 10, [String(credit.cells[13] ?? "")]));
   if (edit.purchase !== refund.original)
     requests.push(updateRow(sheetId, line, 11, [String(original?.cells[13] ?? "")]));
   return {
@@ -123,7 +130,7 @@ export function refundMutation(
   };
 }
 
-export async function planRefund(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: RefundEdit) {
+export async function planRefund(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: RefundEdit, reserved: ReadonlySet<string> = new Set()) {
   const tab = tabs.find((t) => t.title === "Refund Links");
   if (!tab || tab.gridProperties.columnCount < 11)
     throw new WorkbookWriteError("Check Refund Links headers.", 422);
@@ -132,5 +139,7 @@ export async function planRefund(access: WorkbookWriteAccess, tabs: WorkbookTab[
     readSheetValues(access, [TRANSACTION_RANGE]),
     readTransactionDeletions(access.token, tabs),
   ]);
-  return refundMutation(tab.sheetId, rows, indexTransactionsById(parseTransactions(ledger)), deleted, edit);
+  const transactions = parseTransactions(ledger);
+  if (isExtraId(edit.id)) transactions.push(...await extraExpenses(access, tabs));
+  return refundMutation(tab.sheetId, rows, expenseIndex(transactions), deleted, edit, reserved);
 }

@@ -141,7 +141,8 @@ function balanceLedger(actuals: Movement[], opening: number | null, asOf: string
   return { calculated, ledger };
 }
 
-export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], today: string) {
+export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], today: string,
+  applyLinks: (posted: Movement[]) => Movement[] = rows => rows) {
   if (sheet[0]?.[0] !== "Opening balance" || sheet[0]?.[3] !== "Balance as of") throw Error("Unexpected balance headers");
   const opening = money(sheet[1]?.[1]);
   const asOf = date(sheet[1]?.[4]);
@@ -172,7 +173,7 @@ export function buildCashFlow([sheet, activity, schedule]: readonly Rows[], toda
   // An old pending alert cannot prove receipt. Keep the plan and flag the gap.
   const stalePending = pendingOpen.filter(row => row.day < today);
   const pendingNow = pendingOpen.filter(row => row.day === today);
-  const reconciliation = reconcile([...pastPlans, ...plans, ...laterIncome], [...actuals, ...pendingNow]);
+  const reconciliation = reconcile([...pastPlans, ...plans, ...laterIncome], [...applyLinks(actuals), ...pendingNow]);
   const { replaced } = reconciliation;
   needsReview ||= conflict || cleared.ambiguous || reconciliation.ambiguous || stalePending.length > 0;
   const matches = Array.from(replaced, ([plan, row]) => ({ plan: publicMovement(plan), actual: publicMovement(row) }));

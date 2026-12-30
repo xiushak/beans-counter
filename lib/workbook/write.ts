@@ -4,6 +4,8 @@ import { readReimbursementTracker } from "../transactions/reimbursements";
 import { claimedCredits, planRefund } from "../transactions/refund-edit";
 import { planBalance } from "./balance";
 import "server-only";
+import { planExpenseDetails } from "../transactions/expense-edits";
+import { isExtraId } from "../transactions/expense-id";
 import { planManual } from "../transactions/manual";
 import { planMemo } from "../transactions/memos";
 import { planVenmo } from "../review/venmo-write";
@@ -446,13 +448,13 @@ async function changeMerchantRule(access: WorkbookWriteAccess, tabs: WorkbookTab
 
 async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: WorkbookEdit, now: string): Promise<Mutation> {
   if (edit.type === "transaction.refund.set") {
+    const tracker = await readReimbursementTracker(access, tabs);
     if (edit.payload.purchase) {
-      const tracker = await readReimbursementTracker(access, tabs);
       if (tracker.occupied || claimedCredits(tracker.overrides.values()).has(edit.payload.refund)) {
         throw new WorkbookWriteError("Check reimbursement links and unlink this credit before confirming a refund.", 409);
       }
     }
-    return planRefund(access, tabs, edit.payload);
+    return planRefund(access, tabs, edit.payload, claimedCredits(tracker.overrides.values()));
   }
   if (edit.type === "checking.reconcile") {
     const sheet = tab(tabs, "Checking Cash Flow");
@@ -466,6 +468,10 @@ async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: 
     return planMemo(access, tabs, edit);
   }
   if (edit.type === "transaction.correct") return correctTransaction(access, tabs, edit.payload);
+  if ((edit.type === "transaction.category.set" && isExtraId(edit.payload.transactionId)) ||
+      (edit.type === "transaction.split.set" && isExtraId(edit.payload.id))) {
+    return planExpenseDetails(access, tabs, edit, categoryRanges(tabs), await readTransactionDeletions(access.token, tabs));
+  }
   if (edit.type === "transaction.category.set") return setTransactionCategory(access, tabs, edit);
   if (edit.type === "transaction.reimbursement.set") return planReimbursementEdit(access, tabs, edit);
   if (edit.type === "transaction.deletion.set") return planTransactionDeletion(access, tabs, edit);

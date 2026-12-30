@@ -1,3 +1,4 @@
+import { isExpenseId } from "./expense-id";
 import { isCategoryTransactionId } from "./category-overrides";
 
 export const reimbursementTabDefinition = {
@@ -145,7 +146,7 @@ export function readReimbursementOverrides(rows: Rows, allocations?: Rows) {
   for (const row of allocations?.slice(1) ?? []) {
     if (row.every(v => v === "" || v == null)) continue;
     const [id, creditId, cents, revision] = row;
-    if (!isCategoryTransactionId(id) || !isCreditId(creditId) || id === creditId ||
+    if (!isExpenseId(id) || !isCreditId(creditId) || id === creditId ||
         !isReimbursementAmount(cents) || !cents || typeof revision !== "string" || !revision) {
       throw Error("Invalid receipt allocation.");
     }
@@ -165,7 +166,7 @@ export function readReimbursementOverrides(rows: Rows, allocations?: Rows) {
     const [id, rawExpected, receivedMinor, revision] = row;
     const deleted = rawExpected === "Deleted";
     const expectedMinor = deleted || rawExpected == null || rawExpected === "" ? null : rawExpected;
-    if (!isCategoryTransactionId(id) || overrides.has(id) || typeof revision !== "string" || !revision ||
+    if (!isExpenseId(id) || overrides.has(id) || typeof revision !== "string" || !revision ||
         (expectedMinor !== null && !isReimbursementAmount(expectedMinor)) ||
         !isReimbursementAmount(receivedMinor) || !validReimbursementAmounts(expectedMinor, receivedMinor)) {
       throw new Error("Invalid or duplicate reimbursement override.");

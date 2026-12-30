@@ -1,3 +1,5 @@
+export { isExpenseId as isSubscriptionTransactionId } from "../transactions/expense-id";
+
 export const dismissalReasons = ["No longer relevant", "Not a recurring charge"] as const;
 export const directions = ["Money out", "Money in"] as const;
 export const accounts = ["Checking", "Card", "Other"] as const;

@@ -135,7 +135,7 @@ export function readReimbursementCharges(reimbursements: SheetRows) {
   return charges;
 }
 
-type VerifiedCharge = Pick<TransactionSummary, "date" | "timeEt" | "merchant" | "amountMinor" | "category" | "subcategory">;
+type VerifiedCharge = { key?: string } & Pick<TransactionSummary, "date" | "timeEt" | "merchant" | "amountMinor" | "category" | "subcategory">;
 
 type ReimbursementView = {
   overrides: ReadonlyMap<string, ReimbursementOverride>;
@@ -176,7 +176,7 @@ export function readReimbursements([reimbursements, allocations]: readonly Sheet
       status: resolved.balance?.status ?? "",
       issue: resolved.issue,
       manuallyTracked: resolved.source === "manual",
-      transactionKey: verified ? `email-${transactionId}` : undefined,
+      transactionKey: verified && /^(manual|bank)-/.test(transactionId) ? verified.key : verified ? `email-${transactionId}` : undefined,
     }];
   }).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 

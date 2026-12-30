@@ -1,6 +1,7 @@
+import { isBankId } from "./expense-id";
 import { isUuid } from "../workbook/schema";
 import { hasCategoryEmail, isCategoryTransactionId, transactionIdFromEmail } from "./category-overrides";
-import { filterTransactionRows, indexTransactionsById, parseTransactions, TRANSACTION_HEADER, type ParsedTransaction } from "./data";
+import { filterTransactionRows, expenseIndex, parseTransactions, TRANSACTION_HEADER, type ParsedTransaction } from "./data";
 import { GROSS_REPORT_HEADER, matchesGrossTransaction, matchesNetTransaction, NET_REPORT_HEADER } from "./report-identity";
 import type { TransactionFilters, TransactionSummary } from "./types";
 
@@ -47,7 +48,7 @@ export function parseTransactionDeletions(rows: Rows): TransactionDeletions | nu
   for (let index = 1; index < rows.length; index++) {
     const [id, deleted, revision] = rows[index];
     if (rows[index].every((cell) => cell == null || cell === "")) continue;
-    if (!isCategoryTransactionId(id) || entries.has(id) || typeof deleted !== "boolean" || !isUuid(revision)) return null;
+    if (!(isCategoryTransactionId(id) || isBankId(id)) || entries.has(id) || typeof deleted !== "boolean" || !isUuid(revision)) return null;
     entries.set(id, { row: index + 1, deleted, revision });
   }
 
@@ -64,7 +65,7 @@ export function isTransactionDeleted(deletions: TransactionDeletions, transactio
 
 export function filterDeletedTransactions(deletions: TransactionDeletions, transactions: readonly ParsedTransaction[],
   filters: TransactionFilters, canRestore: boolean, pageSize?: number) {
-  const byId = indexTransactionsById(transactions);
+  const byId = expenseIndex(transactions);
   const records = [...deletions.rows].flatMap(([transactionId, { deleted, revision }]) => {
     if (!deleted) return [];
     const transaction = byId.get(transactionId);
