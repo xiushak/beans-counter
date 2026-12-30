@@ -8,7 +8,8 @@ import { subscriptionCosts } from "@/lib/planning/subscription-costs";
 import type { SubscriptionData } from "@/lib/planning/subscriptions";
 import type { SubscriptionChange } from "@/lib/workbook/schema";
 import { saveWorkbookEdit } from "@/lib/workbook/save";
-import { accounts, dismissalReasons, directions, frequencies, isChoice, suggestedFrequency } from "@/lib/planning/schedule";
+import { ScheduleForm } from "@/components/schedule-form";
+import { dismissalReasons } from "@/lib/planning/schedule";
 import { linkedTransactions, normalize, serviceKey } from "@/lib/planning/matching";
 import { FilingRoom, useDrawer } from "@/lib/delights/subscriptions/history-drawer";
 import { Keeper, useOfficeMotion } from "@/lib/delights/subscriptions/keeper";
@@ -16,7 +17,6 @@ import { RecurringDetective, CaughtUpCat, FilingCabinet, useOfficeReceipt } from
 import { ScheduleViews, PaydayDelivery } from "@/lib/delights/subscriptions/views";
 import styles from "./subscriptions.module.css";
 
-type Service = SubscriptionData["detected"][number];
 type Save = (change: SubscriptionChange) => Promise<boolean>;
 
 
@@ -82,6 +82,7 @@ export function SubscriptionPanel({ initial, sample, today }: { today: string; i
   const disabled = !data.prepared || saving || refreshing;
   return <FilingRoom><div className={styles.panel}>
     {!data.prepared && <p>Run <a href="/settings">Prepare edit tabs in Settings</a> to manage subscriptions.</p>}
+    {data.checkingUnavailable && <p role="alert">Some checking payments could not be verified. Checking history and suggestions may be incomplete.</p>}
     {sample && <p>Sample changes reset on reload.</p>}
     <p role="status">{saving || refreshing ? "Saving…" : message}{approval}</p>
     <section className="report-panel">
@@ -119,8 +120,8 @@ export function SubscriptionPanel({ initial, sample, today }: { today: string; i
         {detected.map(d => <article key={d.key}>
           <div className={styles.row}>
             <div><h3>{d.name}</h3>
-              <p>{[d.frequency, d.status, d.alerts !== null && d.alerts + " card alerts", d.average !== null && "Average " + displayAmount(d.average),
-                d.lastAlert && "Latest alert " + displayDay(d.lastAlert)].filter(Boolean).join(" · ")}</p>
+              <p>{[d.frequency, d.status, d.alerts !== null && d.alerts + (d.checking ? " withdrawals" : " card alerts"), d.average !== null && "Average " + displayAmount(d.average),
+                d.lastAlert && (d.checking ? "Last paid " : "Latest alert ") + displayDay(d.lastAlert)].filter(Boolean).join(" · ")}</p>
               {d.lastEmail && <p>Email on {displayDay(d.lastEmail)} {d.emailAmount !== null && displayAmount(d.emailAmount)}</p>}
             </div>
             <div>{d.renewalPrice !== null && <strong>{displayAmount(d.renewalPrice)}</strong>}
@@ -150,49 +151,6 @@ export function SubscriptionPanel({ initial, sample, today }: { today: string; i
       </fieldset>
     </section>
   </div></FilingRoom>;
-}
-
-function ScheduleForm({ service, save, revision, cards }: { service?: Service; save: Save; revision: string; cards: string[] }) {
-  const [account, setAccount] = useState("");
-  const amount = service?.renewalPrice ?? service?.average ?? service?.emailAmount;
-  return <details>
-    <summary>{service ? "Confirm recurring charge" : "Add subscription, bill or paycheck"}</summary>
-    <form onSubmit={async event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const fields = new FormData(form);
-      const field = (key: string) => String(fields.get(key) ?? "").trim();
-      const direction = field("direction");
-      const frequency = field("frequency");
-      if (!isChoice(directions, direction) || !isChoice(frequencies, frequency) || !isChoice(accounts, account)) return;
-      if (await save({ action: "add", expectedRevision: revision, name: field("name"), direction,
-        amount: Math.round(Number(field("amount")) * 100), frequency, nextDate: field("date"), account,
-        card: account === "Card" ? field("card") : "" })) {
-        setAccount("");
-        form.reset();
-        form.closest("details")?.removeAttribute("open");
-      }
-    }}>
-      <label>Name<input required pattern=".*\S.*" name="name" maxLength={300} defaultValue={service?.name} readOnly={!!service} /></label>
-      <label>Direction<select required name="direction">{directions.map(d => <option key={d}>{d}</option>)}</select></label>
-      <label>Estimate (USD)<input required name="amount" type="number" min="0.01" max="10000000000" step="0.01"
-        defaultValue={amount ? Math.abs(amount) / 100 : ""} /></label>
-      <label>Frequency<select required name="frequency" defaultValue={service ? suggestedFrequency(service.frequency) : "Monthly"}>
-        <option value="">Choose frequency</option>
-        {frequencies.map(f => <option key={f}>{f}</option>)}
-      </select></label>
-      <label>Next date<input required type="date" min="1900-01-01" name="date" defaultValue={service?.nextRenewal ?? ""} /></label>
-      <label>Account<select required name="account" value={account} onChange={event => setAccount(event.target.value)}>
-        <option value="">Choose account</option>
-        {accounts.map(a => <option key={a}>{a}</option>)}
-      </select></label>
-      {account === "Card" && <label>Card<select required name="card" defaultValue="">
-        <option value="">{cards.length ? "Choose card" : "Add a card in Category Settings"}</option>
-        {cards.map(card => <option key={card}>{card}</option>)}
-      </select></label>}
-      <button>{service ? "Confirm" : "Add to schedule"}</button>
-    </form>
-  </details>;
 }
 
 type Costs = NonNullable<ReturnType<typeof subscriptionCosts>>;
@@ -259,7 +217,7 @@ function History({ name, data, save, today, cadence }: {
         {linked.length ? <ul>{linked.map(entry)}</ul> : <p>No linked transactions yet.</p>}
         <details>
           <summary>Add transaction</summary>
-          <input type="search" aria-label="Search transactions" placeholder="Merchant, card, date or amount" value={query}
+          <input type="search" aria-label="Search transactions" placeholder="Merchant, account, date or amount" value={query}
             onChange={event => { setQuery(event.target.value); setLimit(10); }} />
           {!matches.length && <p>No matching transactions.</p>}
           <ul>{matches.slice(0, limit).map(entry)}</ul>

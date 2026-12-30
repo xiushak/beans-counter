@@ -1,3 +1,9 @@
+import { isCategoryTransactionId } from "../transactions/category-overrides";
+
+export function isSubscriptionTransactionId(value: unknown): value is string {
+  return isCategoryTransactionId(value) || (typeof value === "string" && /^bank-[A-Za-z0-9_-]{43}$/.test(value));
+}
+
 export const dismissalReasons = ["No longer relevant", "Not a recurring charge"] as const;
 export const directions = ["Money out", "Money in"] as const;
 export const accounts = ["Checking", "Card", "Other"] as const;

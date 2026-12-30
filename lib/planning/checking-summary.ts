@@ -1,3 +1,5 @@
+export const checkingAccount = "Wells Fargo checking";
+
 const groups = {
   card: "Credit card payments",
   direct: "Direct checking expenses",

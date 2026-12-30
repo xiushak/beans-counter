@@ -10,7 +10,7 @@ The Next.js app reads the owner’s workbook and saves typed edits directly. [Bu
 | Source identity | [Transaction data](../lib/transactions/data.ts) | AH:AW, registry, source email, corrections and deletion |
 | Classification | [Merchant rules](../lib/review/merchant-rules.ts) | Category Settings, Transaction Review K:N, Transaction Categories, active splits |
 | Venmo | [Decision planner](../lib/review/venmo-write.ts) | Direction, existing links, manual balances and active overrides |
-| Subscriptions | [Matching](../lib/planning/matching.ts) | Bills & Subscriptions L7, schedule, links and dismissals |
+| Subscriptions | [Matching](../lib/planning/matching.ts) | Bills & Subscriptions L7, [checking suggestions and bank IDs](decisions/0005-checking-subscriptions.md), schedule, links and dismissals |
 | Save behavior | [Schema](../lib/workbook/schema.ts), [writer](../lib/workbook/write.ts) | Access, revision, receipt, Change History and retry |
 | Shared UI | [Theme inventory](themes.md) and [interaction guide](../lib/delights/README.md) | Both themes, all shared dialog callers, keyboard and reduced motion |
 

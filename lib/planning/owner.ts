@@ -1,5 +1,3 @@
-import { chartToday } from "../charts/ranges";
-import { CASH_RANGES, readActivity, shiftDay } from "./cash-flow";
 import "server-only";
 import { samplePaycheck } from "./sample-paycheck";
 
@@ -15,46 +13,37 @@ import {
   readReimbursements, readSubscriptions, RECURRING_HEADERS, REIMBURSEMENT_HEADERS, SCHEDULE_HEADERS, SPLIT_HEADERS,
 } from "./data";
 
-import { transactionFixture } from "../transactions/fixtures";
-import { subscriptionState, transactionChoices, type SubscriptionData } from "./subscriptions";
+import { chartToday } from "../charts/ranges";
+import { withCheckingSuggestions } from "./checking-subscriptions";
+import { sampleCheckingActivity, transactionFixture } from "../transactions/fixtures";
+import { checkingChoices, subscriptionState, transactionChoices, type SubscriptionData } from "./subscriptions";
 
 export async function getSubscriptionsForOwner() {
   const source = await getOwnerWorkbookSource();
   if (source.kind === "signed-out") return { status: "signed-out" } as const;
   if (source.kind === "fixture") {
+    const today = chartToday();
+    const checking = checkingChoices(sampleCheckingActivity(today), today);
     const data: SubscriptionData = {
       ...readSubscriptions([
         [SCHEDULE_HEADERS, ["Sample internet", "Money out", 40, "Monthly", 46374, "Card", "Sample card", true, "Upcoming", ""], samplePaycheck],
         [RECURRING_HEADERS, ["Sample music", 3, 46347, 9.99, 46349, 9.99, "Monthly", 46377, 9.99, "Detected"]],
       ]),
-      cards: ["Sample card"], dismissals: [], canDismiss: true, links: [], prepared: true, revision: "",
+      cards: ["Sample card", "Sample Everyday Card", "Sample Travel Card"], dismissals: [], canDismiss: true, links: [], prepared: true, revision: "",
       transactions: transactionChoices([...transactionFixture,
         [46316, "", "Sample card", "", "Sample music", "Charge", 8.99, "Posted", "", "", "", "music-earlier"],
         [46347, "", "Sample card", "", "Sample music", "Charge", 9.99, "", "", "", "", "music"],
         [46345, "", "Sample card", "", "Sample internet", "Charge", 42, "", "", "", "", "internet"],
-      ], () => false, true),
+      ], () => false, true).concat(checking.transactions),
     };
+    data.detected = withCheckingSuggestions(data.detected, checking.transactions, [], today);
     return { status: "ready", source: "fixture", data } as const;
   }
   const id = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
   if (source.kind === "sheets" && id) {
     try {
       const access = { id, token: source.accessToken };
-      const [state, result] = await Promise.all([
-        workbookTabs(access).then(tabs => subscriptionState(access, tabs)),
-        readReportRanges([CASH_RANGES[1]], source.accessToken).catch(() => null),
-      ]);
-      const data: SubscriptionData = { ...state.data, reconciliationUnavailable: true };
-      if (result?.ok) {
-        try {
-          const today = chartToday();
-          const activity = readActivity(result.ranges[0], today, shiftDay(today, -3), today);
-          if (!activity.conflict) {
-            data.posted = activity.entries.filter(row => row.status === "Posted").map(({ day, name, amount }) => ({ day, name, amount }));
-            data.reconciliationUnavailable = activity.review;
-          }
-        } catch { /* Keep the schedule available with a warning. */ }
-      }
+      const { data } = await subscriptionState(access, await workbookTabs(access));
       return { status: "ready", source: "sheets", data } as const;
     } catch {
       // Avoid presenting incomplete links as an empty history.

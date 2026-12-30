@@ -1,5 +1,5 @@
 import { settlementPageSize } from "../transactions/coverage";
-import { accounts, dismissalReasons, directions, frequencies, isChoice } from "../planning/schedule";
+import { isSubscriptionTransactionId, accounts, dismissalReasons, directions, frequencies, isChoice } from "../planning/schedule";
 import type { ChartConfig } from "../charts/config";
 import { chartBucketStarts } from "../charts/series";
 import { chartToday, resolveChartRange } from "../charts/ranges";
@@ -20,7 +20,7 @@ export type CorrectionField = "memo" | "category" | "subcategory" | "tags";
 type CorrectionValues = Partial<Record<CorrectionField, string>>;
 export type SubscriptionChange = { name: string; expectedRevision: string } & (
   | { action: "add"; direction: typeof directions[number]; amount: number; frequency: typeof frequencies[number];
-      nextDate: string; account: typeof accounts[number]; card: string }
+      nextDate: string; account: typeof accounts[number]; card: string; transactionId?: string }
   | { action: "dismiss"; reason: typeof dismissalReasons[number] }
   | { action: "restore" }
   | { action: "delete"; key: number }
@@ -359,13 +359,15 @@ export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
           typeof key === "number" && Number.isInteger(key) && key >= 0 && key < 194)
         return { requestId, type, payload: { ...common, action, key } };
       if ((action === "link" || action === "unlink") && permittedKeys(payload, [...base, "transactionId"]) &&
-          isCategoryTransactionId(transactionId)) return { requestId, type, payload: { ...common, action, transactionId } };
-      if (action !== "add" || !permittedKeys(payload, [...base, "direction", "amount", "frequency", "nextDate", "account", "card"]) ||
+          isSubscriptionTransactionId(transactionId)) return { requestId, type, payload: { ...common, action, transactionId } };
+      if (action !== "add" || !permittedKeys(payload, [...base, "direction", "amount", "frequency", "nextDate", "account", "card", "transactionId"]) ||
+          (transactionId !== undefined && (!isSubscriptionTransactionId(transactionId) || direction !== "Money out")) ||
           common.name.startsWith("=") || !isChoice(directions, direction) || !isChoice(frequencies, frequency) || !isChoice(accounts, account) ||
           typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1e12 ||
           !limitedText(card, 250) || card.trim().startsWith("=") || isSheetErrorText(card.trim()) || (account === "Card" ? !card.trim() : card !== "") ||
           typeof nextDate !== "string" || !isIsoDay(nextDate) || nextDate < "1900-01-01") return null;
-      return { requestId, type, payload: { ...common, action, direction, amount, frequency, nextDate, account, card } };
+      return { requestId, type, payload: { ...common, action, direction, amount, frequency, nextDate, account, card,
+        ...(transactionId ? { transactionId } : {}) } };
     }
     case "transaction.split.set": {
       const { id, revision, parts } = payload;

@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
-import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE } from "../transactions/data";
-import { isCategoryTransactionId } from "../transactions/category-overrides";
+import { indexTransactionsById, parseTransactions, TRANSACTION_RANGE, type ParsedTransaction } from "../transactions/data";
+import { directDebits } from "../transactions/checking";
+import { chartToday } from "../charts/ranges";
+import { readActivity, CASH_RANGES, shiftDay } from "./cash-flow";
+import { canStartSubscription, withCheckingSuggestions } from "./checking-subscriptions";
 import { readTransactionDeletions } from "../transactions/deletion-workbook";
 import { isTransactionDeleted } from "../transactions/deletion";
 import { readSheetValues, updateRow, WorkbookWriteError, type WorkbookReadAccess, type WorkbookTab } from "../workbook/sheets";
 import type { SubscriptionChange } from "../workbook/schema";
-import { dismissalReasons, isChoice } from "./schedule";
+import { dismissalReasons, isChoice, isSubscriptionTransactionId } from "./schedule";
 import { serviceKey } from "./matching";
 import { readSubscriptions } from "./data";
 
@@ -29,11 +32,15 @@ export function parseDismissals([headers, ...rows]: unknown[][]) {
 const ranges = ["'Bills & Subscriptions'!A6:J200", "'Bills & Subscriptions'!L6:V200"];
 
 
+function choice(id: string, { summary }: ParsedTransaction) {
+  const { date, merchant, type, card, amountMinor, key, timeEt, status } = summary;
+  return { id, date, merchant, type, card, amountMinor, key, timeEt, status };
+}
+
 export function transactionChoices(rows: Parameters<typeof parseTransactions>[0], deleted: (id: string) => boolean, fixture = false) {
   return [...indexTransactionsById(parseTransactions(rows), fixture)].flatMap(([id, entry]) => {
     if (!entry || deleted(id)) return [];
-    const { date, merchant, type, card, amountMinor, key, timeEt, status } = entry.summary;
-    return [{ id, date, merchant, type, card, amountMinor, key, timeEt, status }];
+    return [choice(id, entry)];
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -42,7 +49,7 @@ export function parseLinks([headers, ...rows]: unknown[][]) {
   const seen = new Set<string>();
   return rows.flatMap(([name, id, linked], index) => {
     if (name == null && id == null && linked == null) return [];
-    if (typeof name !== "string" || !name.trim() || !isCategoryTransactionId(id) || typeof linked !== "boolean")
+    if (typeof name !== "string" || !name.trim() || !isSubscriptionTransactionId(id) || typeof linked !== "boolean")
       throw new Error("Invalid subscription link");
     const service = serviceKey(name);
     if (seen.has(service + ":" + id)) throw new Error("Duplicate subscription link");
@@ -51,37 +58,79 @@ export function parseLinks([headers, ...rows]: unknown[][]) {
   });
 }
 
+export function checkingChoices(rows: unknown[][], today: string) {
+  const activity = readActivity(rows, today);
+  if (activity.conflict) throw new Error("Conflicting checking references");
+  const debits = directDebits(activity.entries);
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { cells } of debits) {
+    const id = String(cells[11]);
+    if (seen.has(id)) duplicates.add(id);
+    seen.add(id);
+  }
+  const transactions = debits.flatMap(entry => {
+    const id = String(entry.cells[11]);
+    return duplicates.has(id) ? [] : [choice(id, entry)];
+  });
+  const recent = readActivity(rows, today, shiftDay(today, -3), today);
+  const posted = recent.entries.filter(row => row.status === "Posted")
+    .map(({ day, name, amount }) => ({ day, name, amount }));
+  return { transactions, posted, reconciliationUnavailable: recent.review, checkingUnavailable: !!duplicates.size };
+}
+
+async function checkingHistory(access: WorkbookReadAccess, today: string) {
+  try {
+    const [rows] = await readSheetValues(access, [CASH_RANGES[1]]);
+    return checkingChoices(rows, today);
+  } catch {
+    // A missing optional ledger must not take down the card schedule.
+    return { transactions: [], checkingUnavailable: true, reconciliationUnavailable: true };
+  }
+}
+
 export async function subscriptionState(access: WorkbookReadAccess, tabs: WorkbookTab[]) {
   const prepared = tabs.some(tab => tab.title === linkTab.title);
   const dismissalSheet = tabs.find(tab => tab.title === dismissalTab.title);
-  const [values, [raw, ...extra], deletions] = await Promise.all([
+  const today = chartToday();
+  const [values, [raw, ...extra], deletions, { transactions: debits, ...checking }] = await Promise.all([
     readSheetValues(access, [...ranges, TRANSACTION_RANGE, "'Category Settings'!D25:D60"]),
     readSheetValues(access, [ranges[0],
       ...(prepared ? ["'Subscription Links'!A1:C5001"] : []),
       ...(dismissalSheet ? ["'Subscription Dismissals'!A1:B5001"] : []),
     ], "FORMULA"),
     readTransactionDeletions(access.token, tabs),
+    checkingHistory(access, today),
   ]);
   const links = prepared ? extra[0] : undefined;
   const dismissed = dismissalSheet ? extra[prepared ? 1 : 0] : undefined;
+  const schedule = readSubscriptions(values);
+  const parsedLinks = parseLinks(links ?? [linkTab.headers]);
+  const transactions = transactionChoices(values[2], id => isTransactionDeleted(deletions, id))
+    .concat(debits).sort((a, b) => b.date.localeCompare(a.date));
   return {
     raw,
     dismissalId: dismissalSheet?.sheetId,
     data: {
-      ...readSubscriptions(values),
+      bills: schedule.bills,
+      detected: withCheckingSuggestions(schedule.detected, debits, parsedLinks, today),
+      ...checking,
       cards: [...new Set(values[3].flat().filter((value): value is string =>
         typeof value === "string" && !!value.trim() && !value.startsWith("#")))],
       dismissals: parseDismissals(dismissed ?? [dismissalTab.headers]),
       canDismiss: !!dismissalSheet,
-      links: parseLinks(links ?? [linkTab.headers]),
-      transactions: transactionChoices(values[2], id => isTransactionDeleted(deletions, id)),
-      revision: createHash("sha256").update(JSON.stringify([raw, links, dismissed, values[1], values[3]])).digest("hex"),
+      links: parsedLinks, transactions,
+      revision: createHash("sha256").update(JSON.stringify([raw, links, dismissed, values[1], values[3], transactions])).digest("hex"),
       prepared,
     },
   };
 }
 
-export type SubscriptionData = Awaited<ReturnType<typeof subscriptionState>>["data"] & { posted?: import("./reconciliation").Entry[]; reconciliationUnavailable?: boolean };
+export type SubscriptionData = Omit<Awaited<ReturnType<typeof subscriptionState>>["data"], "posted" | "reconciliationUnavailable" | "checkingUnavailable"> & {
+  posted?: import("./reconciliation").Entry[];
+  reconciliationUnavailable?: boolean;
+  checkingUnavailable?: boolean;
+};
 
 export function planSubscription({ raw, data, dismissalId }: { dismissalId?: number; raw: unknown[][]; data: SubscriptionData },
   change: SubscriptionChange, scheduleId: number, linksId: number) {
@@ -93,6 +142,18 @@ export function planSubscription({ raw, data, dismissalId }: { dismissalId?: num
   const links = data.links.filter(l => l.service === service);
   const detected = data.detected.some(d => serviceKey(d.name) === service);
   const audit: [string, string, string] = [name, "", JSON.stringify(change)];
+  function linkRequest(id: string, linked: boolean) {
+    const transaction = data.transactions.find(t => t.id === id);
+    if (!transaction || (change.action === "add" && !canStartSubscription(transaction))) throw conflict;
+    const existing = links.find(l => l.id === id);
+    const used = new Set(data.links.map(l => l.row));
+    let row = existing?.row ?? 2;
+    while (!existing && used.has(row)) row++;
+    if (row > linkTab.rowCount) throw new WorkbookWriteError("The subscription links tab is full.", 422);
+    audit[1] = existing ? JSON.stringify(existing) : "";
+    return updateRow(linksId, row, 1, [name, id, linked]);
+  }
+
   if (action === "dismiss" || action === "restore") {
     if (dismissalId === undefined) throw new WorkbookWriteError("Prepare edit tabs in Settings first.", 422);
     const existing = data.dismissals.find(d => d.service === service);
@@ -120,7 +181,7 @@ export function planSubscription({ raw, data, dismissalId }: { dismissalId?: num
     const date = Date.parse(change.nextDate) / 86400000 + 25569;
     return { audit, requests: [updateRow(scheduleId, key + 7, 1, [
       name, change.direction, change.amount / 100, change.frequency, date, change.account, change.card, true,
-    ])] };
+    ]), ...(change.transactionId ? [linkRequest(change.transactionId, true)] : [])] };
   }
   if (!bills.length && !detected) throw conflict;
   if (action === "delete") {
@@ -136,12 +197,5 @@ export function planSubscription({ raw, data, dismissalId }: { dismissalId?: num
       ...(detected || bills.length > 1 ? [] : links.map(l => updateRow(linksId, l.row, 1, ["", "", ""]))),
     ] };
   }
-  if (!data.transactions.some(t => t.id === change.transactionId)) throw conflict;
-  const existing = links.find(l => l.id === change.transactionId);
-  const used = new Set(data.links.map(l => l.row));
-  let row = existing?.row ?? 2;
-  while (!existing && used.has(row)) row++;
-  if (row > linkTab.rowCount) throw new WorkbookWriteError("The subscription links tab is full.", 422);
-  audit[1] = existing ? JSON.stringify(existing) : "";
-  return { audit, requests: [updateRow(linksId, row, 1, [name, change.transactionId, action === "link"])] };
+  return { audit, requests: [linkRequest(change.transactionId, action === "link")] };
 }

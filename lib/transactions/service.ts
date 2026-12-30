@@ -30,7 +30,8 @@ import {
 import { filterDeletedTransactions, hasDeletedTransactions, isTransactionDeleted } from "./deletion";
 import { getTransactionDeletion, readTransactionDeletions } from "./deletion-workbook";
 import { getTransactionReimbursement } from "./reimbursements";
-import { transactionFixture } from "./fixtures";
+import { chartToday } from "../charts/ranges";
+import { sampleCheckingActivity, transactionFixture } from "./fixtures";
 import { refundEditor, refundRange } from "./refund-edit";
 import { indexRefundLinks } from "./refund-links";
 import type { TransactionCategoryEditor, TransactionDetail, TransactionList, TransactionSource } from "./types";
@@ -45,7 +46,7 @@ async function readTransactionSnapshot(source: Pick<SheetsWorkbook, "kind" | "ac
     if (result && !result.ok) return null;
     const canonical = result ? result.ranges[0] : transactionFixture;
     const transactions = parseTransactions(canonical);
-    if (includeChecking && result) transactions.push(...checkingDebits(result.ranges[1]));
+    if (includeChecking) transactions.push(...checkingDebits(result ? result.ranges[1] : sampleCheckingActivity(chartToday())));
     return { canonical, transactions };
   } catch {
     return null;
@@ -104,7 +105,7 @@ export async function getTransactionsForOwner(params: URLSearchParams, pageSize?
 
   try {
     if (source.kind === "fixture") {
-      const rows = filters.deleted ? [] : parseTransactions(transactionFixture);
+      const rows = filters.deleted ? [] : [...parseTransactions(transactionFixture), ...checkingDebits(sampleCheckingActivity(chartToday()))];
       return { kind: "list", list: { source: source.kind, ...filterTransactions(rows, filters, pageSize) }, filters };
     }
 

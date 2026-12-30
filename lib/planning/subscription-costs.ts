@@ -1,5 +1,6 @@
 import { paymentState } from "../transactions/coverage";
 import type { TransactionSummary } from "../transactions/types";
+import { canStartSubscription } from "./checking-subscriptions";
 import { annualAmount } from "./schedule";
 
 type MonthCost = { month: string; charges: number; credits: number; net: number };
@@ -13,8 +14,7 @@ export function subscriptionCosts(linked: readonly TransactionSummary[], today: 
     const amount = row.amountMinor;
     const state = paymentState(row);
     const credit = row.type === "Credit" && amount < 0 && !/failed|reversed|declined|cancel+ed/i.test(row.status ?? "");
-    const venmo = row.type === "Charge" && row.card === "Venmo" && amount > 0 && /payment completed/i.test(row.status ?? "");
-    if (!state && !credit && !venmo) continue;
+    if (!credit && !canStartSubscription(row)) continue;
     const month = row.date.slice(0, 7);
     const bucket = months.get(month) ?? { month, charges: 0, credits: 0, net: 0 };
     if (credit) {

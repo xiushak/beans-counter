@@ -1,25 +1,32 @@
-import { withdrawalKind } from "../planning/checking-summary";
+import { checkingAccount, withdrawalKind } from "../planning/checking-summary";
 import { createHash } from "node:crypto";
 import { chartToday } from "../charts/ranges";
 import { readActivity } from "../planning/cash-flow";
 import { parseTransactions, TRANSACTION_HEADER } from "./data";
 
 type Rows = readonly (readonly unknown[])[];
-export const checkingAccount = "Wells Fargo checking";
+export { checkingAccount };
 
 export function eventId(source: "bank" | "venmo", reference: string) {
   return source + "-" + createHash("sha256").update(reference).digest("base64url");
 }
 
 export function checkingEvents(rows: Rows, today = chartToday()) {
-  const { entries } = readActivity(rows, today);
+  return postedEvents(readActivity(rows, today).entries);
+}
+
+function postedEvents(entries: ReturnType<typeof readActivity>["entries"]) {
   return entries.filter(row => row.status === "Posted").map(row => ({
     ...row, id: eventId("bank", row.reference || JSON.stringify([row.day, row.name, row.amount])),
   }));
 }
 
 export function checkingDebits(rows: Rows, today = chartToday()) {
-  const charges = checkingEvents(rows, today).flatMap(({ day, name, amount, id }) => {
+  return directDebits(readActivity(rows, today).entries);
+}
+
+export function directDebits(entries: ReturnType<typeof readActivity>["entries"]) {
+  const charges = postedEvents(entries).flatMap(({ day, name, amount, id }) => {
     if (amount >= 0 || withdrawalKind(name) !== "direct") return [];
     const category = /\brent\b/i.test(name) ? "Housing" :
       /\b(?:utilities|electricity|water|gas|internet|utility|electric)\b/i.test(name) ? "Utilities" : "";

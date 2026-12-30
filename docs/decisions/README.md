@@ -11,6 +11,8 @@ Use the next unused four-digit number and a descriptive filename. Coordinate num
 
 - [0004 - Manual spending and duplicate review](0004-manual-spending.md)
 
+- [0005 — Checking payments in subscription history](0005-checking-subscriptions.md)
+
 ## Template
 
 - Date, status and owner
