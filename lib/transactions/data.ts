@@ -28,6 +28,7 @@ const IDENTITY_COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14] as const;
 type RangeRows = readonly (readonly unknown[])[];
 
 export type ParsedTransaction = {
+  manual?: import("../workbook/schema").ManualEntry;
   summary: TransactionSummary;
   cells: readonly unknown[];
   sourceIndex: number;

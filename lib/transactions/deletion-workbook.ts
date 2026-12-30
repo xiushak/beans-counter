@@ -1,6 +1,7 @@
 import "server-only";
 
 import { CASH_RANGES } from "../planning/cash-flow";
+import { manualNetRows, readManual } from "./manual-ledger";
 import { checkingNetRows } from "./checking";
 import { readReportRanges } from "../sheets/client";
 import type { WorkbookEdit } from "../workbook/schema";
@@ -111,13 +112,28 @@ export async function planTransactionDeletion(access: WorkbookWriteAccess, tabs:
   };
 }
 
+async function readLedgerState(token: string) {
+  const access = { id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim() ?? "", token };
+  if (!access.id || !token || process.env.VERCEL_ENV === "preview")
+    throw new WorkbookReadError("Workbook access unavailable.", "configuration");
+  const tabs = await workbookTabs(access);
+  const [deletions, ledger] = await Promise.all([readTransactionDeletions(token, tabs), readManual(access, tabs)]);
+  return { deletions, manual: manualNetRows(ledger.entries) };
+}
+
+async function readLegacyReport(ranges: string[], token: string, manual: unknown[][]): ReturnType<typeof readReportRanges> {
+  const report = await readReportRanges(ranges, token);
+  if (!report.ok || !manual.length) return report;
+  return { ok: true, ranges: [report.ranges[0], [...report.ranges[1], ...manual]] };
+}
+
 export async function readDeletionAwareReportRanges(
   accessToken: string,
   reportRanges: string[],
 ): ReturnType<typeof readReportRanges> {
   const [report, deletionResult] = await Promise.all([
     readReportRanges([...reportIdentityRanges, TRANSACTION_RANGE, CASH_RANGES[1]], accessToken),
-    readTransactionDeletions(accessToken).then((deletions) => ({ ok: true, deletions }) as const, (error: unknown) => ({
+    readLedgerState(accessToken).then((state) => ({ ok: true, ...state }) as const, (error: unknown) => ({
       ok: false,
       reason: error instanceof WorkbookReadError ? error.reason : error instanceof WorkbookWriteError && error.status === 422
         ? "workbook-data" : "upstream",
@@ -125,7 +141,7 @@ export async function readDeletionAwareReportRanges(
   ]);
   if (!report.ok) {
     return report.reason === "workbook-data" && deletionResult.ok && !hasDeletedTransactions(deletionResult.deletions)
-      ? readReportRanges(reportRanges, accessToken)
+      ? readLegacyReport(reportRanges, accessToken, deletionResult.manual)
       : report;
   }
   if (!deletionResult.ok) return deletionResult;
@@ -133,5 +149,5 @@ export async function readDeletionAwareReportRanges(
   const [gross, net, canonical, activity] = report.ranges;
   const filtered = filterDeletedReportRows(gross, net, canonical, deletionResult.deletions);
   if (!filtered) return { ok: false, reason: "workbook-data" };
-  return { ok: true, ranges: [filtered[0], [...filtered[1], ...checkingNetRows(activity)], canonical] };
+  return { ok: true, ranges: [filtered[0], [...filtered[1], ...checkingNetRows(activity), ...deletionResult.manual], canonical] };
 }

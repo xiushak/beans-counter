@@ -1,5 +1,7 @@
 "use client";
 
+import { BulkEditor } from "@/components/bulk-editor";
+
 import Link from "next/link";
 import { useState } from "react";
 import { useDisplayPreferences } from "@/components/display-preferences";
@@ -28,13 +30,14 @@ export function TransactionResultLink({ transaction, hidden }: { transaction: Tr
   </Link>;
 }
 
-export function TransactionResults({ items }: { items: TransactionSummary[] }) {
+export function TransactionResults({ items, live }: { items: TransactionSummary[]; live: boolean }) {
   const { hiddenTransactions } = useDisplayPreferences();
   const [show, setShow] = useState(false);
   const hidden = new Set(hiddenTransactions);
   const count = items.filter(item => hidden.has(item.key)).length;
   return <>
     <HiddenRowsToggle count={count} show={show} onChange={setShow} />
+    {live && <BulkEditor transactions={items.filter(item => show || !hidden.has(item.key))} />}
     <ul className={styles.results}>
       {items.map(transaction => {
         const concealed = hidden.has(transaction.key);

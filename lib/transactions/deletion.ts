@@ -70,6 +70,10 @@ export function filterDeletedTransactions(deletions: TransactionDeletions, trans
     const transaction = byId.get(transactionId);
     return [{ transactionId, revision, canRestore, summary: transaction?.summary, memo: transaction?.memo }];
   });
+  for (const { summary, memo, manual } of transactions) {
+    if (manual?.deleted) records.push({ summary, memo, transactionId: "manual-" + manual.id,
+      revision: manual.revision, canRestore: false });
+  }
   const { rows, ...pagination } = filterTransactionRows(records, filters, pageSize);
   return {
     ...pagination,

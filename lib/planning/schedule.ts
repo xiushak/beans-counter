@@ -7,6 +7,13 @@ export function isChoice<T extends string>(options: readonly T[], value: unknown
   return options.some(option => option === value);
 }
 
+export function annualAmount(amount: number, cadence: string) {
+  const frequency = suggestedFrequency(cadence);
+  if (!frequency || frequency === "Once") return null;
+  const total = amount * ({ Weekly: 52, "Every 2 weeks": 26, Monthly: 12, Quarterly: 4, Yearly: 1 })[frequency];
+  return Number.isSafeInteger(total) ? total : null;
+}
+
 // Cadence evidence is prose. Leave unknown patterns for the owner to confirm.
 export function suggestedFrequency(evidence = "") {
   const value = evidence.trim().toLowerCase();

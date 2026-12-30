@@ -13,6 +13,12 @@ export type ReportContribution = {
   amountMinor: number;
 };
 
+export type MonthComparison = {
+  days: number;
+  current: { month: string; rows: ReportContribution[]; total: number };
+  prior: { month: string; rows: ReportContribution[]; total: number };
+};
+
 export type CardSubtotal = {
   key: string;
   label: string;
@@ -39,6 +45,7 @@ export type MonthlyReport = ReportPeriod &
     | {
         status: "ready" | "empty";
         previousSpending?: number;
+        comparison?: MonthComparison;
         asOfDate: string | null;
         grossCardChargesMinor: number;
         netBudgetSpendingMinor: number;

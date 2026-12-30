@@ -1,6 +1,8 @@
 "use client";
 
+import { TransactionTimeline } from "./transaction-timeline";
 import { TransactionVisibility } from "./visibility";
+import { ManualExpense } from "./manual-expense";
 import { PaymentForm } from "./payment-form";
 import { SplitForm } from "./split-form";
 import { useRouter } from "next/navigation";
@@ -42,7 +44,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
   const categorySnapshot = editableCategory ?? lastCategory;
   const editorSnapshot = editor ?? lastEditor;
   const editableReimbursement = reimbursement?.canEdit || reimbursement?.canClear;
-  const editable = !deletion?.deleted && Boolean(editableCategory || editor || editableReimbursement || deletion?.canEdit);
+  const editable = !deletion?.deleted && Boolean(transaction.manualCategories || editableCategory || editor || editableReimbursement || deletion?.canEdit);
   const refresh = onSaved ?? router.refresh;
   const reload = onReload ?? router.refresh;
 
@@ -54,7 +56,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
       <section className={styles.panel} aria-label="Transaction details">
         <dl className={styles.details}>
           {showTimestamp && <div><dt>Date and time</dt><dd><TransactionTimestamp date={transaction.date} timeEt={transaction.timeEt} /></dd></div>}
-          <div><dt>Card</dt><dd>{displayCard(transaction.card, transaction.cardEnding)}</dd></div>
+          <div><dt>{transaction.manual ? "Account" : "Card"}</dt><dd>{displayCard(transaction.card, transaction.cardEnding)}</dd></div>
           <div><dt>Type</dt><dd>{transaction.type}</dd></div>
           {(!transaction.payment || deletion?.deleted) && <div><dt>Status</dt><dd>{transaction.status ?? "Unspecified"}</dd></div>}
           <div><dt>Category</dt><dd><TransactionCategory category={transaction.category} subcategory={transaction.subcategory} /></dd></div>
@@ -66,7 +68,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
               <dt>Memo</dt>
               <dd>
                 <p className={styles.memo}>{transaction.memo || "No memo"}</p>
-                {!deletion?.deleted && <>
+                {!deletion?.deleted && !transaction.manual && <>
                   <p className={styles.muted}>{transaction.memoUnavailable}</p>
                   <Link className={styles.textLink} href="/settings" prefetch={false}>Workbook settings</Link>
                 </>}
@@ -92,6 +94,8 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
           </li>)}
         </ul>}
       </section>
+      {transaction.manual && transaction.manualCategories && <ManualExpense key={transaction.manual.revision}
+        entry={transaction.manual} categories={transaction.manualCategories} onSaved={refresh} />}
       {!deletion?.deleted && categorySnapshot && (
         <section id="one-off-category" className={styles.panel} aria-label="Category">
           <h2>Category</h2>
@@ -99,7 +103,7 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
             subcategory={transaction.subcategory} onSaved={refresh} onReload={reload} />
         </section>
       )}
-      {!deletion?.deleted && !categorySnapshot && (
+      {!transaction.manual && !deletion?.deleted && !categorySnapshot && (
         <section id="one-off-category" className={styles.panel} aria-label="Category">
           <h2>Category</h2>
           {transaction.categoryEditor?.kind === "connect" ? (
@@ -126,12 +130,13 @@ export function TransactionWorkspace({ transaction, onSaved, onReload, showTimes
           </>}
         </section>
       )}
-      {deletion ? (
+      <TransactionTimeline transaction={transaction} />
+      {!transaction.manual && (deletion ? (
         <TransactionDeletion transaction={transaction} deletion={deletion} onReload={reload} onSaved={(result) => {
           setConfirmedDeletion({ previousRevision: transaction.deletion?.revision, result });
           refresh();
         }} />
-      ) : <button type="button" className={dialogStyles.deleteButton} disabled>Delete transaction</button>}
+      ) : <button type="button" className={dialogStyles.deleteButton} disabled>Delete transaction</button>)}
     </div>
   );
 }

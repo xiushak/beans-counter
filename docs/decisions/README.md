@@ -9,6 +9,8 @@ Use the next unused four-digit number and a descriptive filename. Coordinate num
 - [0002 — Monthly performance and rolling checking forecasts](0002-overview-periods.md)
 - [0003 — Import health](0003-import-health.md)
 
+- [0004 - Manual spending and duplicate review](0004-manual-spending.md)
+
 ## Template
 
 - Date, status and owner

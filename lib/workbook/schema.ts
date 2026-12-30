@@ -12,7 +12,7 @@ import { isCreditId, isReimbursementAmount, isReimbursementBalanceSnapshot, reim
 import type { TransactionDeletionSnapshot } from "../transactions/deletion";
 import { MAX_CATEGORY_LENGTH } from "../transactions/types";
 
-const editTypes = ["transaction.months", "transaction.settle", "transaction.payment.set", "transaction.refund.set", "checking.reconcile", "transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
+const editTypes = ["transaction.manual.set", "transaction.months", "transaction.settle", "transaction.payment.set", "transaction.refund.set", "checking.reconcile", "transaction.memo.set", "venmo.resolve", "transaction.correct", "transaction.category.set", "transaction.reimbursement.set", "transaction.deletion.set", "review.decide", "merchant.rule.add", "merchant.rule.update", "merchant.rule.delete", "category.add", "subscription.change", "dashboard.save"] as const;
 export const treatments = ["Spending", "Reimbursement", "Transfer", "Other receipt", "Already counted"] as const;
 export type WorkbookEditType = typeof editTypes[number] | "transaction.split.set";
 
@@ -26,7 +26,13 @@ export type SubscriptionChange = { name: string; expectedRevision: string } & (
   | { action: "delete"; key: number }
   | { action: "link" | "unlink"; transactionId: string }
 );
+export type ManualEntry = {
+  id: string; date: string; merchant: string; cents: number; category: string; subcategory: string;
+  memo: string; tags: string; account: string; deleted: boolean; revision: string;
+};
+
 type WorkbookAction =
+  | { type: "transaction.manual.set"; payload: { entry: ManualEntry; confirmDuplicate: boolean } }
   | {type:"transaction.months";payload:import("../transactions/month-settlement").MonthEdit}
   | {type:"transaction.settle";payload:{items:import("../transactions/payment").Settlement[]}}
   | { type: "transaction.payment.set"; payload: import("../transactions/payment").PaymentEdit }
@@ -145,11 +151,32 @@ function parseRuleFields(payload: Record<string, unknown>) {
   return { merchant: merchant.trim(), category, subcategory };
 }
 
+export function parseManualEntry(value: unknown): ManualEntry | null {
+  if (!isObject(value) || !permittedKeys(value, [
+    "id", "date", "merchant", "cents", "category", "subcategory", "memo", "tags", "account", "deleted", "revision",
+  ])) return null;
+  const { id, date, merchant, cents, category, subcategory, memo, tags, account, deleted, revision } = value;
+  const valid = (v: unknown, size: number): v is string =>
+    limitedText(v, size) && !isSheetErrorText(v) && !v.trimStart().startsWith("=");
+  if (!isUuid(id) || !isIsoDay(date) || typeof cents !== "number" || !Number.isSafeInteger(cents) ||
+      cents <= 0 || cents >= 1e12 || !valid(merchant, 300) || !merchant.trim() ||
+      !valid(category, MAX_CATEGORY_LENGTH) || !category.trim() || !valid(subcategory, MAX_CATEGORY_LENGTH) ||
+      !valid(memo, 1000) || !valid(tags, 250) || !valid(account, 150) || !account.trim() ||
+      typeof deleted !== "boolean" || !(isUuid(revision) || (revision === "" && !deleted))) return null;
+  return { id, date, merchant, cents, category, subcategory, memo, tags, account, deleted, revision };
+}
+
 export function parseWorkbookEdit(value: unknown): WorkbookEdit | null {
   if (!isObject(value) || !permittedKeys(value, ["requestId", "type", "payload"])) return null;
   const { requestId, type, payload } = value;
   if (!isUuid(requestId) || (type !== "transaction.split.set" && !editTypes.some((candidate) => candidate === type)) || !isObject(payload)) return null;
   switch (type) {
+    case "transaction.manual.set": {
+      const entry = parseManualEntry(payload.entry);
+      if (!permittedKeys(payload, ["entry", "confirmDuplicate"]) || !entry || entry.date > chartToday() ||
+          typeof payload.confirmDuplicate !== "boolean") return null;
+      return { type, requestId, payload: { entry, confirmDuplicate: payload.confirmDuplicate } };
+    }
     case "transaction.months": {
       const {revision,months,skipTips,undo}=payload;
       if(typeof revision!=="string" || !/^[a-f0-9]{64}$/.test(revision))return null;

@@ -23,5 +23,6 @@ export async function GET(request: Request) {
     );
   }
 
-  return Response.json(result.report, { headers });
+  // Prior-month transaction details are only needed for the Overview drill-down.
+  return Response.json({ ...result.report, comparison: undefined }, { headers });
 }

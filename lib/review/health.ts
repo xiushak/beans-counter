@@ -1,3 +1,5 @@
+import { reviewClock } from "./history";
+
 type Rows = readonly (readonly unknown[])[];
 export const healthHeader = ["Attempt ms", "Success ms", "Coverage ms", "Import", "Review", "Enabled"];
 
@@ -26,8 +28,7 @@ export function syncHealth(rows: Rows, history: Rows, now: number) {
   const valid = ["Status", "Started UTC", "Updated UTC"].every((v, i) => history[0]?.[i] === v);
   const records = history.slice(1).filter(r => r.some(v => v != null && v !== "")).map(r => ({
     status: r[0],
-    updated: typeof r[2] === "string" && /^\d{4}-\d{2}-\d{2}[T ]/.test(r[2])
-      ? timestamp(Date.parse(r[2])) : undefined,
+    updated: reviewClock(r[2], now),
   }));
   // A malformed update may be newer than the last readable success.
   const latest = valid && history.length <= 1000 && records.every(r => r.updated)

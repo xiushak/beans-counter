@@ -1,8 +1,13 @@
+import { auditEvents } from "./timeline";
 import {monthPlan} from "./month-settlement";
 import {paymentState} from "./coverage";
 import { paymentRead, paymentTab, paymentSnapshot } from "./payment";
 import "server-only";
 
+import { cache } from "react";
+import { readCategoryOptions } from "../review/owner-categories";
+import { manualTransaction, readManual } from "./manual-ledger";
+import { duplicatePairs } from "./duplicates";
 import { splitRange, splitSnapshot } from "./splits";
 import { CASH_RANGES } from "../planning/cash-flow";
 import { memoIndex, readMemos } from "./memos";
@@ -63,6 +68,32 @@ export async function readRefundRows(accessToken: string) {
   return result.ok ? result.ranges[0] : [];
 }
 
+async function withManual(source: SheetsWorkbook, tabs: Promise<WorkbookTab[] | undefined>) {
+  const [snapshot, known] = await Promise.all([readTransactionSnapshot(source, true), tabs]);
+  if (!snapshot || !known) return null;
+  const ledger = await readManual({ id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken }, known);
+  for (const { entry } of ledger.entries.values()) snapshot.transactions.push(manualTransaction(entry));
+  return snapshot;
+}
+
+export const getDuplicatePairsForOwner = cache(async function getDuplicatePairsForOwner() {
+  const source = await getOwnerWorkbookSource();
+  if (source.kind === "fixture") return duplicatePairs(parseTransactions(transactionFixture).map(tx => tx.summary));
+  if (source.kind !== "sheets") return null;
+  try {
+    const tabs = readTransactionTabs(source);
+    const [snapshot, deletions] = await Promise.all([
+      withManual(source, tabs),
+      tabs.then(value => value && readTransactionDeletions(source.accessToken, value)),
+    ]);
+    if (!snapshot || !deletions) return null;
+    return duplicatePairs(snapshot.transactions.filter(tx =>
+      !tx.manual?.deleted && !isTransactionDeleted(deletions, tx.cells[11])).map(tx => tx.summary));
+  } catch {
+    return null;
+  }
+});
+
 export async function getTransactionsForOwner(params: URLSearchParams, pageSize?: number): Promise<
   TransactionFailure | { kind: "list"; list: TransactionList; filters: NonNullable<ReturnType<typeof parseTransactionFilters>> }
 > {
@@ -78,18 +109,18 @@ export async function getTransactionsForOwner(params: URLSearchParams, pageSize?
     }
 
     const tabs = readTransactionTabs(source);
-    const [snapshot, deletions] = await Promise.all([
-      readTransactionSnapshot(source, true),
+    const [snapshot, deletions, manualCategories] = await Promise.all([
+      withManual(source, tabs),
       tabs.then((value) => value && readTransactionDeletions(source.accessToken, value)),
+      filters.deleted ? undefined : readCategoryOptions(source.accessToken).catch(() => []),
     ]);
-    if (!deletions) return { kind: "unavailable" };
+    if (!deletions || !snapshot) return { kind: "unavailable" };
     if (filters.deleted) {
       const canRestore = hasDeletedTransactions(deletions) && (await readEditingAccess(source, tabs)).kind === "ready";
-      const list = filterDeletedTransactions(deletions, snapshot?.transactions ?? [], filters, canRestore, pageSize);
+      const list = filterDeletedTransactions(deletions, snapshot.transactions, filters, canRestore, pageSize);
       return { kind: "list", list: { source: source.kind, ...list }, filters };
     }
 
-    if (!snapshot) return { kind: "unavailable" };
     const known = await tabs;
     if (known) {
       const { entries } = await readMemos({ id: process.env.GOOGLE_SHEETS_SPREADSHEET_ID!.trim(), token: source.accessToken }, known);
@@ -99,7 +130,7 @@ export async function getTransactionsForOwner(params: URLSearchParams, pageSize?
         if (transaction) transaction.memo = entry.memo;
       }
     }
-    const rows = snapshot.transactions.filter(({ cells }) => !isTransactionDeleted(deletions, cells[11]));
+    const rows = snapshot.transactions.filter(({ cells, manual }) => !manual?.deleted && !isTransactionDeleted(deletions, cells[11]));
     let previous:TransactionList["previous"];
     let candidates:TransactionList["candidates"];
     if(known?.some(t=>t.title===paymentTab)){
@@ -123,7 +154,8 @@ export async function getTransactionsForOwner(params: URLSearchParams, pageSize?
           });}).catch(()=>undefined);
       }
     }
-    return {kind:"list",list:{source:source.kind,...filterTransactions(rows, filters, pageSize),candidates,previous},filters};
+    return { kind: "list", list: { source: source.kind, ...filterTransactions(rows, filters, pageSize),
+      candidates, previous, manualCategories }, filters };
   } catch {
     return { kind: "unavailable" };
   }
@@ -211,7 +243,7 @@ export async function getTransactionForOwner(key: string): Promise<
   try {
     const tabs = source.kind === "sheets" ? readTransactionTabs(source) : Promise.resolve(undefined);
     const [snapshot, deletions, write, knownTabs] = await Promise.all([
-      readTransactionSnapshot(source, true),
+      source.kind === "sheets" ? withManual(source, tabs) : readTransactionSnapshot(source, true),
       source.kind === "sheets" ? tabs.then((value) => value && readTransactionDeletions(source.accessToken, value))
         .catch(() => undefined) : undefined,
       source.kind === "sheets" ? readEditingAccess(source, tabs) : undefined,
@@ -235,6 +267,8 @@ export async function getTransactionForOwner(key: string): Promise<
     const readyWrite = deletions && write?.kind === "ready" ? write : undefined;
     const deleted = Boolean(deletions && isTransactionDeleted(deletions, id));
     const canEdit = Boolean(readyWrite && !deleted);
+    const journal = source.kind === "sheets" && knownTabs?.some(t => t.title === "Change History")
+      ? readReportRanges(["'Change History'!C1:J5002"], source.accessToken) : undefined;
     const [directEditor, categoryEditor, reimbursement, deletion, refundLinks, refundEdit] = source.kind === "sheets" ? await Promise.all([
       canEdit && locator ? readEditor(source, selected, locator, transactions) : undefined,
       deleted ? undefined : !verifiedId ? { kind: "unidentified" } as const : readyWrite
@@ -264,6 +298,12 @@ export async function getTransactionForOwner(key: string): Promise<
     if (split && categoryEditor?.kind === "ready") {
       categoryEditor.split = { id: split.id, revision: split.revision, parts: split.parts };
     }
+    const history = await journal;
+    const manualId = selected.manual ? "manual-" + selected.manual.id : undefined;
+    const events = history?.ok ? auditEvents(history.ranges[0], verifiedId ?? memoId ?? manualId,
+      directEditor ? directEditor.sheet + "/" + directEditor.recordId : undefined) : undefined;
+    const manualCategories = selected.manual && readyWrite && source.kind === "sheets"
+      ? await readCategoryOptions(source.accessToken).catch(() => []) : undefined;
     const memo = saved?.memo ?? selected.memo;
     const editor = !saved && directEditor ? directEditor : canEdit && memoId ? {
       memoKey: selected.summary.key, sheet: "Transaction Memos", recordId: memoId, identity: saved?.revision ?? "",
@@ -279,7 +319,7 @@ export async function getTransactionForOwner(key: string): Promise<
     return {
       kind: "detail",
       source: source.kind,
-      transaction: { ...selected.summary, payment, memo, memoUnavailable, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
+      transaction: { ...selected.summary, manual: selected.manual, manualCategories, auditEvents: events, payment, memo, memoUnavailable, sources, editor, categoryEditor, reimbursement: reimbursement?.reimbursement,
         reimbursementRelated: deleted ? undefined : reimbursement?.related, deletion, refundLinks, refundEditor: refundEdit },
     };
   } catch {

@@ -4,6 +4,7 @@ import { readReimbursementTracker } from "../transactions/reimbursements";
 import { claimedCredits, planRefund } from "../transactions/refund-edit";
 import { planBalance } from "./balance";
 import "server-only";
+import { planManual } from "../transactions/manual";
 import { planMemo } from "../transactions/memos";
 import { planVenmo } from "../review/venmo-write";
 
@@ -459,6 +460,7 @@ async function planEdit(access: WorkbookWriteAccess, tabs: WorkbookTab[], edit: 
   }
   if (edit.type === "venmo.resolve") return planVenmo(access, tabs, edit.payload, tab(tabs, "Venmo Activity").sheetId, categoryRanges(tabs));
   const { requestId } = edit;
+  if (edit.type === "transaction.manual.set") return planManual(access, tabs, edit, categoryRanges(tabs));
   if (edit.type === "transaction.memo.set") {
     await requireActiveTransaction(access, tabs, edit.payload.id);
     return planMemo(access, tabs, edit);

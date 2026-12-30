@@ -68,7 +68,9 @@ Use synthetic data or an isolated workbook. Exercise Default and Watercolor at n
 | December 30 early payroll against January 1 and January 15 | One December posting, January 1 retired and January 15 still visible |
 | Old pending alert or conflicting identity | Review warning. Stale pending does not consume scheduled pay. Conflicting evidence suppresses the calculated balance |
 | Filter one donut slice, then change month | Transaction details narrow, summary remains unfiltered and historical months omit projections |
-| Set a $45 Shopping budget with $50 net spending and filter to Dining | Budget remains $5 over. Editing the limit updates the comparison |
+| Set a $45 Shopping budget with $50 net spending and filter to Dining | Budget remains $5 over. Editing the current limit preserves the prior month's limit. A scheduled removal takes effect on the selected month |
+| March 31 following a 28-day February | Compare the first 28 days of each month. Days 29–31 stay in the full totals. Open a changed merchant to inspect both sets of contributions |
+| Monthly subscription rises from $10 to $12 with a separate $3 credit | Annual difference is $24, net cost is $19 and the credit does not count as a price change. Unlink the $12 charge and verify the comparison disappears |
 | Hide one of two similar charges in transaction details | Only the selected transaction and its linked contributions disappear. Counts and budgets stay unchanged. Show hidden rows and unhide it |
 | Switch to compact density, then switch themes | Transaction rows and the Overview breakdown retain compact spacing and usable controls |
 | Negative subtotal or two shares under the selected threshold (default 3%) | Negative subtotal keeps a list. Small shares expand under Other |

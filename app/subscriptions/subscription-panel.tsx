@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { TransactionTimestamp } from "@/components/transactions/transaction-metadata";
 import { displayAmount, displayDay } from "@/lib/format";
+import { subscriptionCosts } from "@/lib/planning/subscription-costs";
 import type { SubscriptionData } from "@/lib/planning/subscriptions";
 import type { SubscriptionChange } from "@/lib/workbook/schema";
 import { saveWorkbookEdit } from "@/lib/workbook/save";
@@ -105,7 +106,8 @@ export function SubscriptionPanel({ initial, sample, today }: { today: string; i
               void save({ action: "delete", name: b.name, key: b.key, expectedRevision: data.revision });
           }}>Delete</button>
         </div>
-        <fieldset disabled={disabled}><History name={b.name} data={data} save={save} /></fieldset>
+        <fieldset disabled={disabled}><History name={b.name} data={data} save={save} today={today}
+          cadence={b.direction === "Money out" ? b.frequency : undefined} /></fieldset>
       </article>)}
     </section>
     <section className="report-panel">
@@ -134,7 +136,7 @@ export function SubscriptionPanel({ initial, sample, today }: { today: string; i
               })}>{reason}</button>)}
             </div>
           </details>}
-          <History name={d.name} data={data} save={save} />
+          <History name={d.name} data={data} save={save} today={today} cadence={d.frequency} />
         </article>)}
         {data.dismissals.length > 0 && <details>
           <summary>Dismissed charges ({data.dismissals.length})</summary>
@@ -193,11 +195,43 @@ function ScheduleForm({ service, save, revision, cards }: { service?: Service; s
   </details>;
 }
 
-function History({ name, data, save }: { name: string; data: SubscriptionData; save: Save }) {
+type Costs = NonNullable<ReturnType<typeof subscriptionCosts>>;
+
+function PriceChange({ change }: { change: Costs["changes"][number] }) {
+  return <span>
+    {displayDay(change.date)} · {displayAmount(change.previous)} to {displayAmount(change.amount)}
+    {change.annual !== null && <> · {displayAmount(Math.abs(change.annual))} {change.delta > 0 ? "more" : "less"} per year if repeated</>}
+  </span>;
+}
+
+function CostHistory({ costs }: { costs: Costs }) {
+  return <div className="grid gap-2 my-2">
+    <h4 className="font-bold">Cost history</h4>
+    <p>{costs.count} linked {costs.count === 1 ? "charge" : "charges"} totaling {displayAmount(costs.charges)} · Credits {displayAmount(costs.credits)} · Net {displayAmount(costs.net)}</p>
+    <p>Includes linked charges and credits through today, including pending credits. {costs.estimates > 0 && <>{costs.estimates} estimated. </>}
+      Price changes compare consecutive single-charge dates. Tax, discounts and one-time purchases can change the amount.</p>
+    {costs.changes.length > 0 && <details>
+      <summary>Price changes ({costs.changes.length})</summary>
+      <ul>{costs.changes.map(change => <li key={change.date}><PriceChange change={change} /></li>)}</ul>
+    </details>}
+    <details>
+      <summary>Monthly costs since {costs.months.at(-1)?.month}</summary>
+      <ul>{costs.months.map(row => <li key={row.month} className={styles.row}>
+        <span>{row.month} · Charges {displayAmount(row.charges)} · Credits {displayAmount(row.credits)}</span>
+        <strong>{displayAmount(row.net)} net</strong>
+      </li>)}</ul>
+    </details>
+  </div>;
+}
+
+function History({ name, data, save, today, cadence }: {
+  name: string; data: SubscriptionData; save: Save; today: string; cadence?: string;
+}) {
   const { open, toggle, yarn } = useDrawer();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(10);
   const linked = linkedTransactions(data, name);
+  const costs = cadence === undefined ? undefined : subscriptionCosts(linked, today, cadence);
   const ids = new Set(linked.map(t => t.id));
   const matches = open ? data.transactions.filter(t => !ids.has(t.id) &&
     normalize([t.merchant, t.card, t.date, displayAmount(t.amountMinor)].join(" ")).includes(normalize(query))) : [];
@@ -212,19 +246,26 @@ function History({ name, data, save }: { name: string; data: SubscriptionData; s
       </button>
     </li>;
   }
-  return <details onToggle={event => toggle(event.currentTarget.open)}>
-    <summary className={styles.drawer}>Transactions ({linked.length}){yarn}</summary>
-    {open && <>
-      <FilingCabinet name={name} linked={linked} bills={data.bills} />
-      {linked.length ? <ul>{linked.map(entry)}</ul> : <p>No linked transactions yet.</p>}
-      <details>
-        <summary>Add transaction</summary>
-        <input type="search" aria-label="Search transactions" placeholder="Merchant, card, date or amount" value={query}
-          onChange={event => { setQuery(event.target.value); setLimit(10); }} />
-        {!matches.length && <p>No matching transactions.</p>}
-        <ul>{matches.slice(0, limit).map(entry)}</ul>
-        {matches.length > limit && <button onClick={() => setLimit(limit + 20)}>Show more</button>}
-      </details>
-    </>}
-  </details>;
+  return <>
+    {costs?.latestChange && <p className="my-2">
+      <strong>Possible price {costs.latestChange.delta > 0 ? "increase" : "drop"}</strong> · <PriceChange change={costs.latestChange} />
+    </p>}
+    <details onToggle={event => toggle(event.currentTarget.open)}>
+      <summary className={styles.drawer}>Transactions ({linked.length}){costs?.months.length ? " · " + displayAmount(costs.net) + " net recorded" : ""}{yarn}</summary>
+      {open && <>
+        {costs === null && <p>Cost history unavailable because totals exceed supported precision.</p>}
+        {costs && costs.months.length > 0 && <CostHistory costs={costs} />}
+        <FilingCabinet name={name} linked={linked} bills={data.bills} />
+        {linked.length ? <ul>{linked.map(entry)}</ul> : <p>No linked transactions yet.</p>}
+        <details>
+          <summary>Add transaction</summary>
+          <input type="search" aria-label="Search transactions" placeholder="Merchant, card, date or amount" value={query}
+            onChange={event => { setQuery(event.target.value); setLimit(10); }} />
+          {!matches.length && <p>No matching transactions.</p>}
+          <ul>{matches.slice(0, limit).map(entry)}</ul>
+          {matches.length > limit && <button onClick={() => setLimit(limit + 20)}>Show more</button>}
+        </details>
+      </>}
+    </details>
+  </>;
 }

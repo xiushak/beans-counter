@@ -185,9 +185,12 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
             {gap > 0 && <p className="panel-empty"><strong>Possible partial data.</strong> {gap} consecutive days have no spending records before filters. Check card statements for missing purchases.</p>}
           </>
         )}
-        <OverviewPanels spending={original.status === "ready" ? original.netBudgetSpendingMinor : undefined}
+        <OverviewPanels month={original.month} spending={original.status === "ready" ? original.netBudgetSpendingMinor : undefined}
           panels={{
-            summary: <MonthlySummary flow={cashFlow} filtered={hasFilters} spending={original.status === "ready" ? original.netBudgetSpendingMinor : undefined} previous={original.status === "ready" ? original.previousSpending : undefined} />,
+            summary: <MonthlySummary flow={cashFlow} filtered={hasFilters}
+              spending={original.status === "ready" ? original.netBudgetSpendingMinor : undefined}
+              previous={original.status === "ready" ? original.previousSpending : undefined}
+              comparison={original.status === "ready" ? original.comparison : undefined} />,
             insights: report.status === "ready" && <SpendingInsights month={report.month} rows={report.contributions.net} flow={cashFlow} />,
             category: report.status === "ready" && <SpendingBreakdown
               filter="category" month={report.month}
@@ -207,7 +210,7 @@ export function Dashboard({ report: original, cashFlow, cards, categories, child
               items={netCardTotals(report.contributions.net)}
               totalMinor={report.netBudgetSpendingMinor}
             />,
-            budgets: original.status !== "unavailable" && <BudgetPanel totals={categoryTotals(rows)} />,
+            budgets: original.status !== "unavailable" && <BudgetPanel month={original.month} totals={categoryTotals(rows)} />,
             checking: <CheckingAccount flow={cashFlow} sample={original.source === "fixture"} charges={original.status === "ready" ? original.contributions.gross : []} />,
             transactions: report.status === "ready" && <section className="report-panel dashboard__transactions min-w-0" aria-labelledby="contributions-heading">
               <BreakdownHeading month={report.month} />

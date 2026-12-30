@@ -1,4 +1,5 @@
 import { TransactionVisibility } from "@/components/transactions/visibility";
+import { chartToday } from "@/lib/charts/ranges";
 import { CategoryBudgets } from "./category-budgets";
 import { monthlyReportFixture } from "@/lib/reports/fixtures";
 import { BeansproutLoading } from "@/lib/delights/beansprout-loading";
@@ -51,7 +52,7 @@ async function OwnerSettings() {
         </div>
         <DisplaySettings />
         <TransactionVisibility />
-        <CategoryBudgets categories={live ? categories.map(row => row.category)
+        <CategoryBudgets currentMonth={chartToday().slice(0, 7)} categories={live ? categories.map(row => row.category)
           : monthlyReportFixture[1].slice(1).map(row => String(row[6]))} />
         <section className="report-panel grid gap-3">
           <h2>Workbook editing</h2>
